@@ -49,6 +49,11 @@ on `:443` and leaves everything else in the Caddy config alone. Upstreams may on
 on this machine or a private network. `tls_addr` (default `127.0.0.1:443`) is where the
 agent checks the certificate Caddy serves.
 
+With the edge on, Caddy also streams its access log to the agent on
+`127.0.0.1:2021` (`"access_log_addr"` in `edge`, loopback only, `"off"` to disable).
+The agent turns it into per-minute request counts and privacy-first analytics (no IP
+addresses, query strings or cookies; see ADR 0014) and sends only those to the panel.
+
 ### Builds (optional)
 
 To let the panel build projects from Git on this server, install Git and Docker, then add:

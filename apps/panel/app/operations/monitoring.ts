@@ -97,7 +97,7 @@ defineOperation({
   version: 1,
   title: 'Add an alert channel',
   description:
-    'Where alerts go: a Slack or Discord incoming webhook, or any https endpoint (signed with HMAC-SHA256). The URL is stored encrypted.',
+    'Where alerts go: a Slack or Discord incoming webhook, any https endpoint (signed with HMAC-SHA256), or an email address (needs SMTP settings). The URL or address is stored encrypted.',
   scope: 'monitoring:write',
   minRole: 'admin',
   risk: 'medium',
@@ -111,10 +111,10 @@ defineOperation({
     { name: 'kind', label: 'Type', type: 'select', options: CHANNEL_KINDS },
     {
       name: 'url',
-      label: 'Webhook URL',
+      label: 'Webhook URL or email address',
       type: 'text',
       sensitive: true,
-      help: 'Slack: https://hooks.slack.com/services/… Discord: https://discord.com/api/webhooks/…',
+      help: 'Slack: https://hooks.slack.com/services/… Discord: https://discord.com/api/webhooks/… Email: ops@example.com',
     },
   ],
   idempotent: false,

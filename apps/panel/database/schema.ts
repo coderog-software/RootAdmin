@@ -527,6 +527,89 @@ export class ProjectSchema extends BaseModel {
   declare webhookSecret: string
 }
 
+export class RequestSampleSchema extends BaseModel {
+  static $columns = ['at', 'bytes', 'durationMs', 'host', 'id', 'method', 'network', 'path', 'projectId', 'serverId', 'status', 'userAgent'] as const
+  $columns = RequestSampleSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare bytes: bigint | number
+  @column()
+  declare durationMs: number
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare method: string
+  @column()
+  declare network: string | null
+  @column()
+  declare path: string
+  @column()
+  declare projectId: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: number
+  @column()
+  declare userAgent: string | null
+}
+
+export class RequestStatSchema extends BaseModel {
+  static $columns = ['at', 'bytes', 'host', 'id', 'maxMs', 'pageviews', 'projectId', 'requests', 's2Xx', 's3Xx', 's4Xx', 's5Xx', 'serverId', 'totalMs', 'visitors'] as const
+  $columns = RequestStatSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare bytes: bigint | number
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare maxMs: number
+  @column()
+  declare pageviews: number
+  @column()
+  declare projectId: string | null
+  @column()
+  declare requests: number
+  @column({ columnName: 's2xx' })
+  declare s2Xx: number
+  @column({ columnName: 's3xx' })
+  declare s3Xx: number
+  @column({ columnName: 's4xx' })
+  declare s4Xx: number
+  @column({ columnName: 's5xx' })
+  declare s5Xx: number
+  @column()
+  declare serverId: string
+  @column()
+  declare totalMs: bigint | number
+  @column()
+  declare visitors: number
+}
+
+export class RequestTopSchema extends BaseModel {
+  static $columns = ['count', 'day', 'host', 'id', 'kind', 'projectId', 'value'] as const
+  $columns = RequestTopSchema.$columns
+  @column()
+  declare count: number
+  @column()
+  declare day: string
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare kind: string
+  @column()
+  declare projectId: string | null
+  @column()
+  declare value: string
+}
+
 export class ServerJobSchema extends BaseModel {
   static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'log', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
   $columns = ServerJobSchema.$columns

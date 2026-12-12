@@ -101,6 +101,9 @@ function addVar() {
         </div>
       </div>
       <div class="cr-inline">
+        <Link route="projects.traffic" :params="{ id: project.id }" class="cr-btn cr-btn--plain"
+          >Traffic</Link
+        >
         <CrButton v-if="can('project.build')" variant="primary" @click="op('project.build')"
           >Build and deploy</CrButton
         >

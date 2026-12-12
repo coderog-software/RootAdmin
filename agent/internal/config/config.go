@@ -56,6 +56,21 @@ type Edge struct {
 	// TLSAddr is where the agent dials to inspect the certificate Caddy
 	// serves for a domain. Default 127.0.0.1:443.
 	TLSAddr string `json:"tls_addr,omitempty"`
+	// AccessLogAddr is the loopback TCP address where the agent receives
+	// Caddy's access log, for request stats and analytics (M11). Default
+	// 127.0.0.1:2021; "off" disables request logging.
+	AccessLogAddr string `json:"access_log_addr,omitempty"`
+}
+
+// AccessLog returns where Caddy should send access logs, or "" when off.
+func (e *Edge) AccessLog() string {
+	switch e.AccessLogAddr {
+	case "off":
+		return ""
+	case "":
+		return "127.0.0.1:2021"
+	}
+	return e.AccessLogAddr
 }
 
 // ServiceName matches systemd unit names: no paths, spaces or leading dashes.
@@ -126,6 +141,12 @@ func (e *Edge) validate() error {
 	}
 	if !isLoopback(u.Hostname()) {
 		return errors.New("edge.caddy_admin_url must be on loopback (127.0.0.1, ::1 or localhost)")
+	}
+	if a := e.AccessLog(); a != "" {
+		host, _, err := net.SplitHostPort(a)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.access_log_addr %q must be a loopback host:port or \"off\"", a)
+		}
 	}
 	if e.TLSAddr != "" {
 		host, _, err := net.SplitHostPort(e.TLSAddr)

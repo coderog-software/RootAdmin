@@ -2,7 +2,13 @@ import { DateTime } from 'luxon'
 import Server from '#models/server'
 import { ServerJobs } from '#services/server_jobs'
 import { AuditLog } from '#services/audit_log'
-import { enrollValidator, heartbeatValidator, jobResultValidator } from '#validators/agent'
+import {
+  enrollValidator,
+  heartbeatValidator,
+  jobResultValidator,
+  trafficValidator,
+} from '#validators/agent'
+import { ingest } from '#services/traffic'
 import { recordSample } from '#services/metrics'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { Actor } from '#services/actor'
@@ -80,6 +86,12 @@ export default class AgentController {
     await server!.save()
     if (metrics) await recordSample(server!, metrics)
     return { heartbeatSeconds: HEARTBEAT_SECONDS }
+  }
+
+  /** POST /agent/v1/traffic: per-minute request stats from the edge's access log. */
+  async traffic({ request, server }: HttpContext) {
+    const { buckets } = await request.validateUsing(trafficValidator)
+    return { stored: await ingest(server!, buckets) }
   }
 
   /** GET /agent/v1/jobs: long-poll for work, up to 25 seconds. */

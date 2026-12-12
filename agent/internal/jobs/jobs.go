@@ -150,7 +150,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
-		return edge.NewCaddy(r.Config.Edge.CaddyAdminURL).Apply(ctx, a.Routes)
+		caddy := edge.NewCaddy(r.Config.Edge.CaddyAdminURL)
+		caddy.AccessLogAddr = r.Config.Edge.AccessLog()
+		return caddy.Apply(ctx, a.Routes)
 
 	case "build.run":
 		if !r.Config.BuildsEnabled() {

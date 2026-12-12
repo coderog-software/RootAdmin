@@ -84,6 +84,10 @@ router
       .as('projects.show')
       .where('id', router.matchers.uuid())
     router
+      .get('/projects/:id/traffic', [controllers.Projects, 'traffic'])
+      .as('projects.traffic')
+      .where('id', router.matchers.uuid())
+    router
       .get('/builds/:id', [controllers.Projects, 'build'])
       .as('builds.show')
       .where('id', router.matchers.uuid())
@@ -235,6 +239,7 @@ router
   .group(() => {
     router.post('/heartbeat', [controllers.Agent, 'heartbeat']).as('agent.heartbeat')
     router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
+    router.post('/traffic', [controllers.Agent, 'traffic']).as('agent.traffic')
     router
       .post('/jobs/:id', [controllers.Agent, 'result'])
       .as('agent.jobs.result')

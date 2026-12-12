@@ -307,6 +307,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
     }
   }
+  'projects.traffic': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects/:id/traffic'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+    }
+  }
   'builds.show': {
     methods: ["GET","HEAD"]
     pattern: '/builds/:id'
@@ -877,6 +890,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
+    }
+  }
+  'agent.traffic': {
+    methods: ["POST"]
+    pattern: '/agent/v1/traffic'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').trafficValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').trafficValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent.jobs.result': {

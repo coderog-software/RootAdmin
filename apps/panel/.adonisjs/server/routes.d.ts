@@ -27,6 +27,7 @@ export type ScannedRoutes = {
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
@@ -71,6 +72,7 @@ export type ScannedRoutes = {
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
+    'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -96,6 +98,7 @@ export type ScannedRoutes = {
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
@@ -131,6 +134,7 @@ export type ScannedRoutes = {
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
@@ -176,6 +180,7 @@ export type ScannedRoutes = {
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
+    'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

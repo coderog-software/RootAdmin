@@ -53,6 +53,7 @@ export interface ApiDefinition {
   projects: {
     index: typeof routes['projects.index']
     show: typeof routes['projects.show']
+    traffic: typeof routes['projects.traffic']
   }
   deployments: {
     index: typeof routes['deployments.index']
@@ -119,6 +120,7 @@ export interface ApiDefinition {
       result: typeof routes['agent.jobs.result']
       log: typeof routes['agent.jobs.log']
     }
+    traffic: typeof routes['agent.traffic']
   }
   hooks: {
     git: typeof routes['hooks.git']

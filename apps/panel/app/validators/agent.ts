@@ -51,3 +51,47 @@ export const jobResultValidator = vine.create({
   output: vine.any().optional(),
   error: vine.string().maxLength(1000).optional(),
 })
+
+const count = () => vine.number().withoutDecimals().min(0).max(1e9)
+const tops = () => vine.record(vine.number().withoutDecimals().min(0).max(1e9)).optional()
+
+export const trafficValidator = vine.create({
+  buckets: vine
+    .array(
+      vine.object({
+        host: vine
+          .string()
+          .maxLength(253)
+          .regex(/^[a-zA-Z0-9.-]+$/),
+        minute: vine.string().maxLength(40),
+        requests: count(),
+        s2xx: count(),
+        s3xx: count(),
+        s4xx: count(),
+        s5xx: count(),
+        bytes: vine.number().withoutDecimals().min(0).max(1e15),
+        totalMs: vine.number().withoutDecimals().min(0).max(1e15),
+        maxMs: count(),
+        pageviews: count(),
+        visitors: count(),
+        paths: tops(),
+        referrers: tops(),
+        samples: vine
+          .array(
+            vine.object({
+              at: vine.string().maxLength(40),
+              method: vine.string().maxLength(10),
+              path: vine.string().maxLength(300),
+              status: vine.number().withoutDecimals().min(100).max(999),
+              durationMs: count(),
+              bytes: vine.number().withoutDecimals().min(0).max(1e15),
+              network: vine.string().maxLength(50).optional(),
+              userAgent: vine.string().maxLength(200).optional(),
+            })
+          )
+          .maxLength(60)
+          .optional(),
+      })
+    )
+    .maxLength(100),
+})

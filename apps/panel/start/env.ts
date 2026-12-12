@@ -33,6 +33,15 @@ export default await Env.create(new URL('../', import.meta.url), {
   // addresses. Off by default so they cannot be used to probe the internal network.
   MONITOR_ALLOW_PRIVATE: Env.schema.boolean.optional(),
 
+  // Email alerts (M11): any SMTP relay. TLS (465, or STARTTLS on 587/25) is
+  // required unless SMTP_ALLOW_PLAIN is set, for a relay on the same host.
+  SMTP_HOST: Env.schema.string.optional({ format: 'host' }),
+  SMTP_PORT: Env.schema.number.optional(),
+  SMTP_USER: Env.schema.string.optional(),
+  SMTP_PASSWORD: Env.schema.string.optional(),
+  SMTP_FROM: Env.schema.string.optional({ format: 'email' }),
+  SMTP_ALLOW_PLAIN: Env.schema.boolean.optional(),
+
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),
 })

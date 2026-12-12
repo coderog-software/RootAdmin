@@ -146,6 +146,12 @@ const routes = {
     tokens: [[0,"projects"],[1,"id"]],
     types: placeholder as Registry['projects.show']['types'],
   },
+  'projects.traffic': {
+    methods: ["GET","HEAD"],
+    pattern: '/projects/:id/traffic',
+    tokens: [[0,"projects"],[1,"id"],[0,"traffic"]],
+    types: placeholder as Registry['projects.traffic']['types'],
+  },
   'builds.show': {
     methods: ["GET","HEAD"],
     pattern: '/builds/:id',
@@ -409,6 +415,12 @@ const routes = {
     pattern: '/agent/v1/jobs',
     tokens: [[0,"agent"],[0,"v1"],[0,"jobs"]],
     types: placeholder as Registry['agent.jobs']['types'],
+  },
+  'agent.traffic': {
+    methods: ["POST"],
+    pattern: '/agent/v1/traffic',
+    tokens: [[0,"agent"],[0,"v1"],[0,"traffic"]],
+    types: placeholder as Registry['agent.traffic']['types'],
   },
   'agent.jobs.result': {
     methods: ["POST"],

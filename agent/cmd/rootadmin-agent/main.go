@@ -22,6 +22,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
+	"github.com/coderog-software/rootadmin/agent/internal/traffic"
 )
 
 // version is set at build time: -ldflags "-X main.version=v0.1.0"
@@ -79,6 +80,20 @@ func run(log *slog.Logger, args []string) error {
 	}
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats
+	}
+	if cfg.Edge != nil && cfg.Edge.AccessLog() != "" {
+		col := traffic.New()
+		go func() {
+			if err := col.Listen(ctx, cfg.Edge.AccessLog(), log); err != nil {
+				log.Warn("access log listener stopped", "err", err)
+			}
+		}()
+		sent := make(chan struct{})
+		defer func() { stop(); <-sent }() // flush unsent stats on shutdown
+		go func() {
+			defer close(sent)
+			col.Send(ctx, 20*time.Second, a.Client.PostTraffic, log)
+		}()
 	}
 	err = a.Run(ctx)
 	if errors.Is(err, client.ErrUnauthorized) {

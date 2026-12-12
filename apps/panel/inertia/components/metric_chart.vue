@@ -11,6 +11,10 @@ const props = defineProps<{
   points: { at: string; value: number | null }[]
   unit?: string
   max?: number
+  /** Samples further apart than this break the line (agent offline). */
+  gapMinutes?: number
+  /** Shown in the header instead of the latest value, e.g. a total for the range. */
+  summary?: string
 }>()
 
 const W = 600
@@ -36,7 +40,7 @@ const segments = computed(() => {
   const out: string[][] = []
   let cur: string[] = []
   props.points.forEach((p, i) => {
-    const gap = i > 0 && times.value[i] - times.value[i - 1] > 5 * 60_000
+    const gap = i > 0 && times.value[i] - times.value[i - 1] > (props.gapMinutes ?? 5) * 60_000
     if (p.value === null || gap) {
       if (cur.length) out.push(cur)
       cur = []
@@ -66,7 +70,11 @@ const fmtTime = (iso: string) =>
     minute: '2-digit',
   })
 const fmt = (v: number | null) =>
-  v === null ? 'No data' : `${Math.round(v * 10) / 10}${unit.value}`
+  v === null ? 'No data' : `${(Math.round(v * 10) / 10).toLocaleString()}${unit.value}`
+
+/** Axis labels: whole numbers, or one decimal for small scales (0.5, not a second "1"). */
+const axis = (v: number) =>
+  (max.value >= 10 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString()
 
 const active = ref<number | null>(null)
 const svg = ref<SVGSVGElement | null>(null)
@@ -103,7 +111,7 @@ const tipLeft = computed(() =>
   <figure class="ra-chart">
     <figcaption class="ra-chart__head">
       <span class="cr-text-secondary">{{ title }}</span>
-      <span class="ra-chart__value">{{ latest ? fmt(latest.value) : 'No data' }}</span>
+      <span class="ra-chart__value">{{ summary ?? (latest ? fmt(latest.value) : 'No data') }}</span>
     </figcaption>
     <div class="ra-chart__plot">
       <svg
@@ -158,7 +166,7 @@ const tipLeft = computed(() =>
         :key="`l${f}`"
         class="ra-chart__axis ra-chart__y"
         :style="{ top: `${(y(max * f) / H) * 100}%` }"
-        >{{ Math.round(max * f) }}{{ unit }}</span
+        >{{ axis(max * f) }}{{ unit }}</span
       >
       <div v-if="point" class="ra-chart__tip" :style="{ left: `${tipLeft}%` }" aria-hidden="true">
         <strong>{{ fmt(point.value) }}</strong>
