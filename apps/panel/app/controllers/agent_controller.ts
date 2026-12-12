@@ -3,6 +3,7 @@ import Server from '#models/server'
 import { ServerJobs } from '#services/server_jobs'
 import { AuditLog } from '#services/audit_log'
 import { enrollValidator, heartbeatValidator, jobResultValidator } from '#validators/agent'
+import { recordSample } from '#services/metrics'
 import type { HttpContext } from '@adonisjs/core/http'
 import type { Actor } from '#services/actor'
 
@@ -74,8 +75,10 @@ export default class AgentController {
   async heartbeat({ request, server }: HttpContext) {
     const { facts, metrics } = await request.validateUsing(heartbeatValidator)
     applyFacts(server!, facts, request.ip())
-    if (metrics) server!.metrics = JSON.stringify(metrics)
+    // The latest sample stays on the server row; containers go to history only.
+    if (metrics) server!.metrics = JSON.stringify({ ...metrics, containers: undefined })
     await server!.save()
+    if (metrics) await recordSample(server!, metrics)
     return { heartbeatSeconds: HEARTBEAT_SECONDS }
   }
 

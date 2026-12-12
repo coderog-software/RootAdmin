@@ -17,6 +17,7 @@ export const jobKinds = [
   'container.run',
   'container.remove',
   'container.once',
+  'container.logs',
   'addon.run',
   'addon.remove',
 ] as const
@@ -182,6 +183,28 @@ export async function runOnServer(
   operationId: string,
   timeoutMs = 45_000
 ) {
+  const job = await runJob(serverId, kind, args, operationId, timeoutMs)
+  return job.result ? JSON.parse(job.result) : null
+}
+
+/** Like runOnServer, for read-only jobs whose answer is their live output (logs). */
+export async function readFromServer(
+  serverId: string,
+  kind: JobKind,
+  args: Record<string, unknown>,
+  timeoutMs = 30_000
+) {
+  const job = await runJob(serverId, kind, args, null, timeoutMs)
+  return job.log ?? ''
+}
+
+async function runJob(
+  serverId: string,
+  kind: JobKind,
+  args: Record<string, unknown>,
+  operationId: string | null,
+  timeoutMs: number
+) {
   const server = await Server.find(serverId)
   if (!server) throw new Error('Server not found')
   if (server.status === 'disabled') throw new Error('Server is disabled')
@@ -195,5 +218,5 @@ export async function runOnServer(
     )
   }
   if (job.status === 'failed') throw new Error(job.error ?? 'The agent reported a failure')
-  return job.result ? JSON.parse(job.result) : null
+  return job
 }

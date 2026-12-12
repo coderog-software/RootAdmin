@@ -6,6 +6,7 @@ import { CrBadge, CrBanner, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import OneTimeSecret from '~/components/one_time_secret.vue'
 import RunOperation from '~/components/run_operation.vue'
+import MetricChart from '~/components/metric_chart.vue'
 import { type CatalogEntry, when } from '~/operations'
 import { type ServerView, ago, duration, statusTone, usage } from '~/servers'
 
@@ -23,7 +24,24 @@ const props = defineProps<{
   catalog: CatalogEntry[]
   canManage: boolean
   appUrl: string
+  range: number
+  history: {
+    at: string
+    cpu: number | null
+    load1: number | null
+    memPct: number | null
+    diskPct: number | null
+  }[]
+  containers: { name: string; cpuPercent: number; memMb: number; memPercent: number }[]
 }>()
+
+const series = (field: 'cpu' | 'memPct' | 'diskPct') =>
+  props.history.map((h) => ({ at: h.at, value: h[field] }))
+const ranges = [
+  { hours: 1, label: '1 hour' },
+  { hours: 24, label: '24 hours' },
+  { hours: 168, label: '7 days' },
+]
 
 const page = usePage()
 const s = computed(() => props.server)
@@ -43,7 +61,10 @@ const jobTone = {
 // Keep status and metrics fresh while the page is open.
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  timer = setInterval(() => router.reload({ only: ['server', 'jobs'] }), 10_000)
+  timer = setInterval(
+    () => router.reload({ only: ['server', 'jobs', 'history', 'containers'] }),
+    10_000
+  )
 })
 onBeforeUnmount(() => clearInterval(timer))
 </script>
@@ -134,6 +155,54 @@ onBeforeUnmount(() => clearInterval(timer))
               </div></CrCard
             >
           </div>
+
+          <CrCard title="History">
+            <template #actions>
+              <span class="cr-inline" role="group" aria-label="Time range">
+                <Link
+                  v-for="r in ranges"
+                  :key="r.hours"
+                  route="servers.show"
+                  :params="{ id: s.id }"
+                  :qs="{ hours: r.hours }"
+                  preserve-scroll
+                  :class="[
+                    'cr-btn',
+                    'cr-btn--sm',
+                    r.hours === range ? 'cr-btn--primary' : 'cr-btn--plain',
+                  ]"
+                  v-bind="r.hours === range ? { 'aria-current': 'true' } : {}"
+                  >{{ r.label }}</Link
+                >
+              </span>
+            </template>
+            <div class="cr-card__section ra-charts">
+              <MetricChart title="CPU" :points="series('cpu')" :max="100" />
+              <MetricChart title="Memory" :points="series('memPct')" :max="100" />
+              <MetricChart title="Disk" :points="series('diskPct')" :max="100" />
+            </div>
+          </CrCard>
+
+          <CrCard v-if="containers.length" title="Containers">
+            <div class="cr-table-wrap">
+              <table class="cr-table">
+                <thead>
+                  <tr>
+                    <th>Container</th>
+                    <th class="is-num">CPU</th>
+                    <th class="is-num">Memory</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in containers" :key="c.name">
+                    <td class="cr-mono">{{ c.name }}</td>
+                    <td class="is-num">{{ c.cpuPercent }}%</td>
+                    <td class="is-num">{{ c.memMb }} MB ({{ c.memPercent }}%)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CrCard>
 
           <CrCard title="Recent jobs">
             <div v-if="jobs.length" class="cr-table-wrap">

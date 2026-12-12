@@ -242,6 +242,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
     }
   }
+  'monitoring.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/monitoring'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+    }
+  }
+  'logs.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/logs/:kind/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { kind: ParamValue; id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+    }
+  }
   'projects.index': {
     methods: ["GET","HEAD"]
     pattern: '/projects'

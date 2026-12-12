@@ -1,0 +1,196 @@
+import { createHmac } from 'node:crypto'
+import { DateTime } from 'luxon'
+import logger from '@adonisjs/core/services/logger'
+import AlertChannel from '#models/alert_channel'
+import AlertEvent from '#models/alert_event'
+import AlertRule from '#models/alert_rule'
+import AlertState from '#models/alert_state'
+import { normalizeHttpUrl, safeRequest } from '#services/safe_http'
+
+/**
+ * Alerts (M11). A rule links an event to a channel. Stateful events (a
+ * server offline, CPU high, a check down) notify when they start and when
+ * they end, never on every sample. One-off events (a failed deploy or cron
+ * run) notify each time. Delivery happens in the background so a slow
+ * webhook never holds up a heartbeat or an operation.
+ */
+
+export const ALERT_EVENTS = {
+  'server.offline': { label: 'Server stops reporting', stateful: true, threshold: false },
+  'server.cpu': { label: 'Server CPU is high', stateful: true, threshold: true },
+  'server.memory': { label: 'Server memory is high', stateful: true, threshold: true },
+  'server.disk': { label: 'Server disk is filling up', stateful: true, threshold: true },
+  'uptime.down': { label: 'Uptime check fails', stateful: true, threshold: false },
+  'deploy.failed': { label: 'A deploy fails', stateful: false, threshold: false },
+  'cron.failed': { label: 'A cron job fails', stateful: false, threshold: false },
+} as const
+
+export type AlertEventName = keyof typeof ALERT_EVENTS
+export const EVENT_NAMES = Object.keys(ALERT_EVENTS) as AlertEventName[]
+
+export const CHANNEL_KINDS = ['slack', 'discord', 'webhook'] as const
+export type ChannelKind = (typeof CHANNEL_KINDS)[number]
+
+/** Check a channel URL for its kind. Returns the normalized URL or an error message. */
+export function channelUrl(kind: ChannelKind, value: string): string | { error: string } {
+  const url = normalizeHttpUrl(value, { httpsOnly: true })
+  if (!url) return { error: 'The URL must be https:// without a username or password' }
+  const { hostname, pathname } = new URL(url)
+  if (kind === 'slack' && hostname !== 'hooks.slack.com') {
+    return { error: 'A Slack URL starts with https://hooks.slack.com/' }
+  }
+  if (
+    kind === 'discord' &&
+    (!['discord.com', 'discordapp.com'].includes(hostname) ||
+      !pathname.startsWith('/api/webhooks/'))
+  ) {
+    return { error: 'A Discord URL starts with https://discord.com/api/webhooks/' }
+  }
+  return url
+}
+
+export type Notice = {
+  event: AlertEventName | 'test'
+  subject: string
+  state: 'firing' | 'resolved' | 'test'
+  message: string
+}
+
+const pending = new Set<Promise<unknown>>()
+
+/** Wait for background deliveries (tests and shutdown). */
+export async function settle() {
+  while (pending.size) await Promise.allSettled([...pending])
+}
+
+const icon = { firing: '🔴', resolved: '✅', test: '🔔' } as const
+
+/** Send one notice to one channel. Returns an error message, or null when delivered. */
+export async function deliver(channel: AlertChannel, notice: Notice): Promise<string | null> {
+  const text = `${icon[notice.state]} ${notice.message}`
+  let body: string
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  if (channel.kind === 'slack') body = JSON.stringify({ text })
+  else if (channel.kind === 'discord') body = JSON.stringify({ content: text.slice(0, 1900) })
+  else {
+    body = JSON.stringify({ ...notice, at: new Date().toISOString() })
+    const secret = channel.revealSecret()
+    if (secret) {
+      headers['X-RootAdmin-Signature'] =
+        `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+    }
+    headers['X-RootAdmin-Event'] = notice.event
+  }
+  let error: string | null = null
+  try {
+    const res = await safeRequest(channel.revealTarget(), {
+      method: 'POST',
+      headers,
+      body,
+      timeoutMs: 10_000,
+      maxBytes: 4096,
+    })
+    if (res.status < 200 || res.status >= 300) error = `HTTP ${res.status}`
+  } catch (e) {
+    error = (e as Error).message.slice(0, 300)
+  }
+  channel.merge(error ? { lastError: error } : { lastError: null, lastSentAt: DateTime.now() })
+  await channel.save()
+  return error
+}
+
+async function send(rule: AlertRule | null, channel: AlertChannel, notice: Notice) {
+  const record = await AlertEvent.create({
+    ruleId: rule?.id ?? null,
+    event: notice.event,
+    subject: notice.subject,
+    state: notice.state,
+    message: notice.message.slice(0, 1000),
+    delivered: false,
+    at: DateTime.now(),
+  })
+  const error = await deliver(channel, notice)
+  record.merge({ delivered: !error, error })
+  await record.save()
+  return error
+}
+
+function background(work: Promise<unknown>) {
+  const p = work
+    .catch((error) => logger.warn({ err: error }, 'alert delivery failed'))
+    .finally(() => pending.delete(p))
+  pending.add(p)
+}
+
+/** Rules for an event that apply to a server (rules without a server apply to all). */
+async function rulesFor(event: AlertEventName, serverId: string | null) {
+  const rules = await AlertRule.query().where('event', event).where('enabled', true)
+  return rules.filter((r) => !r.serverId || r.serverId === serverId)
+}
+
+/**
+ * Report the current state of a stateful event for a subject. Notifies only
+ * when it changes. `check` decides per rule (thresholds differ per rule).
+ */
+export async function report(
+  event: AlertEventName,
+  subject: string,
+  serverId: string | null,
+  check: (rule: AlertRule) => { firing: boolean; message: string } | null
+) {
+  for (const rule of await rulesFor(event, serverId)) {
+    const verdict = check(rule)
+    if (!verdict) continue
+    const state = await AlertState.query()
+      .where('rule_id', rule.id)
+      .where('subject', subject)
+      .first()
+    const wasFiring = !!state?.firing
+    if (verdict.firing === wasFiring) continue
+    // Nothing to resolve if it never fired.
+    if (!state && !verdict.firing) continue
+    if (state) {
+      state.merge({ firing: verdict.firing, changedAt: DateTime.now() })
+      await state.save()
+    } else {
+      await AlertState.create({ ruleId: rule.id, subject, firing: true, changedAt: DateTime.now() })
+    }
+    const channel = await AlertChannel.find(rule.channelId)
+    if (!channel?.enabled) continue
+    const notice: Notice = {
+      event,
+      subject,
+      state: verdict.firing ? 'firing' : 'resolved',
+      message: verdict.message,
+    }
+    background(send(rule, channel, notice))
+  }
+}
+
+/** Report a one-off event, such as a failed deploy. */
+export async function emit(
+  event: AlertEventName,
+  subject: string,
+  serverId: string | null,
+  message: string
+) {
+  try {
+    for (const rule of await rulesFor(event, serverId)) {
+      const channel = await AlertChannel.find(rule.channelId)
+      if (!channel?.enabled) continue
+      background(send(rule, channel, { event, subject, state: 'firing', message }))
+    }
+  } catch (error) {
+    logger.warn({ err: error, event }, 'could not emit alert')
+  }
+}
+
+/** Send a test message now and wait for the answer. */
+export function sendTest(channel: AlertChannel) {
+  return send(null, channel, {
+    event: 'test',
+    subject: `channel:${channel.id}`,
+    state: 'test',
+    message: `Test alert from RootAdmin to "${channel.name}". If you see this, alerts work.`,
+  })
+}

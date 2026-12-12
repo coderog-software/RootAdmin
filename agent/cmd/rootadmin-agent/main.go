@@ -70,11 +70,15 @@ func run(log *slog.Logger, args []string) error {
 
 	log.Info("agent started", "version", version, "panel", cfg.ControlPlaneURL,
 		"server", creds.ServerID, "allowed_services", cfg.AllowedServices)
+	runner := jobs.NewRunner(cfg)
 	a := &agent.Agent{
 		Client:  client.New(cfg.ControlPlaneURL, creds.Token, version),
-		Runner:  jobs.NewRunner(cfg),
+		Runner:  runner,
 		Log:     log,
 		Version: version,
+	}
+	if cfg.BuildsEnabled() {
+		a.Stats = runner.Containers.Stats
 	}
 	err = a.Run(ctx)
 	if errors.Is(err, client.ErrUnauthorized) {

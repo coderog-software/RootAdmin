@@ -25,6 +25,8 @@ type Agent struct {
 	MinBackoff, MaxBackoff time.Duration
 	// MaxJobs bounds jobs running at once (a build should not block a ping).
 	MaxJobs int
+	// Stats samples managed containers for each heartbeat; nil sends none.
+	Stats func(ctx context.Context) []sysinfo.ContainerStat
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -65,8 +67,19 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 	facts := sysinfo.CollectFacts(a.Version)
 	interval := 30 * time.Second
 	backoff := a.MinBackoff
+	var cpu sysinfo.CPU
+	cpu.Percent() // first reading is the baseline
 	for {
-		next, err := a.Client.Heartbeat(ctx, facts, sysinfo.CollectMetrics())
+		m := sysinfo.CollectMetrics()
+		if p, ok := cpu.Percent(); ok {
+			m.CPUPercent = &p
+		}
+		if a.Stats != nil {
+			sctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			m.Containers = a.Stats(sctx)
+			cancel()
+		}
+		next, err := a.Client.Heartbeat(ctx, facts, m)
 		wait := interval
 		switch {
 		case errors.Is(err, client.ErrUnauthorized):

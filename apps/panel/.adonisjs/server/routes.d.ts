@@ -22,6 +22,8 @@ export type ScannedRoutes = {
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'monitoring.index': { paramsTuple?: []; params?: {} }
+    'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -89,6 +91,8 @@ export type ScannedRoutes = {
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'monitoring.index': { paramsTuple?: []; params?: {} }
+    'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -122,6 +126,8 @@ export type ScannedRoutes = {
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'monitoring.index': { paramsTuple?: []; params?: {} }
+    'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

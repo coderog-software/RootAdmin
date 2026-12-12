@@ -5,6 +5,8 @@ import CronJob from '#models/cron_job'
 import engine from '#services/operation_engine'
 import { systemActor } from '#services/actor'
 import { cronMatches, parseCron } from '#services/cron'
+import { checkOffline, prune } from '#services/metrics'
+import { runDue } from '#services/uptime'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -67,7 +69,25 @@ class Scheduler {
     } catch (error) {
       logger.error({ err: error }, 'scheduler tick failed')
     }
+    await this.monitor(now)
     return started
+  }
+
+  /** Uptime checks, offline servers and history clean-up (M11). */
+  async monitor(now: Date) {
+    const at = DateTime.fromJSDate(now) as DateTime<true>
+    const steps: [string, () => Promise<unknown>][] = [
+      ['uptime checks', () => runDue(at)],
+      ['offline check', () => checkOffline(at)],
+    ]
+    if (now.getUTCMinutes() === 7) steps.push(['prune', () => prune(at)])
+    for (const [name, step] of steps) {
+      try {
+        await step()
+      } catch (error) {
+        logger.error({ err: error }, `scheduler: ${name} failed`)
+      }
+    }
   }
 }
 

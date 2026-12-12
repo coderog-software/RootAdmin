@@ -4,6 +4,7 @@ import { Head, router, usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
+import LogViewer from '~/components/log_viewer.vue'
 import OneTimeSecret from '~/components/one_time_secret.vue'
 import { urlFor } from '~/client'
 import { type CatalogEntry, when } from '~/operations'
@@ -183,6 +184,12 @@ const reveal = () => router.post(urlFor('databases.reveal', { id: props.addon.id
               <div><CrButton type="submit" :disabled="!link.projectId">Connect</CrButton></div>
             </template>
           </form>
+        </CrCard>
+
+        <CrCard v-if="can('addon.restart')" title="Logs">
+          <div class="cr-card__section">
+            <LogViewer :id="addon.id" kind="addon" />
+          </div>
         </CrCard>
 
         <CrCard v-if="can('addon.delete')" title="Delete">

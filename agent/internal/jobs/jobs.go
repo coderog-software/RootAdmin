@@ -221,6 +221,23 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		return r.Containers.Remove(ctx, a.Name)
 
+	case "container.logs":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a struct {
+			Name string `json:"name"`
+			Tail int    `json:"tail"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		return r.Containers.Logs(ctx, a.Name, a.Tail, log)
+
 	case "addon.run":
 		if !r.Config.BuildsEnabled() {
 			return nil, errBuildsOff

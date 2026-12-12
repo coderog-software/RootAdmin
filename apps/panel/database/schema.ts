@@ -65,6 +65,92 @@ export class AddonSchema extends BaseModel {
   declare version: string
 }
 
+export class AlertChannelSchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'id', 'kind', 'lastError', 'lastSentAt', 'name', 'secret', 'target', 'updatedAt'] as const
+  $columns = AlertChannelSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastSentAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare secret: string | null
+  @column()
+  declare target: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AlertEventSchema extends BaseModel {
+  static $columns = ['at', 'delivered', 'error', 'event', 'id', 'message', 'ruleId', 'state', 'subject'] as const
+  $columns = AlertEventSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare delivered: boolean
+  @column()
+  declare error: string | null
+  @column()
+  declare event: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare message: string
+  @column()
+  declare ruleId: string | null
+  @column()
+  declare state: string
+  @column()
+  declare subject: string
+}
+
+export class AlertRuleSchema extends BaseModel {
+  static $columns = ['channelId', 'createdAt', 'enabled', 'event', 'id', 'name', 'serverId', 'threshold', 'updatedAt'] as const
+  $columns = AlertRuleSchema.$columns
+  @column()
+  declare channelId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column()
+  declare event: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare serverId: string | null
+  @column()
+  declare threshold: number | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AlertStateSchema extends BaseModel {
+  static $columns = ['changedAt', 'firing', 'id', 'ruleId', 'subject'] as const
+  $columns = AlertStateSchema.$columns
+  @column.dateTime()
+  declare changedAt: DateTime
+  @column()
+  declare firing: boolean
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare ruleId: string
+  @column()
+  declare subject: string
+}
+
 export class AuditEventSchema extends BaseModel {
   static $columns = ['action', 'actorId', 'actorKind', 'actorName', 'at', 'hash', 'id', 'ip', 'meta', 'outcome', 'prevHash', 'target', 'via'] as const
   $columns = AuditEventSchema.$columns
@@ -305,6 +391,27 @@ export class InviteSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class MetricSampleSchema extends BaseModel {
+  static $columns = ['at', 'containers', 'cpu', 'diskPct', 'id', 'load1', 'memPct', 'serverId'] as const
+  $columns = MetricSampleSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare containers: string | null
+  @column()
+  declare cpu: number | null
+  @column()
+  declare diskPct: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column({ columnName: 'load1' })
+  declare load1: number | null
+  @column()
+  declare memPct: number | null
+  @column()
+  declare serverId: string
+}
+
 export class OperationSchema extends BaseModel {
   static $columns = ['actorId', 'actorKind', 'actorName', 'attempts', 'createdAt', 'decidedAt', 'decidedById', 'decisionNote', 'error', 'finishedAt', 'id', 'idempotencyKey', 'input', 'inputHash', 'maxAttempts', 'name', 'requiresApproval', 'result', 'risk', 'runAfter', 'startedAt', 'status', 'updatedAt', 'version', 'via'] as const
   $columns = OperationSchema.$columns
@@ -503,6 +610,60 @@ export class SettingSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare value: string
+}
+
+export class UptimeCheckSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'enabled', 'failures', 'id', 'intervalSeconds', 'lastChangeAt', 'lastCheckedAt', 'lastError', 'lastLatencyMs', 'lastStatusCode', 'name', 'status', 'updatedAt', 'url'] as const
+  $columns = UptimeCheckSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column()
+  declare failures: number
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare intervalSeconds: number
+  @column.dateTime()
+  declare lastChangeAt: DateTime | null
+  @column.dateTime()
+  declare lastCheckedAt: DateTime | null
+  @column()
+  declare lastError: string | null
+  @column()
+  declare lastLatencyMs: number | null
+  @column()
+  declare lastStatusCode: number | null
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+}
+
+export class UptimeResultSchema extends BaseModel {
+  static $columns = ['at', 'checkId', 'error', 'id', 'latencyMs', 'ok', 'statusCode'] as const
+  $columns = UptimeResultSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare checkId: string
+  @column()
+  declare error: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare latencyMs: number | null
+  @column()
+  declare ok: boolean
+  @column()
+  declare statusCode: number | null
 }
 
 export class UserSchema extends BaseModel {
