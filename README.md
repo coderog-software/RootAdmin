@@ -46,6 +46,11 @@ npm run lint
 npm run agent:test     # go vet + go test
 ```
 
+## API, MCP and CLI
+
+RootAdmin has a REST API, an MCP server at `/mcp` for AI clients, and a zero-dependency
+`rootadmin` CLI. See [docs/api.md](docs/api.md).
+
 ## Roadmap
 
 Built module by module: M0 Foundations, M1 UI shell, M2 Identity, M3 Operation engine,

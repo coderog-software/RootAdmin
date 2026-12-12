@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Head, usePage } from '@inertiajs/vue3'
 import { Form, Link } from '@adonisjs/inertia/vue'
-import { CrBadge, CrBanner, CrCard, CrEmptyState } from '@rootadmin/ui'
+import { CrBadge, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import OneTimeSecret from '~/components/one_time_secret.vue'
 import TokenForm from '~/components/token_form.vue'
 import TokenTable from '~/components/token_table.vue'
 
-defineProps<{
+const props = defineProps<{
   agents: {
     id: number
     name: string | null
@@ -25,8 +26,24 @@ defineProps<{
     grantable: string[]
   }[]
   scopes: Record<string, string>
+  mcpUrl: string
 }>()
 const page = usePage()
+const mcpJson = computed(() =>
+  JSON.stringify(
+    {
+      mcpServers: {
+        rootadmin: {
+          type: 'http',
+          url: props.mcpUrl,
+          headers: { Authorization: 'Bearer <agent token>' },
+        },
+      },
+    },
+    null,
+    2
+  )
+)
 </script>
 
 <template>
@@ -48,10 +65,30 @@ const page = usePage()
         note="Give it to the agent as Authorization: Bearer <token>. It will not be shown again."
         :value="page.flash.newToken"
       />
-      <CrBanner tone="magic" title="MCP connection arrives in M5">
-        Tokens created here already work with the REST API (GET /api/v1/me). Budgets and approval
-        rules arrive in M14.
-      </CrBanner>
+      <CrCard title="Connect an AI client over MCP">
+        <div class="cr-card__section cr-stack">
+          <p style="margin: 0">
+            RootAdmin is an MCP server. Every operation the agent's role and token scopes allow
+            becomes a tool, and high-risk tools wait for an admin's approval here.
+          </p>
+          <div class="cr-kv">
+            <span class="cr-kv__key">Endpoint (Streamable HTTP)</span
+            ><code class="cr-mono">{{ mcpUrl }}</code>
+          </div>
+          <div>
+            <div class="cr-text-muted" style="margin-bottom: 6px">Claude Code</div>
+            <pre class="ra-json">
+claude mcp add --transport http rootadmin {{ mcpUrl }} \
+  --header "Authorization: Bearer &lt;agent token&gt;"</pre>
+          </div>
+          <div>
+            <div class="cr-text-muted" style="margin-bottom: 6px">
+              Other MCP clients (JSON config)
+            </div>
+            <pre class="ra-json">{{ mcpJson }}</pre>
+          </div>
+        </div>
+      </CrCard>
 
       <CrCard v-for="a in agents" :key="a.id" :title="a.name ?? 'Agent'">
         <template #actions>

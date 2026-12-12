@@ -47,3 +47,9 @@ reports within 3 working days.
 - Agents run only fixed job kinds with no shell, re-validate every argument, and only
   restart services on their local `allowed_services` list. A job can only be answered by
   the server it was sent to, and only once.
+- The MCP server (module M5) needs an API token, refuses foreign `Origin` headers, keeps no
+  sessions, and runs every tool through the operation engine, so scopes, roles, approvals
+  and the audit trail apply exactly as in the UI. It is implemented without the MCP SDK to
+  avoid its dependency tree.
+- The CLI reads tokens without echoing them, stores them with mode 0600, refuses
+  non-HTTPS panel URLs (except localhost) and has no dependencies.

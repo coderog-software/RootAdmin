@@ -57,12 +57,17 @@ export type ScannedRoutes = {
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
     'api.operations.store': { paramsTuple?: []; params?: {} }
+    'api.servers.index': { paramsTuple?: []; params?: {} }
+    'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mcp': { paramsTuple?: []; params?: {} }
+    'mcp.get': { paramsTuple?: []; params?: {} }
+    'mcp.delete': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -87,8 +92,11 @@ export type ScannedRoutes = {
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
+    'api.servers.index': { paramsTuple?: []; params?: {} }
+    'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
+    'mcp.get': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -113,8 +121,11 @@ export type ScannedRoutes = {
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
+    'api.servers.index': { paramsTuple?: []; params?: {} }
+    'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
+    'mcp.get': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'session.store': { paramsTuple?: []; params?: {} }
@@ -144,6 +155,7 @@ export type ScannedRoutes = {
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'mcp': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'settings.profile.update': { paramsTuple?: []; params?: {} }
@@ -156,6 +168,7 @@ export type ScannedRoutes = {
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
+    'mcp.delete': { paramsTuple?: []; params?: {} }
   }
 }
 declare module '@adonisjs/core/types/http' {

@@ -9,9 +9,11 @@ export const controllers = {
   api: {
     Me: () => import('#controllers/api/me_controller'),
     Operations: () => import('#controllers/api/operations_controller'),
+    Servers: () => import('#controllers/api/servers_controller'),
   },
   Audit: () => import('#controllers/audit_controller'),
   Invites: () => import('#controllers/invites_controller'),
+  Mcp: () => import('#controllers/mcp_controller'),
   Operations: () => import('#controllers/operations_controller'),
   Servers: () => import('#controllers/servers_controller'),
   Session: () => import('#controllers/session_controller'),

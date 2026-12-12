@@ -326,6 +326,18 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"operations"]],
     types: placeholder as Registry['api.operations.store']['types'],
   },
+  'api.servers.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/servers',
+    tokens: [[0,"api"],[0,"v1"],[0,"servers"]],
+    types: placeholder as Registry['api.servers.index']['types'],
+  },
+  'api.servers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/servers/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"servers"],[1,"id"]],
+    types: placeholder as Registry['api.servers.show']['types'],
+  },
   'api.operations.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/operations/:id',
@@ -361,6 +373,24 @@ const routes = {
     pattern: '/agent/v1/jobs/:id',
     tokens: [[0,"agent"],[0,"v1"],[0,"jobs"],[1,"id"]],
     types: placeholder as Registry['agent.jobs.result']['types'],
+  },
+  'mcp': {
+    methods: ["POST"],
+    pattern: '/mcp',
+    tokens: [[0,"mcp"]],
+    types: placeholder as Registry['mcp']['types'],
+  },
+  'mcp.get': {
+    methods: ["GET","HEAD"],
+    pattern: '/mcp',
+    tokens: [[0,"mcp"]],
+    types: placeholder as Registry['mcp.get']['types'],
+  },
+  'mcp.delete': {
+    methods: ["DELETE"],
+    pattern: '/mcp',
+    tokens: [[0,"mcp"]],
+    types: placeholder as Registry['mcp.delete']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

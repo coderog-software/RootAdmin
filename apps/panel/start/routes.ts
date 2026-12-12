@@ -175,6 +175,15 @@ router
       .use(middleware.scope({ scope: 'operations:read' }))
     router.post('/operations', [controllers.api.Operations, 'store']).as('api.operations.store')
     router
+      .group(() => {
+        router.get('/servers', [controllers.api.Servers, 'index']).as('api.servers.index')
+        router
+          .get('/servers/:id', [controllers.api.Servers, 'show'])
+          .as('api.servers.show')
+          .where('id', router.matchers.uuid())
+      })
+      .use(middleware.scope({ scope: 'servers:read' }))
+    router
       .get('/operations/:id', [controllers.api.Operations, 'show'])
       .as('api.operations.show')
       .where('id', router.matchers.uuid())
@@ -202,3 +211,8 @@ router
   })
   .prefix('/agent/v1')
   .use([middleware.agentAuth(), agentThrottle])
+
+// MCP server (M5) for AI clients. Bearer API tokens; same permissions and approvals as the UI.
+router.post('/mcp', [controllers.Mcp, 'handle']).as('mcp').use(apiThrottle)
+router.get('/mcp', [controllers.Mcp, 'notAllowed']).as('mcp.get')
+router.delete('/mcp', [controllers.Mcp, 'notAllowed']).as('mcp.delete')
