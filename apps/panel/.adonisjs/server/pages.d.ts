@@ -14,6 +14,8 @@ declare module '@adonisjs/inertia/types' {
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
     'auth/mfa': ExtractProps<(typeof import('../../inertia/pages/auth/mfa.vue'))['default']>
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>
+    'databases/index': ExtractProps<(typeof import('../../inertia/pages/databases/index.vue'))['default']>
+    'databases/show': ExtractProps<(typeof import('../../inertia/pages/databases/show.vue'))['default']>
     'domains/index': ExtractProps<(typeof import('../../inertia/pages/domains/index.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>
@@ -25,7 +27,6 @@ declare module '@adonisjs/inertia/types' {
     'projects/deployments': ExtractProps<(typeof import('../../inertia/pages/projects/deployments.vue'))['default']>
     'projects/index': ExtractProps<(typeof import('../../inertia/pages/projects/index.vue'))['default']>
     'projects/show': ExtractProps<(typeof import('../../inertia/pages/projects/show.vue'))['default']>
-    'section': ExtractProps<(typeof import('../../inertia/pages/section.vue'))['default']>
     'servers/index': ExtractProps<(typeof import('../../inertia/pages/servers/index.vue'))['default']>
     'servers/show': ExtractProps<(typeof import('../../inertia/pages/servers/show.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>

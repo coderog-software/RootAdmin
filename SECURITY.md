@@ -73,3 +73,9 @@ reports within 3 working days.
   limits. Worker and cron commands are argv lists split without a shell (no globbing,
   pipes or variable expansion). Health checks only call loopback, follow no redirects and
   use no proxy. Cron runs are operations, recorded in the audit trail.
+- Databases and storage (module M10) run on a private Docker network shared only with apps
+  on the same server, and publish no host port at all. Images, ports and data paths come
+  from a fixed table in the agent, not from the panel. Credentials are random, encrypted at
+  rest and reach Docker through a mode-0600 env file. Showing them is admin-only and
+  audited. Deleting an add-on needs an admin, and its data is kept unless the admin
+  explicitly asks to delete it too.

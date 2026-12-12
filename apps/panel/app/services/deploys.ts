@@ -7,6 +7,7 @@ import Domain from '#models/domain'
 import EnvVar from '#models/env_var'
 import Process from '#models/process'
 import type Project from '#models/project'
+import { linkedEnv } from '#services/addons'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 
@@ -24,6 +25,8 @@ export type Environment = (typeof ENVIRONMENTS)[number]
 export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
 export const MIN_PORT = 20000
 export const MAX_PORT = 29999
+/** Private docker network shared with add-ons (M10). */
+export const NETWORK = 'rootadmin'
 export const DEPLOY_TIMEOUT_MS = 11 * 60_000
 
 export function branchSlug(branch: string) {
@@ -75,7 +78,9 @@ export async function envFor(project: Project, environment: Environment, contain
   const vars = await EnvVar.query()
     .where('project_id', project.id)
     .where('environment', environment)
-  const env: Record<string, string> = containerPort ? { PORT: String(containerPort) } : {}
+  // Add-on connection variables first, so a project's own variable can override one.
+  const env: Record<string, string> = { ...(await linkedEnv(project.id)) }
+  if (containerPort) env.PORT = String(containerPort)
   for (const v of vars) env[v.key] = v.revealValue()
   return env
 }
@@ -192,6 +197,7 @@ export async function deploy(
         labels,
         healthPath: project.healthPath ?? '',
         limits: limitsFor(project),
+        network: NETWORK,
       },
       operationId,
       DEPLOY_TIMEOUT_MS
@@ -221,6 +227,7 @@ export async function deploy(
             env,
             labels: { ...labels, 'rootadmin.process': proc.name },
             limits: limitsFor(project),
+            network: NETWORK,
           },
           operationId,
           DEPLOY_TIMEOUT_MS

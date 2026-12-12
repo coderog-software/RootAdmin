@@ -48,8 +48,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const recoveryCodes: string[] | undefined = session?.flashMessages.get('recoveryCodes')
     const inviteLink: string | undefined = session?.flashMessages.get('inviteLink')
     const enrollCode: string | undefined = session?.flashMessages.get('enrollCode')
+    // Add-on connection variables, shown to an admin who asked for them (M10).
+    const connection: Record<string, string> | undefined = session?.flashMessages.get('connection')
 
-    return { success, error, newToken, recoveryCodes, inviteLink, enrollCode }
+    return { success, error, newToken, recoveryCodes, inviteLink, enrollCode, connection }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

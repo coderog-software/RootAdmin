@@ -1,4 +1,7 @@
+import Addon from '#models/addon'
+import AddonLink from '#models/addon_link'
 import Build from '#models/build'
+import { connectionEnv } from '#services/addons'
 import Deployment from '#models/deployment'
 import EnvVar from '#models/env_var'
 import CronJob from '#models/cron_job'
@@ -145,6 +148,11 @@ export default class ProjectsController {
         return null
       }
     }
+    const links = await AddonLink.query().where('project_id', project.id).orderBy('id')
+    const linked = await Addon.query().whereIn(
+      'id',
+      links.map((l) => l.addonId)
+    )
     // Only people who may change the project see the webhook secret.
     const canWrite = catalog.length > 0
     return ctx.inertia.render('projects/show', {
@@ -166,6 +174,20 @@ export default class ProjectsController {
         lastOperationId: c.lastOperationId,
         nextRunAt: c.enabled ? next(c.schedule) : null,
       })),
+      addons: links.flatMap((l) => {
+        const a = linked.find((x) => x.id === l.addonId)
+        return a
+          ? [
+              {
+                id: a.id,
+                name: a.name,
+                kind: a.kind,
+                status: a.status,
+                variables: Object.keys(connectionEnv(a, l.prefix)),
+              },
+            ]
+          : []
+      }),
       webhook: {
         url: `${env.get('APP_URL').replace(/\/$/, '')}/hooks/git/${project.id}`,
         secret: canWrite ? project.revealWebhookSecret() : null,

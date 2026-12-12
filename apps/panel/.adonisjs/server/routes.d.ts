@@ -13,7 +13,6 @@ export type ScannedRoutes = {
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'invite.accept': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -21,6 +20,8 @@ export type ScannedRoutes = {
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'databases.index': { paramsTuple?: []; params?: {} }
+    'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -46,6 +47,7 @@ export type ScannedRoutes = {
     'servers.reenroll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -80,12 +82,13 @@ export type ScannedRoutes = {
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'databases.index': { paramsTuple?: []; params?: {} }
+    'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -112,12 +115,13 @@ export type ScannedRoutes = {
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'databases.index': { paramsTuple?: []; params?: {} }
+    'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.index': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -154,6 +158,7 @@ export type ScannedRoutes = {
     'servers.store': { paramsTuple?: []; params?: {} }
     'servers.reenroll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

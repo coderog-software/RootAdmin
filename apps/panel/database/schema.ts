@@ -7,6 +7,64 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AddonLinkSchema extends BaseModel {
+  static $columns = ['addonId', 'createdAt', 'id', 'prefix', 'projectId', 'updatedAt'] as const
+  $columns = AddonLinkSchema.$columns
+  @column()
+  declare addonId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare prefix: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AddonSchema extends BaseModel {
+  static $columns = ['container', 'createdAt', 'createdById', 'database', 'id', 'kind', 'lastError', 'memoryMb', 'name', 'operationId', 'port', 'secrets', 'serverId', 'slug', 'status', 'updatedAt', 'username', 'version'] as const
+  $columns = AddonSchema.$columns
+  @column()
+  declare container: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare database: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare memoryMb: number | null
+  @column()
+  declare name: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare port: number
+  @column()
+  declare secrets: string
+  @column()
+  declare serverId: string
+  @column()
+  declare slug: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare username: string | null
+  @column()
+  declare version: string
+}
+
 export class AuditEventSchema extends BaseModel {
   static $columns = ['action', 'actorId', 'actorKind', 'actorName', 'at', 'hash', 'id', 'ip', 'meta', 'outcome', 'prevHash', 'target', 'via'] as const
   $columns = AuditEventSchema.$columns

@@ -62,12 +62,6 @@ const routes = {
     tokens: [[0,"overview"]],
     types: placeholder as Registry['overview']['types'],
   },
-  'section.databases': {
-    methods: ["GET","HEAD"],
-    pattern: '/databases',
-    tokens: [[0,"databases"]],
-    types: placeholder as Registry['section.databases']['types'],
-  },
   'operations.index': {
     methods: ["GET","HEAD"],
     pattern: '/operations',
@@ -109,6 +103,18 @@ const routes = {
     pattern: '/domains',
     tokens: [[0,"domains"]],
     types: placeholder as Registry['domains.index']['types'],
+  },
+  'databases.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/databases',
+    tokens: [[0,"databases"]],
+    types: placeholder as Registry['databases.index']['types'],
+  },
+  'databases.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/databases/:id',
+    tokens: [[0,"databases"],[1,"id"]],
+    types: placeholder as Registry['databases.show']['types'],
   },
   'projects.index': {
     methods: ["GET","HEAD"],
@@ -259,6 +265,12 @@ const routes = {
     pattern: '/servers/:id',
     tokens: [[0,"servers"],[1,"id"]],
     types: placeholder as Registry['servers.destroy']['types'],
+  },
+  'databases.reveal': {
+    methods: ["POST"],
+    pattern: '/databases/:id/reveal',
+    tokens: [[0,"databases"],[1,"id"],[0,"reveal"]],
+    types: placeholder as Registry['databases.reveal']['types'],
   },
   'audit.index': {
     methods: ["GET","HEAD"],

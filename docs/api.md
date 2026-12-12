@@ -39,6 +39,14 @@ Project operations (`project.create`, `project.build`, `project.deploy`, `projec
 `project.delete`) are in the
 catalog like every other operation, so they also work from the CLI and MCP.
 
+Databases and storage (M10) use `addon.create`, `addon.restart`, `addon.link`,
+`addon.unlink` and `addon.delete`, with the `databases:write` scope. Kinds: `postgres`
+(18, 17, 16), `mysql` (8.4), `mariadb` (11.8), `redis` (8), `valkey` (8) and `s3`
+(Garage 2.2). A linked project gets `DATABASE_URL`, `REDIS_URL` or `S3_ENDPOINT`,
+`S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, optionally
+prefixed (`CACHE_REDIS_URL`), from its next deploy. `addon.delete` needs an admin and keeps
+the data volume unless `deleteData` is true.
+
 A push to the production branch builds and, with auto-deploy on, deploys to production. A
 push to another branch builds and deploys a preview when the project has a preview
 domain. Deleting that branch stops its preview.

@@ -7,7 +7,7 @@ import Process from '#models/process'
 import Project from '#models/project'
 import { defineOperation } from '#app/operations/registry'
 import { splitCommand, validCron } from '#services/cron'
-import { envFor, limitsFor } from '#services/deploys'
+import { NETWORK, envFor, limitsFor } from '#services/deploys'
 import { runOnServer } from '#services/server_jobs'
 
 /** Worker processes and cron jobs (M9). */
@@ -231,6 +231,7 @@ defineOperation({
           command: job.argv,
           env: await envFor(project, 'production', 0),
           limits: limitsFor(project),
+          network: NETWORK,
           timeoutSeconds: job.timeoutSeconds,
         },
         ctx.operationId,
