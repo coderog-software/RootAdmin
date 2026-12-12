@@ -1,0 +1,123 @@
+import Build from '#models/build'
+import Project from '#models/project'
+import Server from '#models/server'
+import env from '#start/env'
+import { actorFrom } from '#services/actor'
+import { buildLog } from '#services/builds'
+import { describe, operations } from '#app/operations/index'
+import { denyRequest } from '#app/operations/policy'
+import type { HttpContext } from '@adonisjs/core/http'
+
+/** Bytes of log sent per poll, so a huge log never blocks the page. */
+const LOG_CHUNK = 256 * 1024
+
+function presentBuild(b: Build) {
+  return {
+    id: b.id,
+    number: b.number,
+    status: b.status,
+    trigger: b.trigger,
+    branch: b.branch,
+    commitSha: b.commitSha,
+    commitMessage: b.commitMessage,
+    framework: b.framework,
+    image: b.image,
+    error: b.error,
+    operationId: b.operationId,
+    startedAt: b.startedAt?.toISO() ?? null,
+    finishedAt: b.finishedAt?.toISO() ?? null,
+    createdAt: b.createdAt.toISO()!,
+  }
+}
+
+function presentProject(p: Project, serverName: string) {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    repoUrl: p.repoUrl,
+    branch: p.branch,
+    rootDir: p.rootDir,
+    serverId: p.serverId,
+    serverName,
+    privateRepo: !!p.gitToken,
+    createdAt: p.createdAt.toISO()!,
+  }
+}
+
+function catalogFor(ctx: HttpContext, names: string[]) {
+  const actor = actorFrom(ctx)
+  return operations
+    .all()
+    .filter((d) => names.includes(d.name) && denyRequest(d, actor) === null)
+    .map(describe)
+}
+
+/** Projects and builds (M7). Changes go through project.* operations. */
+export default class ProjectsController {
+  async index(ctx: HttpContext) {
+    const projects = await Project.query().orderBy('name')
+    const servers = await Server.query().orderBy('name')
+    const names = new Map(servers.map((s) => [s.id, s.name]))
+    const latest = new Map<string, ReturnType<typeof presentBuild>>()
+    for (const p of projects) {
+      const b = await Build.query().where('project_id', p.id).orderBy('number', 'desc').first()
+      if (b) latest.set(p.id, presentBuild(b))
+    }
+    return ctx.inertia.render('projects/index', {
+      projects: projects.map((p) => ({
+        ...presentProject(p, names.get(p.serverId) ?? 'Unknown'),
+        latestBuild: latest.get(p.id) ?? null,
+      })),
+      servers: servers
+        .filter((s) => s.status === 'online' || s.status === 'offline')
+        .map((s) => ({ id: s.id, name: s.name })),
+      catalog: catalogFor(ctx, ['project.create']),
+    })
+  }
+
+  async show(ctx: HttpContext) {
+    const project = await Project.findOrFail(ctx.params.id)
+    const server = await Server.find(project.serverId)
+    const builds = await Build.query()
+      .where('project_id', project.id)
+      .orderBy('number', 'desc')
+      .limit(30)
+    const catalog = catalogFor(ctx, ['project.build', 'project.delete'])
+    // Only people who may change the project see the webhook secret.
+    const canWrite = catalog.length > 0
+    return ctx.inertia.render('projects/show', {
+      project: presentProject(project, server?.name ?? 'Unknown'),
+      builds: builds.map(presentBuild),
+      webhook: {
+        url: `${env.get('APP_URL').replace(/\/$/, '')}/hooks/git/${project.id}`,
+        secret: canWrite ? project.revealWebhookSecret() : null,
+      },
+      catalog,
+    })
+  }
+
+  async build(ctx: HttpContext) {
+    const build = await Build.findOrFail(ctx.params.id)
+    const project = await Project.findOrFail(build.projectId)
+    const server = await Server.find(project.serverId)
+    return ctx.inertia.render('projects/build', {
+      project: presentProject(project, server?.name ?? 'Unknown'),
+      build: presentBuild(build),
+    })
+  }
+
+  /** GET /builds/:id/log?offset=n: new log output since `offset`, for live tailing. */
+  async buildLog({ params, request }: HttpContext) {
+    const build = await Build.findOrFail(params.id)
+    const log = await buildLog(build)
+    const from = Math.max(0, Math.min(Number(request.input('offset', 0)) || 0, log.length))
+    const text = log.slice(from, from + LOG_CHUNK)
+    return {
+      status: build.status,
+      text,
+      offset: from + text.length,
+      done: build.status !== 'running' && from + text.length >= log.length,
+    }
+  }
+}

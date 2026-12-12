@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"sync"
 	"time"
@@ -22,6 +23,8 @@ type Agent struct {
 	Version string
 	// Backoff after a failed request; doubled up to MaxBackoff.
 	MinBackoff, MaxBackoff time.Duration
+	// MaxJobs bounds jobs running at once (a build should not block a ping).
+	MaxJobs int
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -31,6 +34,14 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.MaxBackoff == 0 {
 		a.MaxBackoff = 60 * time.Second
+	}
+	if a.MaxJobs == 0 {
+		a.MaxJobs = 4
+	}
+	if a.Runner.Logs == nil {
+		a.Runner.Logs = func(id string) io.WriteCloser {
+			return newLiveLog(id, a.Client.AppendLog, time.Second)
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -77,6 +88,9 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 
 func (a *Agent) work(ctx context.Context) error {
 	backoff := a.MinBackoff
+	slots := make(chan struct{}, a.MaxJobs)
+	var running sync.WaitGroup
+	defer running.Wait()
 	for {
 		list, err := a.Client.PollJobs(ctx)
 		if errors.Is(err, client.ErrUnauthorized) {
@@ -95,15 +109,29 @@ func (a *Agent) work(ctx context.Context) error {
 		}
 		backoff = a.MinBackoff
 		for _, j := range list {
-			a.Log.Info("job started", "id", j.ID, "kind", j.Kind)
-			out, jobErr := a.Runner.Run(ctx, j)
-			if jobErr != nil {
-				a.Log.Warn("job failed", "id", j.ID, "kind", j.Kind, "err", jobErr)
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return ctx.Err()
 			}
-			if err := a.Client.Report(ctx, j.ID, out, jobErr); err != nil {
-				a.Log.Warn("job report failed", "id", j.ID, "err", err)
-			}
+			running.Add(1)
+			go func() {
+				defer running.Done()
+				defer func() { <-slots }()
+				a.runJob(ctx, j)
+			}()
 		}
+	}
+}
+
+func (a *Agent) runJob(ctx context.Context, j jobs.Job) {
+	a.Log.Info("job started", "id", j.ID, "kind", j.Kind)
+	out, jobErr := a.Runner.Run(ctx, j)
+	if jobErr != nil {
+		a.Log.Warn("job failed", "id", j.ID, "kind", j.Kind, "err", jobErr)
+	}
+	if err := a.Client.Report(ctx, j.ID, out, jobErr); err != nil {
+		a.Log.Warn("job report failed", "id", j.ID, "err", err)
 	}
 }
 

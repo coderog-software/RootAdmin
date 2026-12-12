@@ -45,6 +45,8 @@ function applyFacts(server: Server, facts: Facts | undefined, ip: string) {
  * The API the Go agent talks to. Agents only ever dial out to these
  * endpoints; RootAdmin never connects into a server.
  */
+const MAX_LOG_CHUNK = 64 * 1024
+
 export default class AgentController {
   /** POST /agent/v1/enroll: trade a one-time code for a long-lived agent credential. */
   async enroll({ request, response }: HttpContext) {
@@ -92,6 +94,24 @@ export default class AgentController {
     const { ok, output, error } = await request.validateUsing(jobResultValidator)
     const accepted = await ServerJobs.complete(server!, params.id, ok, output, error)
     if (!accepted) return response.notFound({ error: 'No such job for this server' })
+    return { ok: true }
+  }
+
+  /** POST /agent/v1/jobs/:id/log: live output while a job runs. */
+  async log({ params, request, response, server }: HttpContext) {
+    // Parse the raw body: the body parser trims strings, and log output must
+    // keep its whitespace and newlines.
+    let text: unknown
+    try {
+      text = (JSON.parse(request.raw() ?? '') as { text?: unknown }).text
+    } catch {
+      text = undefined
+    }
+    if (typeof text !== 'string' || text.length > MAX_LOG_CHUNK) {
+      return response.unprocessableEntity({ error: 'text must be a string up to 64 KiB' })
+    }
+    const accepted = await ServerJobs.appendLog(server!, params.id, text)
+    if (!accepted) return response.notFound({ error: 'No running job with that id' })
     return { ok: true }
   }
 }

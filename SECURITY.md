@@ -58,3 +58,9 @@ reports within 3 working days.
   `rootadmin` server, and writes with `If-Match` so concurrent edits are not lost.
   Upstreams must be loopback or private IPv4, checked by the panel and again by the agent,
   so a domain can never proxy to the internet. Detaching a domain is high risk.
+- Builds (module M7) are opt-in per agent and run in `docker build` on that server. Git runs
+  without a shell, over https only, with the access token passed in the environment (not
+  argv or URLs) and redacted from logs. Generated images exclude `.git` and `.env` files.
+  Server job arguments are encrypted at rest. Push webhooks need a per-project secret
+  (HMAC-SHA256 for GitHub and Gitea, token for GitLab), compared in constant time, and are
+  rate limited; a bad signature and an unknown project get the same answer.

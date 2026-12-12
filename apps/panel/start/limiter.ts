@@ -50,3 +50,11 @@ export const enrollThrottle = limiter.define('enroll', (ctx) => {
     .blockFor('15 mins')
     .usingKey(`enroll:${ctx.request.ip()}`)
 })
+
+/** Git webhooks: 60 per minute per project and IP. */
+export const hookThrottle = limiter.define('hooks', (ctx) => {
+  return limiter
+    .allowRequests(60)
+    .every('1 minute')
+    .usingKey(`hooks:${ctx.params.id}:${ctx.request.ip()}`)
+})

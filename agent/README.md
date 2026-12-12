@@ -49,6 +49,18 @@ on `:443` and leaves everything else in the Caddy config alone. Upstreams may on
 on this machine or a private network. `tls_addr` (default `127.0.0.1:443`) is where the
 agent checks the certificate Caddy serves.
 
+### Builds (optional)
+
+To let the panel build projects from Git on this server, install Git and Docker, then add:
+
+```json
+"builds": { "enabled": true }
+```
+
+The agent clones into `<data_dir>/builds` (or `builds.work_dir`), runs `docker build`, and
+removes the checkout afterwards. One build runs at a time. Images are tagged
+`rootadmin/<project>:<build number>` and `:<commit>`.
+
 If the panel disconnects the server, the credential stops working and the agent exits;
 run `enroll` again with a new code. A systemd unit and an install script arrive with
 module M19 (Distribution).
@@ -63,7 +75,8 @@ module M19 (Distribution).
 | `POST /agent/v1/jobs/:id` | Report a job's result |
 
 Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
-`edge.apply` and `edge.status` (only when `edge` is configured).
+`edge.apply` and `edge.status` (only when `edge` is configured), `build.run` (only when
+`builds.enabled`). Build output streams to the panel through `POST /agent/v1/jobs/:id/log`.
 
 ## Develop
 

@@ -1,0 +1,286 @@
+import { createHmac } from 'node:crypto'
+import { test } from '@japa/runner'
+import { DateTime } from 'luxon'
+import testUtils from '@adonisjs/core/services/test_utils'
+import db from '@adonisjs/lucid/services/db'
+import env from '#start/env'
+import User from '#models/user'
+import Server from '#models/server'
+import Project from '#models/project'
+import Build from '#models/build'
+import Operation from '#models/operation'
+import engine from '#services/operation_engine'
+import { actorFromUser } from '#services/actor'
+import { buildLog, normalizeRepoUrl, verifyPush } from '#services/builds'
+import '#app/operations/index'
+
+const base = () => `http://${env.get('HOST')}:${env.get('PORT')}`
+const agentApi = (path: string, token: string, init: RequestInit = {}) =>
+  fetch(`${base()}/agent/v1${path}`, {
+    ...init,
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    },
+  })
+
+type AgentJob = { id: string; kind: string; args: Record<string, string> }
+
+async function enrolled() {
+  const server = new Server()
+  server.merge({ name: 'build-1', enrolledAt: DateTime.now(), lastSeenAt: DateTime.now() })
+  await server.save()
+  const token = server.issueAgentToken()
+  await server.save()
+  return { serverId: server.id, token }
+}
+
+async function nextJob(token: string) {
+  for (let i = 0; i < 20; i++) {
+    const res = await agentApi('/jobs', token)
+    const body = (await res.json()) as { jobs?: AgentJob[] }
+    if (!body.jobs) throw new Error(`jobs ${res.status}`)
+    if (body.jobs.length) return body.jobs[0]
+  }
+  throw new Error('no job arrived')
+}
+
+const member = () =>
+  User.create({ email: 'dev@example.com', password: 'a-long-passphrase', role: 'member' })
+
+async function createProject(serverId: string, extra: Record<string, string> = {}) {
+  const user = await member()
+  const { operation } = await engine.request(
+    'project.create',
+    {
+      name: 'Marketing Site',
+      repoUrl: 'https://github.com/acme/site.git',
+      branch: 'main',
+      serverId,
+      ...extra,
+    },
+    actorFromUser(user, 'ui')
+  )
+  await engine.drain()
+  await operation.refresh()
+  if (operation.status !== 'succeeded') throw new Error(operation.error ?? operation.status)
+  const { projectId } = JSON.parse(operation.result!) as { projectId: string }
+  return { project: await Project.findOrFail(projectId), user }
+}
+
+const sign = (secret: string, body: string) =>
+  createHmac('sha256', secret).update(body).digest('hex')
+
+test.group('Projects and builds', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('repository URLs must be https without credentials', ({ assert }) => {
+    assert.equal(
+      normalizeRepoUrl('https://github.com/acme/site.git/'),
+      'https://github.com/acme/site.git'
+    )
+    for (const bad of [
+      'http://github.com/acme/site',
+      'https://user:pw@github.com/acme/site',
+      'git@github.com:acme/site.git',
+      'file:///etc/passwd',
+      'https://github.com/acme/site?x=1',
+    ]) {
+      assert.isNull(normalizeRepoUrl(bad), bad)
+    }
+  })
+
+  test('creating a project stores its secrets encrypted', async ({ assert }) => {
+    const { serverId } = await enrolled()
+    const { project } = await createProject(serverId, { gitToken: 'ghp_privateToken123' })
+    assert.equal(project.slug, 'marketing-site')
+    const row = await db.from('projects').where('id', project.id).first()
+    assert.notInclude(row.git_token, 'ghp_privateToken123')
+    assert.equal(project.revealGitToken(), 'ghp_privateToken123')
+    assert.isAbove(project.revealWebhookSecret()!.length, 20)
+
+    // A second project with the same name gets its own slug.
+    const user = await User.findByOrFail('email', 'dev@example.com')
+    const { operation } = await engine.request(
+      'project.create',
+      {
+        name: 'Marketing Site',
+        repoUrl: 'https://github.com/acme/site.git',
+        branch: 'main',
+        serverId,
+      },
+      actorFromUser(user, 'ui')
+    )
+    await engine.drain()
+    await operation.refresh()
+    assert.equal(JSON.parse(operation.result!).slug, 'marketing-site-2')
+
+    await assert.rejects(() =>
+      engine.request(
+        'project.create',
+        { name: 'x1', repoUrl: 'http://evil.example/x', branch: 'main', serverId },
+        actorFromUser(user, 'ui')
+      )
+    )
+    await assert.rejects(() =>
+      engine.request(
+        'project.create',
+        {
+          name: 'x2',
+          repoUrl: 'https://github.com/a/b',
+          branch: '--upload-pack=sh',
+          serverId,
+        },
+        actorFromUser(user, 'ui')
+      )
+    )
+  })
+
+  test('a build runs on the agent, streams its log and records the result', async ({ assert }) => {
+    const { serverId, token } = await enrolled()
+    const { project, user } = await createProject(serverId, { gitToken: 'ghp_privateToken123' })
+    const { operation } = await engine.request(
+      'project.build',
+      { projectId: project.id },
+      actorFromUser(user, 'ui')
+    )
+    const running = engine.drain()
+    const job = await nextJob(token)
+    assert.equal(job.kind, 'build.run')
+    assert.equal(job.args.repoUrl, 'https://github.com/acme/site.git')
+    assert.equal(job.args.token, 'ghp_privateToken123')
+    assert.equal(job.args.image, 'rootadmin/marketing-site:1')
+
+    // Arguments (with the token) are encrypted at rest.
+    const stored = await db.from('server_jobs').where('id', job.id).first()
+    assert.notInclude(stored.args, 'ghp_privateToken123')
+
+    const log = await agentApi(`/jobs/${job.id}/log`, token, {
+      method: 'POST',
+      body: JSON.stringify({ text: '==> Cloning\n' }),
+    })
+    assert.equal(log.status, 200)
+    await agentApi(`/jobs/${job.id}/log`, token, {
+      method: 'POST',
+      body: JSON.stringify({ text: '==> Built\n' }),
+    })
+    const build = await Build.findByOrFail('project_id', project.id)
+    assert.equal(build.status, 'running')
+    assert.equal(await buildLog(build), '==> Cloning\n==> Built\n')
+
+    // Another server cannot write to this job's log.
+    const other = await enrolled()
+    const foreign = await agentApi(`/jobs/${job.id}/log`, other.token, {
+      method: 'POST',
+      body: JSON.stringify({ text: 'injected' }),
+    })
+    assert.equal(foreign.status, 404)
+
+    await agentApi(`/jobs/${job.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({
+        ok: true,
+        output: {
+          commit: '0123456789abcdef0123456789abcdef01234567',
+          message: 'Add homepage',
+          framework: 'static',
+          image: 'rootadmin/marketing-site:1',
+        },
+      }),
+    })
+    await running
+    await operation.refresh()
+    assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    await build.refresh()
+    assert.equal(build.status, 'succeeded')
+    assert.equal(build.number, 1)
+    assert.equal(build.framework, 'static')
+    assert.equal(build.commitMessage, 'Add homepage')
+    assert.isNotNull(build.finishedAt)
+  })
+
+  test('push webhooks are verified per provider', async ({ assert }) => {
+    const { serverId } = await enrolled()
+    const { project } = await createProject(serverId)
+    const secret = project.revealWebhookSecret()!
+    const sha = 'a'.repeat(40)
+    const body = JSON.stringify({ ref: 'refs/heads/main', after: sha })
+    const hook = (headers: Record<string, string>, payload = body) =>
+      fetch(`${base()}/hooks/git/${project.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: payload,
+      })
+
+    const forged = await hook({
+      'X-GitHub-Event': 'push',
+      'X-Hub-Signature-256': `sha256=${sign('wrong', body)}`,
+    })
+    assert.equal(forged.status, 401)
+    const unsigned = await hook({ 'X-GitHub-Event': 'push' })
+    assert.equal(unsigned.status, 401)
+
+    const ping = await hook({
+      'X-GitHub-Event': 'ping',
+      'X-Hub-Signature-256': `sha256=${sign(secret, body)}`,
+    })
+    assert.equal(ping.status, 200)
+
+    const otherBranch = JSON.stringify({ ref: 'refs/heads/dev', after: sha })
+    const ignored = await hook(
+      {
+        'X-GitHub-Event': 'push',
+        'X-Hub-Signature-256': `sha256=${sign(secret, otherBranch)}`,
+      },
+      otherBranch
+    )
+    assert.equal(ignored.status, 202)
+    assert.equal(((await ignored.json()) as { action: string }).action, 'ignored')
+
+    const github = await hook({
+      'X-GitHub-Event': 'push',
+      'X-Hub-Signature-256': `sha256=${sign(secret, body)}`,
+    })
+    assert.equal(github.status, 202)
+    const { operationId } = (await github.json()) as { operationId: string }
+    const op = await Operation.findOrFail(operationId)
+    assert.equal(op.name, 'project.build')
+    assert.equal(op.actorKind, 'system')
+    assert.equal(JSON.parse(op.input).commit, sha)
+
+    const gitlab = await hook({ 'X-Gitlab-Event': 'Push Hook', 'X-Gitlab-Token': secret })
+    assert.equal(gitlab.status, 202)
+    const gitea = await hook({ 'X-Gitea-Event': 'push', 'X-Gitea-Signature': sign(secret, body) })
+    assert.equal(gitea.status, 202)
+    const badGitlab = await hook({ 'X-Gitlab-Event': 'Push Hook', 'X-Gitlab-Token': 'nope' })
+    assert.equal(badGitlab.status, 401)
+
+    // Unknown project looks the same as a bad signature.
+    const missing = await fetch(`${base()}/hooks/git/${crypto.randomUUID()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    })
+    assert.equal(missing.status, 401)
+  })
+
+  test('verifyPush reads deletes and ignores non-push events', ({ assert }) => {
+    const del = JSON.stringify({ ref: 'refs/heads/main', after: '0'.repeat(40), deleted: true })
+    const out = verifyPush(
+      { 'x-hub-signature-256': `sha256=${sign('s', del)}`, 'x-github-event': 'push' },
+      del,
+      's'
+    )
+    assert.deepInclude(out, { deleted: true, commit: null, branch: 'main' })
+    const tag = JSON.stringify({ ref: 'refs/tags/v1', after: 'b'.repeat(40) })
+    assert.deepEqual(
+      verifyPush(
+        { 'x-hub-signature-256': `sha256=${sign('s', tag)}`, 'x-github-event': 'push' },
+        tag,
+        's'
+      ),
+      { ping: true, provider: 'github' }
+    )
+  })
+})

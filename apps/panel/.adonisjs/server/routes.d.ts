@@ -13,7 +13,6 @@ export type ScannedRoutes = {
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'invite.accept': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
@@ -23,6 +22,10 @@ export type ScannedRoutes = {
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'projects.index': { paramsTuple?: []; params?: {} }
+    'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.profile.update': { paramsTuple?: []; params?: {} }
     'settings.password': { paramsTuple?: []; params?: {} }
@@ -65,6 +68,8 @@ export type ScannedRoutes = {
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'mcp': { paramsTuple?: []; params?: {} }
     'mcp.get': { paramsTuple?: []; params?: {} }
     'mcp.delete': { paramsTuple?: []; params?: {} }
@@ -75,7 +80,6 @@ export type ScannedRoutes = {
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
@@ -83,6 +87,10 @@ export type ScannedRoutes = {
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'projects.index': { paramsTuple?: []; params?: {} }
+    'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
@@ -104,7 +112,6 @@ export type ScannedRoutes = {
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
-    'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
@@ -112,6 +119,10 @@ export type ScannedRoutes = {
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
+    'projects.index': { paramsTuple?: []; params?: {} }
+    'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
@@ -155,6 +166,8 @@ export type ScannedRoutes = {
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'mcp': { paramsTuple?: []; params?: {} }
   }
   PUT: {

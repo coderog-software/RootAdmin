@@ -21,7 +21,6 @@ export interface ApiDefinition {
   }
   overview: typeof routes['overview']
   section: {
-    projects: typeof routes['section.projects']
     deployments: typeof routes['section.deployments']
     databases: typeof routes['section.databases']
   }
@@ -43,6 +42,14 @@ export interface ApiDefinition {
   }
   domains: {
     index: typeof routes['domains.index']
+  }
+  projects: {
+    index: typeof routes['projects.index']
+    show: typeof routes['projects.show']
+  }
+  builds: {
+    show: typeof routes['builds.show']
+    log: typeof routes['builds.log']
   }
   settings: {
     profile: typeof routes['settings.profile'] & {
@@ -100,7 +107,11 @@ export interface ApiDefinition {
     heartbeat: typeof routes['agent.heartbeat']
     jobs: typeof routes['agent.jobs'] & {
       result: typeof routes['agent.jobs.result']
+      log: typeof routes['agent.jobs.log']
     }
+  }
+  hooks: {
+    git: typeof routes['hooks.git']
   }
   mcp: typeof routes['mcp'] & {
     get: typeof routes['mcp.get']
