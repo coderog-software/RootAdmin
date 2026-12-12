@@ -3,11 +3,6 @@
  * Areas whose module is not built yet render a placeholder page.
  */
 export const sections = {
-  projects: {
-    title: 'Projects',
-    module: 'M8',
-    description: 'Apps connected to Git, with production and preview environments.',
-  },
   deployments: {
     title: 'Deployments',
     module: 'M8',

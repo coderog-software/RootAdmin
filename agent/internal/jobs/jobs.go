@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
 
+	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 )
@@ -37,9 +39,20 @@ type Runner struct {
 	Now    func() time.Time
 	// Roots verifies served certificates; nil means the system pool.
 	Roots *x509.CertPool
+	// Builder runs build.run jobs (one at a time).
+	Builder *build.Builder
+	// Logs opens a live log for a job; nil discards output.
+	Logs func(jobID string) io.WriteCloser
 }
 
+// BuildTimeout bounds one build, clone included.
+const BuildTimeout = 30 * time.Minute
+
 var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_admin_url in agent.json")
+
+type nopCloser struct{ io.Writer }
+
+func (nopCloser) Close() error { return nil }
 
 func strictJSON(raw json.RawMessage, v any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -52,7 +65,12 @@ func strictJSON(raw json.RawMessage, v any) error {
 
 // NewRunner uses the real system.
 func NewRunner(cfg *config.Config) *Runner {
-	return &Runner{Config: cfg, Exec: systemExec, Now: time.Now}
+	return &Runner{
+		Config:  cfg,
+		Exec:    systemExec,
+		Now:     time.Now,
+		Builder: &build.Builder{WorkDir: cfg.BuildDir(), Run: build.SystemStream},
+	}
 }
 
 type serviceArgs struct {
@@ -107,6 +125,28 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
 		return edge.NewCaddy(r.Config.Edge.CaddyAdminURL).Apply(ctx, a.Routes)
+
+	case "build.run":
+		if !r.Config.BuildsEnabled() {
+			return nil, errors.New("builds are not enabled on this agent; set builds.enabled in agent.json")
+		}
+		var a build.Args
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		var log io.WriteCloser = nopCloser{io.Discard}
+		if r.Logs != nil {
+			log = r.Logs(j.ID)
+		}
+		defer log.Close()
+		ctx, cancel := context.WithTimeout(ctx, BuildTimeout)
+		defer cancel()
+		res, err := r.Builder.Build(ctx, a, log)
+		if err != nil {
+			fmt.Fprintf(log, "==> Failed: %v\n", err)
+			return nil, err
+		}
+		return res, nil
 
 	case "edge.status":
 		if r.Config.Edge == nil {

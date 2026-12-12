@@ -26,6 +26,26 @@ type Config struct {
 	AllowedServices []string `json:"allowed_services,omitempty"`
 	// Edge turns on domain routing through a local Caddy. Off when absent.
 	Edge *Edge `json:"edge,omitempty"`
+	// Builds lets the panel clone repos and run docker build here. Off when absent.
+	Builds *Builds `json:"builds,omitempty"`
+}
+
+// Builds configures Git and Docker builds on this server (module M7).
+type Builds struct {
+	Enabled bool `json:"enabled"`
+	// WorkDir holds temporary checkouts. Default <data_dir>/builds.
+	WorkDir string `json:"work_dir,omitempty"`
+}
+
+// BuildsEnabled reports whether this server accepts build jobs.
+func (c *Config) BuildsEnabled() bool { return c.Builds != nil && c.Builds.Enabled }
+
+// BuildDir is where checkouts go.
+func (c *Config) BuildDir() string {
+	if c.Builds != nil && c.Builds.WorkDir != "" {
+		return c.Builds.WorkDir
+	}
+	return filepath.Join(c.DataDir, "builds")
 }
 
 // Edge configures the local Caddy that serves the server's domains.
@@ -87,6 +107,9 @@ func (c *Config) Validate() error {
 		if err := c.Edge.validate(); err != nil {
 			return err
 		}
+	}
+	if c.Builds != nil && c.Builds.WorkDir != "" && !filepath.IsAbs(c.Builds.WorkDir) {
+		return errors.New("builds.work_dir must be an absolute path")
 	}
 	for _, s := range c.AllowedServices {
 		if !ServiceName.MatchString(s) {

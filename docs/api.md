@@ -19,6 +19,23 @@ Send `Authorization: Bearer <token>`.
 | POST | `/operations/:id/cancel` | requester or admin | Only while waiting |
 | GET | `/servers`, `/servers/:id` | `servers:read` | Status and latest metrics |
 
+## Git push webhooks (`/hooks/git/:projectId`)
+
+Each project page shows its payload URL and secret. Send `push` events as JSON.
+
+| Provider | How it is verified |
+| --- | --- |
+| GitHub | `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the body>` |
+| Gitea, Forgejo | `X-Gitea-Signature` / `X-Forgejo-Signature`: hex HMAC-SHA256 of the body |
+| GitLab | `X-Gitlab-Token` equal to the secret |
+
+A push to the project's branch returns `202` with the `project.build` operation id. Pings,
+tags and other branches return `200`/`202` with `"action": "ignored"`. A bad signature or
+unknown project returns `401`. Limited to 60 requests per minute per project and IP.
+
+Project and build operations (`project.create`, `project.build`, `project.delete`) are in
+the catalog like every other operation, so they also work from the CLI and MCP.
+
 ## MCP server (`/mcp`)
 
 Streamable HTTP, stateless, JSON responses. It speaks the stateless **2026-07-28**

@@ -62,12 +62,6 @@ const routes = {
     tokens: [[0,"overview"]],
     types: placeholder as Registry['overview']['types'],
   },
-  'section.projects': {
-    methods: ["GET","HEAD"],
-    pattern: '/projects',
-    tokens: [[0,"projects"]],
-    types: placeholder as Registry['section.projects']['types'],
-  },
   'section.deployments': {
     methods: ["GET","HEAD"],
     pattern: '/deployments',
@@ -121,6 +115,30 @@ const routes = {
     pattern: '/domains',
     tokens: [[0,"domains"]],
     types: placeholder as Registry['domains.index']['types'],
+  },
+  'projects.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/projects',
+    tokens: [[0,"projects"]],
+    types: placeholder as Registry['projects.index']['types'],
+  },
+  'projects.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/projects/:id',
+    tokens: [[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['projects.show']['types'],
+  },
+  'builds.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/builds/:id',
+    tokens: [[0,"builds"],[1,"id"]],
+    types: placeholder as Registry['builds.show']['types'],
+  },
+  'builds.log': {
+    methods: ["GET","HEAD"],
+    pattern: '/builds/:id/log',
+    tokens: [[0,"builds"],[1,"id"],[0,"log"]],
+    types: placeholder as Registry['builds.log']['types'],
   },
   'settings.profile': {
     methods: ["GET","HEAD"],
@@ -373,6 +391,18 @@ const routes = {
     pattern: '/agent/v1/jobs/:id',
     tokens: [[0,"agent"],[0,"v1"],[0,"jobs"],[1,"id"]],
     types: placeholder as Registry['agent.jobs.result']['types'],
+  },
+  'agent.jobs.log': {
+    methods: ["POST"],
+    pattern: '/agent/v1/jobs/:id/log',
+    tokens: [[0,"agent"],[0,"v1"],[0,"jobs"],[1,"id"],[0,"log"]],
+    types: placeholder as Registry['agent.jobs.log']['types'],
+  },
+  'hooks.git': {
+    methods: ["POST"],
+    pattern: '/hooks/git/:id',
+    tokens: [[0,"hooks"],[0,"git"],[1,"id"]],
+    types: placeholder as Registry['hooks.git']['types'],
   },
   'mcp': {
     methods: ["POST"],

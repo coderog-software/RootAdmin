@@ -13,9 +13,11 @@ export const controllers = {
   },
   Audit: () => import('#controllers/audit_controller'),
   Domains: () => import('#controllers/domains_controller'),
+  GitHooks: () => import('#controllers/git_hooks_controller'),
   Invites: () => import('#controllers/invites_controller'),
   Mcp: () => import('#controllers/mcp_controller'),
   Operations: () => import('#controllers/operations_controller'),
+  Projects: () => import('#controllers/projects_controller'),
   Servers: () => import('#controllers/servers_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {

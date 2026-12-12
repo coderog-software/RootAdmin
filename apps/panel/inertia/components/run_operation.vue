@@ -51,8 +51,8 @@ function submit() {
 <template>
   <form class="ra-form" @submit.prevent="submit">
     <div class="cr-field">
-      <label class="cr-field__label" for="op-name">Operation</label>
-      <select id="op-name" v-model="selected" class="cr-select">
+      <label class="cr-field__label" for="op-operation">Operation</label>
+      <select id="op-operation" v-model="selected" class="cr-select">
         <option v-for="d in catalog" :key="d.name" :value="d.name">{{ d.title }}</option>
       </select>
     </div>

@@ -151,3 +151,11 @@ func (c *Client) Report(ctx context.Context, id string, output any, jobErr error
 	}
 	return c.do(ctx, http.MethodPost, "/agent/v1/jobs/"+id, payload, nil)
 }
+
+// AppendLog sends a chunk of live output for a running job.
+func (c *Client) AppendLog(ctx context.Context, id, text string) error {
+	if !jobID.MatchString(id) {
+		return fmt.Errorf("refusing to send log for malformed job id %q", id)
+	}
+	return c.do(ctx, http.MethodPost, "/agent/v1/jobs/"+id+"/log", map[string]string{"text": text}, nil)
+}

@@ -10,3 +10,6 @@ apps/panel/tmp/*
 !apps/panel/tmp/.gitkeep
 apps/panel/public/assets/
 agent/rootadmin-agent
+
+# Go package, not build output
+!agent/internal/build/

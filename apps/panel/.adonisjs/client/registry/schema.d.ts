@@ -125,19 +125,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.projects': {
-    methods: ["GET","HEAD"]
-    pattern: '/projects'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
   'section.deployments': {
     methods: ["GET","HEAD"]
     pattern: '/deployments'
@@ -253,6 +240,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+    }
+  }
+  'projects.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+    }
+  }
+  'projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+    }
+  }
+  'builds.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/builds/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+    }
+  }
+  'builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
     }
   }
   'settings.profile': {
@@ -799,6 +838,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.jobs.log': {
+    methods: ["POST"]
+    pattern: '/agent/v1/jobs/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+    }
+  }
+  'hooks.git': {
+    methods: ["POST"]
+    pattern: '/hooks/git/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
     }
   }
   'mcp': {

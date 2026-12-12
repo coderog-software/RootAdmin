@@ -12,6 +12,7 @@ import {
   apiThrottle,
   agentThrottle,
   enrollThrottle,
+  hookThrottle,
 } from '#start/limiter'
 import { sections, type SectionKey } from '#app/navigation'
 
@@ -68,6 +69,21 @@ router
 
     // Domains (M6): changes run as domain.* operations.
     router.get('/domains', [controllers.Domains, 'index']).as('domains.index')
+
+    // Projects and builds (M7): changes run as project.* operations.
+    router.get('/projects', [controllers.Projects, 'index']).as('projects.index')
+    router
+      .get('/projects/:id', [controllers.Projects, 'show'])
+      .as('projects.show')
+      .where('id', router.matchers.uuid())
+    router
+      .get('/builds/:id', [controllers.Projects, 'build'])
+      .as('builds.show')
+      .where('id', router.matchers.uuid())
+    router
+      .get('/builds/:id/log', [controllers.Projects, 'buildLog'])
+      .as('builds.log')
+      .where('id', router.matchers.uuid())
 
     // Settings: available to everyone for their own account.
     router.get('/settings', [controllers.settings.Profile, 'show']).as('settings.profile')
@@ -211,9 +227,20 @@ router
       .post('/jobs/:id', [controllers.Agent, 'result'])
       .as('agent.jobs.result')
       .where('id', router.matchers.uuid())
+    router
+      .post('/jobs/:id/log', [controllers.Agent, 'log'])
+      .as('agent.jobs.log')
+      .where('id', router.matchers.uuid())
   })
   .prefix('/agent/v1')
   .use([middleware.agentAuth(), agentThrottle])
+
+// Git push webhooks (M7). Authenticated by the project's webhook secret.
+router
+  .post('/hooks/git/:id', [controllers.GitHooks, 'push'])
+  .as('hooks.git')
+  .where('id', router.matchers.uuid())
+  .use(hookThrottle)
 
 // MCP server (M5) for AI clients. Bearer API tokens; same permissions and approvals as the UI.
 router.post('/mcp', [controllers.Mcp, 'handle']).as('mcp').use(apiThrottle)

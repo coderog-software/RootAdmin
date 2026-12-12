@@ -2,5 +2,6 @@
 import '#app/operations/system'
 import '#app/operations/servers'
 import '#app/operations/domains'
+import '#app/operations/projects'
 
 export { operations, describe } from '#app/operations/registry'

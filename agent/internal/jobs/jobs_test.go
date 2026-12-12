@@ -95,3 +95,11 @@ func TestEdgeJobsNeedEdgeConfig(t *testing.T) {
 		t.Error("unknown argument fields must be rejected")
 	}
 }
+
+func TestBuildNeedsBuildsEnabled(t *testing.T) {
+	r, _ := runner()
+	_, err := r.Run(context.Background(), Job{Kind: "build.run", Args: []byte(`{}`)})
+	if err == nil || !strings.Contains(err.Error(), "not enabled") {
+		t.Fatalf("err = %v", err)
+	}
+}

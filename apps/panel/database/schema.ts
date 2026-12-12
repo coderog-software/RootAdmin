@@ -63,6 +63,45 @@ export class AuthAccessTokenSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class BuildSchema extends BaseModel {
+  static $columns = ['branch', 'commitMessage', 'commitSha', 'createdAt', 'error', 'finishedAt', 'framework', 'id', 'image', 'number', 'operationId', 'projectId', 'startedAt', 'status', 'trigger', 'triggeredById', 'updatedAt'] as const
+  $columns = BuildSchema.$columns
+  @column()
+  declare branch: string
+  @column()
+  declare commitMessage: string | null
+  @column()
+  declare commitSha: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare framework: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare image: string | null
+  @column()
+  declare number: number
+  @column()
+  declare operationId: string | null
+  @column()
+  declare projectId: string
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare trigger: string
+  @column()
+  declare triggeredById: number | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DomainSchema extends BaseModel {
   static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
   $columns = DomainSchema.$columns
@@ -170,8 +209,37 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class ProjectSchema extends BaseModel {
+  static $columns = ['branch', 'createdAt', 'createdById', 'gitToken', 'id', 'name', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  $columns = ProjectSchema.$columns
+  @column()
+  declare branch: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare gitToken: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare repoUrl: string
+  @column()
+  declare rootDir: string
+  @column()
+  declare serverId: string
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare webhookSecret: string
+}
+
 export class ServerJobSchema extends BaseModel {
-  static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
+  static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'log', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
   $columns = ServerJobSchema.$columns
   @column()
   declare args: string
@@ -187,6 +255,8 @@ export class ServerJobSchema extends BaseModel {
   declare id: string
   @column()
   declare kind: string
+  @column()
+  declare log: string | null
   @column()
   declare operationId: string | null
   @column()

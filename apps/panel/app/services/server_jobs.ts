@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import encryption from '@adonisjs/core/services/encryption'
 import Server from '#models/server'
 import ServerJob from '#models/server_job'
 
@@ -12,11 +13,24 @@ export const jobKinds = [
   'service.restart',
   'edge.apply',
   'edge.status',
+  'build.run',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 
 const sql = (d: DateTime) => d.toSQL({ includeOffset: false })!
 const MAX_RESULT = 32 * 1024
+/** Live output kept per job. Older output is dropped from the front. */
+export const MAX_LOG = 1024 * 1024
+
+/**
+ * Job arguments can carry secrets (a Git token for a build), so they are
+ * encrypted at rest with APP_KEY and only decrypted when handed to the agent.
+ */
+const sealArgs = (args: Record<string, unknown>) => encryption.encrypt(args)
+function openArgs(raw: string): unknown {
+  if (raw.startsWith('{')) return JSON.parse(raw)
+  return encryption.decrypt(raw) ?? {}
+}
 
 // Wakes long-polling agents in this process as soon as a job is queued.
 const signals = new EventEmitter()
@@ -34,7 +48,7 @@ export const ServerJobs = {
       serverId: server.id,
       operationId: opts.operationId ?? null,
       kind,
-      args: JSON.stringify(args),
+      args: sealArgs(args),
       status: 'pending',
       expiresAt: DateTime.now().plus({ milliseconds: opts.timeoutMs }),
     })
@@ -100,7 +114,7 @@ export const ServerJobs = {
         .update({ status: 'sent', sent_at: sql(now) })
       if (Number(Array.isArray(changed) ? changed[0] : changed) > 0) claimed.push(job)
     }
-    return claimed.map((j) => ({ id: j.id, kind: j.kind, args: JSON.parse(j.args) }))
+    return claimed.map((j) => ({ id: j.id, kind: j.kind, args: openArgs(j.args) }))
   },
 
   /** Record the agent's answer. Only the job's own server may answer, and only once. */
@@ -119,6 +133,24 @@ export const ServerJobs = {
         finished_at: sql(DateTime.now()),
       })
     return Number(Array.isArray(changed) ? changed[0] : changed) > 0
+  },
+
+  /**
+   * Append live output from the agent to a running job. Only the job's own
+   * server may write, and only while the job is out with the agent.
+   */
+  async appendLog(server: Server, jobId: string, text: string) {
+    const job = await ServerJob.query()
+      .where('id', jobId)
+      .where('server_id', server.id)
+      .where('status', 'sent')
+      .first()
+    if (!job) return false
+    let log = (job.log ?? '') + text
+    if (log.length > MAX_LOG) log = '…\n' + log.slice(log.length - MAX_LOG)
+    job.log = log
+    await job.save()
+    return true
   },
 
   /** Is there anything waiting for this server? Cheap check for long-polling. */
