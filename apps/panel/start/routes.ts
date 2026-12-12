@@ -207,6 +207,11 @@ router
           .where('id', router.matchers.uuid())
 
         router.get('/agents', [controllers.Agents, 'index']).as('agents.index')
+        router
+          .get('/agents/:id', [controllers.Agents, 'show'])
+          .as('agents.show')
+          .where('id', router.matchers.number())
+        router.get('/approvals', [controllers.Approvals, 'index']).as('approvals.index')
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
           .post('/agents/:id/tokens', [controllers.Agents, 'issueToken'])

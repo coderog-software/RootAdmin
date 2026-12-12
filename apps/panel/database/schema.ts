@@ -65,6 +65,21 @@ export class AddonSchema extends BaseModel {
   declare version: string
 }
 
+export class AgentPolicySchema extends BaseModel {
+  static $columns = ['autoRunMaxRisk', 'dailyLimit', 'operations', 'updatedAt', 'userId'] as const
+  $columns = AgentPolicySchema.$columns
+  @column()
+  declare autoRunMaxRisk: string
+  @column()
+  declare dailyLimit: number | null
+  @column()
+  declare operations: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare userId: number
+}
+
 export class AlertChannelSchema extends BaseModel {
   static $columns = ['createdAt', 'enabled', 'id', 'kind', 'lastError', 'lastSentAt', 'name', 'secret', 'target', 'updatedAt'] as const
   $columns = AlertChannelSchema.$columns

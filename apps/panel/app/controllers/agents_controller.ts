@@ -7,11 +7,19 @@ import { presentToken } from '#controllers/settings/tokens_controller'
 import type { HttpContext } from '@adonisjs/core/http'
 import env from '#start/env'
 import { audit } from '#services/audit_log'
+import AgentPolicy from '#models/agent_policy'
+import Operation from '#models/operation'
+import AuditEvent from '#models/audit_event'
+import { operations, describe } from '#app/operations/index'
+import { denyRequest } from '#app/operations/policy'
+import { type Json, presentOperation } from '#app/operations/present'
+import { actorFromUser } from '#services/actor'
 
 /**
  * AI agents are principals of their own: they never sign in to the UI,
  * they act only through scoped API tokens, and an agent's role caps its scopes.
- * Budgets and approval rules attach here in M14.
+ * Each agent has a policy (M14): allowed operations, the highest risk it may
+ * run without approval, and a daily limit.
  */
 export default class AgentsController {
   async index(ctx: HttpContext) {
@@ -31,6 +39,7 @@ export default class AgentsController {
             createdAt: a.createdAt.toISO()!,
             tokens: tokens.map(presentToken),
             grantable: grantableScopes(a.role).filter((s) => grantableScopes(me.role).includes(s)),
+            policy: await AgentPolicy.for(a.id),
           }
         })
       ),
@@ -109,5 +118,69 @@ export default class AgentsController {
       agent.disabledAt ? 'Agent disabled and its tokens revoked' : 'Agent enabled'
     )
     return response.redirect().back()
+  }
+
+  /** One agent: its policy and a replay of everything it did, newest first. */
+  async show(ctx: HttpContext) {
+    const { inertia, params, request } = ctx
+    const agent = await User.query().where('id', params.id).where('kind', 'agent').firstOrFail()
+    const days = [1, 7, 30].includes(Number(request.input('days')))
+      ? Number(request.input('days'))
+      : 7
+    const since = DateTime.now().minus({ days })
+    const ops = await Operation.query()
+      .where('actor_id', agent.id)
+      .where('created_at', '>=', since.toUTC().toSQL({ includeOffset: false })!)
+      .orderBy('created_at', 'desc')
+      .limit(200)
+    const events = await AuditEvent.query()
+      .where('actor_id', agent.id)
+      .where('at', '>=', since.toMillis())
+      // Operation lifecycle events repeat what the operations list already shows.
+      .whereNot('action', 'like', 'operation.%')
+      .orderBy('id', 'desc')
+      .limit(200)
+    const dayAgo = DateTime.now().minus({ hours: 24 })
+    const usedToday = ops.filter((o) => o.createdAt >= dayAgo).length
+    // What its role and token scopes could reach at most, for the allow-list picker.
+    const reachable = operations
+      .all()
+      .filter((d) => denyRequest(d, actorFromUser(agent, 'api')) === null)
+      .map((d) => {
+        const info = describe(d)
+        return { name: info.name, title: info.title, risk: info.risk }
+      })
+    return inertia.render('agents/show', {
+      agent: {
+        id: agent.id,
+        name: agent.fullName,
+        description: agent.description,
+        role: agent.role,
+        disabled: agent.disabledAt !== null,
+        createdAt: agent.createdAt.toISO()!,
+      },
+      policy: await AgentPolicy.for(agent.id),
+      reachable,
+      days,
+      stats: {
+        usedToday,
+        waiting: ops.filter((o) => o.status === 'awaiting_approval').length,
+        failed: ops.filter((o) => o.status === 'failed').length,
+        total: ops.length,
+      },
+      operations: ops.map((o) => ({
+        ...presentOperation(o),
+        title: operations.get(o.name)?.title ?? o.name,
+      })),
+      events: events.map((e) => ({
+        id: e.id,
+        at: Number(e.at),
+        action: e.action,
+        outcome: e.outcome,
+        target: e.target,
+        via: e.via,
+        meta: e.meta ? (JSON.parse(e.meta) as Record<string, Json>) : null,
+      })),
+    })
   }
 }

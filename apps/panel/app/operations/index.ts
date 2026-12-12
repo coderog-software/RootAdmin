@@ -8,5 +8,6 @@ import '#app/operations/addons'
 import '#app/operations/monitoring'
 import '#app/operations/backups'
 import '#app/operations/copilot'
+import '#app/operations/agents'
 
 export { operations, describe } from '#app/operations/registry'

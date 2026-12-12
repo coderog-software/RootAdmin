@@ -8,7 +8,46 @@ import type { OperationDefinition } from '#app/operations/registry'
  * - low / medium: run straight away.
  * - high: run straight away for people; AI agents need a person to approve.
  * - critical: always needs a second person. A sole admin may approve their own.
+ *
+ * AI agents also have a policy (M14): which operations they may request, the
+ * highest risk that runs without approval, and a daily limit.
  */
+
+export const AUTO_RUN_LEVELS = ['none', 'low', 'medium', 'high'] as const
+export type AutoRunLevel = (typeof AUTO_RUN_LEVELS)[number]
+
+export type AgentPolicy = {
+  /** Operation names it may request; null means anything its role and scopes allow. */
+  operations: string[] | null
+  /** Highest risk that runs without a person approving. Critical always needs one. */
+  autoRunMaxRisk: AutoRunLevel
+  /** Operations per rolling 24 hours; null means no limit. */
+  dailyLimit: number | null
+}
+
+/** Today's behaviour for agents without a saved policy. */
+export const DEFAULT_AGENT_POLICY: AgentPolicy = {
+  operations: null,
+  autoRunMaxRisk: 'medium',
+  dailyLimit: null,
+}
+
+const riskRank: Record<string, number> = { none: -1, low: 0, medium: 1, high: 2, critical: 3 }
+
+/** Why an agent's policy refuses `def`, or null. `usedToday` counts its last 24 hours. */
+export function denyByPolicy(
+  def: OperationDefinition,
+  policy: AgentPolicy,
+  usedToday: number
+): string | null {
+  if (policy.operations && !policy.operations.includes(def.name)) {
+    return `This agent's policy does not allow ${def.name}`
+  }
+  if (policy.dailyLimit !== null && usedToday >= policy.dailyLimit) {
+    return `This agent reached its limit of ${policy.dailyLimit} operations in 24 hours`
+  }
+  return null
+}
 
 /** Why `actor` may not request `def`, or null when allowed. */
 export function denyRequest(def: OperationDefinition, actor: Actor): string | null {
@@ -20,10 +59,15 @@ export function denyRequest(def: OperationDefinition, actor: Actor): string | nu
   return null
 }
 
-export function needsApproval(def: OperationDefinition, actor: Actor): boolean {
+export function needsApproval(
+  def: OperationDefinition,
+  actor: Actor,
+  policy: AgentPolicy = DEFAULT_AGENT_POLICY
+): boolean {
   if (actor.kind === 'system') return false
   if (def.risk === 'critical') return true
-  return def.risk === 'high' && actor.kind !== 'human'
+  if (actor.kind === 'human') return false
+  return riskRank[def.risk] > riskRank[policy.autoRunMaxRisk]
 }
 
 /** Why `approver` may not decide on a request by `requesterId`, or null when allowed. */

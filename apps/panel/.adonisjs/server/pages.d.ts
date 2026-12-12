@@ -10,6 +10,8 @@ type ExtractProps<T> = Omit<
 declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
     'agents/index': ExtractProps<(typeof import('../../inertia/pages/agents/index.vue'))['default']>
+    'agents/show': ExtractProps<(typeof import('../../inertia/pages/agents/show.vue'))['default']>
+    'approvals/index': ExtractProps<(typeof import('../../inertia/pages/approvals/index.vue'))['default']>
     'auth/invite': ExtractProps<(typeof import('../../inertia/pages/auth/invite.vue'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
     'auth/mfa': ExtractProps<(typeof import('../../inertia/pages/auth/mfa.vue'))['default']>

@@ -12,6 +12,7 @@ export const controllers = {
     Operations: () => import('#controllers/api/operations_controller'),
     Servers: () => import('#controllers/api/servers_controller'),
   },
+  Approvals: () => import('#controllers/approvals_controller'),
   Audit: () => import('#controllers/audit_controller'),
   Backups: () => import('#controllers/backups_controller'),
   Copilot: () => import('#controllers/copilot_controller'),
