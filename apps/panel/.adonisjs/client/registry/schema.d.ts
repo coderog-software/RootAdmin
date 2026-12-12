@@ -502,6 +502,84 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/tokens_controller').default['destroy']>>>
     }
   }
+  'copilot.state': {
+    methods: ["GET","HEAD"]
+    pattern: '/copilot/state'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+    }
+  }
+  'copilot.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/copilot/conversations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+    }
+  }
+  'copilot.destroy': {
+    methods: ["DELETE"]
+    pattern: '/copilot/conversations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+    }
+  }
+  'copilot.chat': {
+    methods: ["POST"]
+    pattern: '/copilot/chat'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+    }
+  }
+  'copilot.approve': {
+    methods: ["POST"]
+    pattern: '/copilot/plans/:id/approve'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+    }
+  }
+  'copilot.reject': {
+    methods: ["POST"]
+    pattern: '/copilot/plans/:id/reject'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+    }
+  }
   'settings.team': {
     methods: ["GET","HEAD"]
     pattern: '/settings/team'
@@ -643,6 +721,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+    }
+  }
+  'settings.ai': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/ai'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
     }
   }
   'audit.index': {

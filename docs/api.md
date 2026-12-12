@@ -123,3 +123,15 @@ panel host `node ace backup:decrypt --in backup.rab --out dump --key-file key.tx
 
 To restore the panel itself: stop it, decrypt the panel backup to `tmp/db.sqlite3`
 (keep the old file aside), and start it again with the same `APP_KEY`.
+
+## AI copilot (M13)
+
+`copilot.settings.set` (admin, `team:admin`) takes `{enabled, provider: "anthropic" |
+"openai", model?, baseUrl?, apiKey?, clearKey?, shareLogs?}`. The copilot itself is part
+of the web UI (session sign-in), not the token API: `GET /copilot/state`,
+`POST /copilot/chat` `{conversationId?, text, page?: {label, path}}`,
+`GET|DELETE /copilot/conversations/:id`, and `POST /copilot/plans/:id/approve|reject`.
+Approving a plan requests its operation as the signed-in person, so it appears in
+Operations and the audit trail like any other request (audit action
+`copilot.plan.approved`). AI agents already have the MCP server and do not need the
+copilot.

@@ -347,6 +347,71 @@ export class BuildSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CopilotConversationSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'title', 'updatedAt', 'userId'] as const
+  $columns = CopilotConversationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
+export class CopilotMessageSchema extends BaseModel {
+  static $columns = ['content', 'conversationId', 'createdAt', 'id', 'inputTokens', 'outputTokens', 'provider', 'raw', 'role'] as const
+  $columns = CopilotMessageSchema.$columns
+  @column()
+  declare content: string
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare inputTokens: number | null
+  @column()
+  declare outputTokens: number | null
+  @column()
+  declare provider: string | null
+  @column()
+  declare raw: string | null
+  @column()
+  declare role: string
+}
+
+export class CopilotPlanSchema extends BaseModel {
+  static $columns = ['changes', 'conversationId', 'createdAt', 'decidedAt', 'id', 'input', 'operation', 'operationId', 'status', 'summary', 'userId'] as const
+  $columns = CopilotPlanSchema.$columns
+  @column()
+  declare changes: string | null
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare decidedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare input: string
+  @column()
+  declare operation: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare summary: string
+  @column()
+  declare userId: number
+}
+
 export class CronJobSchema extends BaseModel {
   static $columns = ['command', 'createdAt', 'enabled', 'id', 'lastOperationId', 'lastRunAt', 'lastStatus', 'name', 'projectId', 'schedule', 'timeoutSeconds', 'updatedAt'] as const
   $columns = CronJobSchema.$columns

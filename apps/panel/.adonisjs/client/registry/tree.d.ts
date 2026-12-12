@@ -89,6 +89,15 @@ export interface ApiDefinition {
       role: typeof routes['settings.team.role']
       toggle: typeof routes['settings.team.toggle']
     }
+    ai: typeof routes['settings.ai']
+  }
+  copilot: {
+    state: typeof routes['copilot.state']
+    show: typeof routes['copilot.show']
+    destroy: typeof routes['copilot.destroy']
+    chat: typeof routes['copilot.chat']
+    approve: typeof routes['copilot.approve']
+    reject: typeof routes['copilot.reject']
   }
   audit: {
     index: typeof routes['audit.index']

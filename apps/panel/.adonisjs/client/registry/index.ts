@@ -236,6 +236,42 @@ const routes = {
     tokens: [[0,"settings"],[0,"tokens"],[1,"id"]],
     types: placeholder as Registry['settings.tokens.destroy']['types'],
   },
+  'copilot.state': {
+    methods: ["GET","HEAD"],
+    pattern: '/copilot/state',
+    tokens: [[0,"copilot"],[0,"state"]],
+    types: placeholder as Registry['copilot.state']['types'],
+  },
+  'copilot.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/copilot/conversations/:id',
+    tokens: [[0,"copilot"],[0,"conversations"],[1,"id"]],
+    types: placeholder as Registry['copilot.show']['types'],
+  },
+  'copilot.destroy': {
+    methods: ["DELETE"],
+    pattern: '/copilot/conversations/:id',
+    tokens: [[0,"copilot"],[0,"conversations"],[1,"id"]],
+    types: placeholder as Registry['copilot.destroy']['types'],
+  },
+  'copilot.chat': {
+    methods: ["POST"],
+    pattern: '/copilot/chat',
+    tokens: [[0,"copilot"],[0,"chat"]],
+    types: placeholder as Registry['copilot.chat']['types'],
+  },
+  'copilot.approve': {
+    methods: ["POST"],
+    pattern: '/copilot/plans/:id/approve',
+    tokens: [[0,"copilot"],[0,"plans"],[1,"id"],[0,"approve"]],
+    types: placeholder as Registry['copilot.approve']['types'],
+  },
+  'copilot.reject': {
+    methods: ["POST"],
+    pattern: '/copilot/plans/:id/reject',
+    tokens: [[0,"copilot"],[0,"plans"],[1,"id"],[0,"reject"]],
+    types: placeholder as Registry['copilot.reject']['types'],
+  },
   'settings.team': {
     methods: ["GET","HEAD"],
     pattern: '/settings/team',
@@ -301,6 +337,12 @@ const routes = {
     pattern: '/backups/targets/:id/key',
     tokens: [[0,"backups"],[0,"targets"],[1,"id"],[0,"key"]],
     types: placeholder as Registry['backups.key']['types'],
+  },
+  'settings.ai': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/ai',
+    tokens: [[0,"settings"],[0,"ai"]],
+    types: placeholder as Registry['settings.ai']['types'],
   },
   'audit.index': {
     methods: ["GET","HEAD"],

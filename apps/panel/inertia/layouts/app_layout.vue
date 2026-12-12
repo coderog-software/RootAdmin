@@ -6,7 +6,6 @@ import {
   CrAppShell,
   CrBanner,
   CrCommandPalette,
-  CrEmptyState,
   CrIcon,
   CrNavItem,
   useTheme,
@@ -14,6 +13,7 @@ import {
   type Command,
 } from '@rootadmin/ui'
 import FlashToasts from '~/components/flash_toasts.vue'
+import CopilotDrawer from '~/components/copilot_drawer.vue'
 
 defineProps<{ title?: string }>()
 
@@ -127,15 +127,7 @@ const user = computed(() => page.props.user)
     <slot />
 
     <template #assistant>
-      <div class="cr-assistant__header">
-        <span class="cr-assistant__title">Assistant</span>
-      </div>
-      <div class="cr-assistant__body">
-        <CrEmptyState title="AI copilot arrives in module M13" icon="sparkles" center>
-          It will explain logs, plan changes with a preview, and ask for your approval before
-          acting.
-        </CrEmptyState>
-      </div>
+      <CopilotDrawer :title="title" />
     </template>
   </CrAppShell>
 
