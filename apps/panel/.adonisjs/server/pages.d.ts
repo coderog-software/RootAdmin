@@ -28,6 +28,7 @@ declare module '@adonisjs/inertia/types' {
     'projects/deployments': ExtractProps<(typeof import('../../inertia/pages/projects/deployments.vue'))['default']>
     'projects/index': ExtractProps<(typeof import('../../inertia/pages/projects/index.vue'))['default']>
     'projects/show': ExtractProps<(typeof import('../../inertia/pages/projects/show.vue'))['default']>
+    'projects/traffic': ExtractProps<(typeof import('../../inertia/pages/projects/traffic.vue'))['default']>
     'servers/index': ExtractProps<(typeof import('../../inertia/pages/servers/index.vue'))['default']>
     'servers/show': ExtractProps<(typeof import('../../inertia/pages/servers/show.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>

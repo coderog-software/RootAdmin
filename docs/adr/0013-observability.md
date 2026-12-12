@@ -40,4 +40,4 @@ email delivery are planned for a second M11 PR.
 ## Consequences
 - No new dependencies in the panel or the agent, and no extra services to run.
 - SQLite holds the history. For many servers, the Postgres option of ADR 0004 applies.
-- Email, request logs from Caddy and privacy-first analytics follow in M11 part 2.
+- Email, request logs from Caddy and privacy-first analytics: see ADR 0014.

@@ -172,3 +172,28 @@ func mustJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+func TestApplyStreamsAccessLog(t *testing.T) {
+	f := &fakeCaddy{config: `{"logging":{"logs":{"default":{"level":"INFO"}}}}`}
+	srv := f.server(t)
+	defer srv.Close()
+	c := NewCaddy(srv.URL)
+	c.AccessLogAddr = "127.0.0.1:2021"
+	for range 2 { // applying twice must not add the exclusion twice
+		if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "127.0.0.1:3000"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := mustJSON(f.loaded[1])
+	for _, want := range []string{
+		`"default_logger_name":"rootadmin_access"`,
+		`"address":"tcp/127.0.0.1:2021"`,
+		`"soft_start":true`,
+		`"include":["http.log.access.rootadmin_access"]`,
+		`"default":{"exclude":["http.log.access.rootadmin_access"],"level":"INFO"}`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("config lacks %s: %s", want, got)
+		}
+	}
+}

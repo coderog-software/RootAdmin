@@ -8,6 +8,8 @@ import CronJob from '#models/cron_job'
 import Process from '#models/process'
 import { nextRun } from '#services/cron'
 import Project from '#models/project'
+import Domain from '#models/domain'
+import { TRAFFIC_RANGES, summary } from '#services/traffic'
 import Server from '#models/server'
 import env from '#start/env'
 import { actorFrom } from '#services/actor'
@@ -106,6 +108,20 @@ export default class ProjectsController {
         .filter((s) => s.status === 'online' || s.status === 'offline')
         .map((s) => ({ id: s.id, name: s.name })),
       catalog: catalogFor(ctx, ['project.create']),
+    })
+  }
+
+  /** GET /projects/:id/traffic: requests and privacy-first analytics (M11). */
+  async traffic({ inertia, params, request }: HttpContext) {
+    const project = await Project.findOrFail(params.id)
+    const hours = Number(request.qs().hours)
+    const range = (TRAFFIC_RANGES as readonly number[]).includes(hours) ? hours : 24
+    const domains = await Domain.query().where('project_id', project.id).orderBy('hostname')
+    return inertia.render('projects/traffic', {
+      project: { id: project.id, name: project.name },
+      hosts: domains.map((d) => d.hostname),
+      range,
+      traffic: await summary(project.id, range),
     })
   }
 

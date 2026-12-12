@@ -90,10 +90,17 @@ The login is saved to `~/.config/rootadmin/config.json` (mode 0600). `ROOTADMIN_
 Uptime checks and alerts are operations with the `monitoring:write` scope:
 `monitor.check.set`, `monitor.check.remove`, `alert.channel.set`, `alert.channel.remove`
 (both admin only), `alert.channel.test`, `alert.rule.set` and `alert.rule.remove`.
-Rule events: `server.offline`, `server.cpu`, `server.memory`, `server.disk` (with a
+Channel kinds: `slack`, `discord`, `webhook` and `email` (the `url` input is then one
+email address; the panel needs `SMTP_HOST` and `SMTP_FROM`). Rule events: `server.offline`, `server.cpu`, `server.memory`, `server.disk` (with a
 `threshold` percent), `uptime.down`, `deploy.failed` and `cron.failed`.
 
 Generic webhook channels receive JSON
 `{"event", "subject", "state": "firing" | "resolved" | "test", "message", "at"}` with the
 headers `X-RootAdmin-Event` and `X-RootAdmin-Signature: sha256=<hex HMAC-SHA256 of the
 body>`, keyed with the channel's signing key (shown to admins on the Monitoring page).
+
+Request stats and analytics for a project are on its Traffic page
+(`/projects/:id/traffic?hours=1|24|168|720`). They come from the agent's
+`POST /agent/v1/traffic` (agent credential only), which takes
+`{"buckets": [{host, minute, requests, s2xx, s3xx, s4xx, s5xx, bytes, totalMs, maxMs,
+pageviews, visitors, paths, referrers, samples}]}`, at most 100 buckets per call.

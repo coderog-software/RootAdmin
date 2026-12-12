@@ -17,6 +17,7 @@ import (
 
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
+	"github.com/coderog-software/rootadmin/agent/internal/traffic"
 )
 
 const maxBody = 1 << 20
@@ -132,6 +133,11 @@ func (c *Client) PollJobs(ctx context.Context) ([]jobs.Job, error) {
 	}
 	err := c.do(ctx, http.MethodGet, "/agent/v1/jobs", nil, &out)
 	return out.Jobs, err
+}
+
+// PostTraffic sends finished per-minute request stats from the edge.
+func (c *Client) PostTraffic(ctx context.Context, buckets []traffic.Bucket) error {
+	return c.do(ctx, http.MethodPost, "/agent/v1/traffic", map[string]any{"buckets": buckets}, nil)
 }
 
 var jobID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)

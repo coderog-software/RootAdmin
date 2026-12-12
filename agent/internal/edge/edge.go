@@ -94,7 +94,13 @@ func Validate(routes []Route) error {
 type Caddy struct {
 	AdminURL string
 	Client   *http.Client
+	// AccessLogAddr, when set, makes Caddy stream access logs for RootAdmin's
+	// sites to this loopback TCP address (the agent's traffic collector).
+	AccessLogAddr string
 }
+
+// AccessLogger is the Caddy logger name used for RootAdmin's access logs.
+const AccessLogger = "rootadmin_access"
 
 // NewCaddy returns a client that never uses a proxy and times out.
 func NewCaddy(adminURL string) *Caddy {
@@ -136,7 +142,12 @@ func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, erro
 	if len(routes) == 0 {
 		delete(servers, ServerName)
 	} else {
-		servers[ServerName] = buildServer(routes)
+		server := buildServer(routes)
+		if c.AccessLogAddr != "" {
+			server["logs"] = map[string]any{"default_logger_name": AccessLogger}
+			addAccessLog(cfg, c.AccessLogAddr)
+		}
+		servers[ServerName] = server
 	}
 	body, err := json.Marshal(cfg)
 	if err != nil {
@@ -150,6 +161,27 @@ func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, erro
 		hosts = append(hosts, r.Host)
 	}
 	return map[string]any{"server": ServerName, "routes": len(routes), "hosts": hosts}, nil
+}
+
+// addAccessLog sends RootAdmin's access logs to the agent over loopback TCP
+// and keeps them out of Caddy's default log. soft_start lets Caddy start
+// even when the agent is not listening yet.
+func addAccessLog(cfg map[string]any, addr string) {
+	logs := child(child(cfg, "logging"), "logs")
+	name := "http.log.access." + AccessLogger
+	logs[AccessLogger] = map[string]any{
+		"writer":  map[string]any{"output": "net", "address": "tcp/" + addr, "soft_start": true},
+		"encoder": map[string]any{"format": "json"},
+		"include": []any{name},
+	}
+	def := child(logs, "default")
+	exclude, _ := def["exclude"].([]any)
+	for _, e := range exclude {
+		if e == name {
+			return
+		}
+	}
+	def["exclude"] = append(exclude, name)
 }
 
 func buildServer(routes []Route) map[string]any {

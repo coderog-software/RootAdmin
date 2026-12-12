@@ -86,3 +86,10 @@ reports within 3 working days.
   channel URLs are encrypted at rest, and generic webhooks are signed with HMAC-SHA256.
   Container logs are fetched on demand, only for members and above, and every view is
   audited.
+- Request analytics (module M11) collect no personal data: no cookies or scripts, no IP
+  addresses (sampled requests keep only the /24 or /48 network), no query strings, and
+  visitors are counted with a salted hash whose salt stays in agent memory and changes
+  daily. Caddy sends its access log to the agent only over loopback, and the panel accepts
+  stats only for domains on the sending server. Email alerts require TLS with certificate
+  checks (STARTTLS or port 465) before any SMTP credential is sent, and strip line breaks
+  from headers.

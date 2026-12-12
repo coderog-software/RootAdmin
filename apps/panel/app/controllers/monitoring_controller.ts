@@ -12,6 +12,7 @@ import { readFromServer } from '#services/server_jobs'
 import { results, summary } from '#services/uptime'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
+import { smtpConfig } from '#services/smtp'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /** Lines of container output fetched per request. */
@@ -47,6 +48,7 @@ export default class MonitoringController {
           recent: await results(c.id, 24),
         }))
       ),
+      emailReady: smtpConfig() !== null,
       channels: channels.map((c) => ({
         id: c.id,
         name: c.name,

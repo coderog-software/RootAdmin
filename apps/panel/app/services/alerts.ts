@@ -6,6 +6,7 @@ import AlertEvent from '#models/alert_event'
 import AlertRule from '#models/alert_rule'
 import AlertState from '#models/alert_state'
 import { normalizeHttpUrl, safeRequest } from '#services/safe_http'
+import { isEmail, sendMail, smtpConfig } from '#services/smtp'
 
 /**
  * Alerts (M11). A rule links an event to a channel. Stateful events (a
@@ -28,11 +29,19 @@ export const ALERT_EVENTS = {
 export type AlertEventName = keyof typeof ALERT_EVENTS
 export const EVENT_NAMES = Object.keys(ALERT_EVENTS) as AlertEventName[]
 
-export const CHANNEL_KINDS = ['slack', 'discord', 'webhook'] as const
+export const CHANNEL_KINDS = ['slack', 'discord', 'webhook', 'email'] as const
 export type ChannelKind = (typeof CHANNEL_KINDS)[number]
 
-/** Check a channel URL for its kind. Returns the normalized URL or an error message. */
+/** Check a channel target (a URL, or an address for email). Returns it normalized or an error. */
 export function channelUrl(kind: ChannelKind, value: string): string | { error: string } {
+  if (kind === 'email') {
+    const address = value.trim().toLowerCase()
+    if (!isEmail(address)) return { error: 'Enter one email address, like ops@example.com' }
+    if (!smtpConfig()) {
+      return { error: 'Email alerts need SMTP_HOST and SMTP_FROM in the panel environment' }
+    }
+    return address
+  }
   const url = normalizeHttpUrl(value, { httpsOnly: true })
   if (!url) return { error: 'The URL must be https:// without a username or password' }
   const { hostname, pathname } = new URL(url)
@@ -64,9 +73,40 @@ export async function settle() {
 }
 
 const icon = { firing: '🔴', resolved: '✅', test: '🔔' } as const
+const stateWord = { firing: 'Alert', resolved: 'Resolved', test: 'Test' } as const
+
+async function sendEmail(to: string, notice: Notice) {
+  const config = smtpConfig()
+  if (!config) throw new Error('SMTP is not configured (SMTP_HOST and SMTP_FROM)')
+  const subject = `[RootAdmin] ${stateWord[notice.state]}: ${notice.message}`.slice(0, 200)
+  const text = [
+    notice.message,
+    '',
+    `Event: ${notice.event}`,
+    `Subject: ${notice.subject}`,
+    `State: ${notice.state}`,
+    `Time: ${new Date().toISOString()}`,
+    '',
+    'Sent by RootAdmin. Change alert rules on the Monitoring page.',
+  ].join('\n')
+  await sendMail(config, to, subject, text)
+}
 
 /** Send one notice to one channel. Returns an error message, or null when delivered. */
 export async function deliver(channel: AlertChannel, notice: Notice): Promise<string | null> {
+  if (channel.kind === 'email') {
+    let failure: string | null = null
+    try {
+      await sendEmail(channel.revealTarget(), notice)
+    } catch (e) {
+      failure = (e as Error).message.slice(0, 300)
+    }
+    channel.merge(
+      failure ? { lastError: failure } : { lastError: null, lastSentAt: DateTime.now() }
+    )
+    await channel.save()
+    return failure
+  }
   const text = `${icon[notice.state]} ${notice.message}`
   let body: string
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }

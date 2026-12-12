@@ -24,6 +24,7 @@ const props = defineProps<{
     week: Summary
     recent: { at: string; ok: boolean; latencyMs: number | null }[]
   }[]
+  emailReady: boolean
   channels: {
     id: string
     name: string
@@ -331,8 +332,22 @@ onBeforeUnmount(() => clearInterval(timer))
                 <option value="slack">Slack</option>
                 <option value="discord">Discord</option>
                 <option value="webhook">Webhook (signed JSON)</option>
+                <option value="email" :disabled="!emailReady">
+                  Email{{ emailReady ? '' : ' (set SMTP_HOST and SMTP_FROM first)' }}
+                </option>
               </select>
               <input
+                v-if="channel.kind === 'email'"
+                v-model="channel.url"
+                class="cr-input"
+                type="email"
+                placeholder="ops@example.com (stored encrypted)"
+                aria-label="Email address"
+                autocomplete="off"
+                required
+              />
+              <input
+                v-else
                 v-model="channel.url"
                 class="cr-input cr-mono"
                 type="password"

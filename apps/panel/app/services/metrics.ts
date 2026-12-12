@@ -3,6 +3,7 @@ import db from '@adonisjs/lucid/services/db'
 import MetricSample from '#models/metric_sample'
 import Server from '#models/server'
 import { report } from '#services/alerts'
+import { pruneTraffic } from '#services/traffic'
 
 /**
  * Metric history (M11). Heartbeats arrive every 30 seconds; one sample per
@@ -111,6 +112,7 @@ export async function prune(now = DateTime.now()) {
   await db.from('metric_samples').where('at', '<', before(RETENTION_DAYS.metrics)).delete()
   await db.from('uptime_results').where('at', '<', before(RETENTION_DAYS.uptime)).delete()
   await db.from('alert_events').where('at', '<', before(RETENTION_DAYS.alerts)).delete()
+  await pruneTraffic(now)
 }
 
 /** Samples for charts, oldest first. */
