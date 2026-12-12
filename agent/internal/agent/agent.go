@@ -1,0 +1,119 @@
+// Package agent is the agent's main loop: heartbeats on a timer and a
+// long-poll for jobs, both over outbound connections only.
+package agent
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/coderog-software/rootadmin/agent/internal/client"
+	"github.com/coderog-software/rootadmin/agent/internal/jobs"
+	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
+)
+
+// Agent ties the client, the job runner and system info together.
+type Agent struct {
+	Client  *client.Client
+	Runner  *jobs.Runner
+	Log     *slog.Logger
+	Version string
+	// Backoff after a failed request; doubled up to MaxBackoff.
+	MinBackoff, MaxBackoff time.Duration
+}
+
+// Run blocks until ctx is cancelled or the credential is revoked.
+func (a *Agent) Run(ctx context.Context) error {
+	if a.MinBackoff == 0 {
+		a.MinBackoff = 2 * time.Second
+	}
+	if a.MaxBackoff == 0 {
+		a.MaxBackoff = 60 * time.Second
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); errs <- a.heartbeats(ctx) }()
+	go func() { defer wg.Done(); errs <- a.work(ctx) }()
+
+	err := <-errs
+	cancel()
+	wg.Wait()
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
+
+func (a *Agent) heartbeats(ctx context.Context) error {
+	facts := sysinfo.CollectFacts(a.Version)
+	interval := 30 * time.Second
+	backoff := a.MinBackoff
+	for {
+		next, err := a.Client.Heartbeat(ctx, facts, sysinfo.CollectMetrics())
+		wait := interval
+		switch {
+		case errors.Is(err, client.ErrUnauthorized):
+			return err
+		case err != nil && ctx.Err() == nil:
+			a.Log.Warn("heartbeat failed", "err", err)
+			wait, backoff = backoff, min(backoff*2, a.MaxBackoff)
+		case err == nil:
+			backoff = a.MinBackoff
+			if next >= 5 && next <= 3600 {
+				interval = time.Duration(next) * time.Second
+			}
+		}
+		if err := sleep(ctx, wait); err != nil {
+			return err
+		}
+	}
+}
+
+func (a *Agent) work(ctx context.Context) error {
+	backoff := a.MinBackoff
+	for {
+		list, err := a.Client.PollJobs(ctx)
+		if errors.Is(err, client.ErrUnauthorized) {
+			return err
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			a.Log.Warn("job poll failed", "err", err)
+			if err := sleep(ctx, backoff); err != nil {
+				return err
+			}
+			backoff = min(backoff*2, a.MaxBackoff)
+			continue
+		}
+		backoff = a.MinBackoff
+		for _, j := range list {
+			a.Log.Info("job started", "id", j.ID, "kind", j.Kind)
+			out, jobErr := a.Runner.Run(ctx, j)
+			if jobErr != nil {
+				a.Log.Warn("job failed", "id", j.ID, "kind", j.Kind, "err", jobErr)
+			}
+			if err := a.Client.Report(ctx, j.ID, out, jobErr); err != nil {
+				a.Log.Warn("job report failed", "id", j.ID, "err", err)
+			}
+		}
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}

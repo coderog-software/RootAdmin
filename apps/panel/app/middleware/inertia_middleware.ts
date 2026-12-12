@@ -47,8 +47,9 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const newToken: string | undefined = session?.flashMessages.get('newToken')
     const recoveryCodes: string[] | undefined = session?.flashMessages.get('recoveryCodes')
     const inviteLink: string | undefined = session?.flashMessages.get('inviteLink')
+    const enrollCode: string | undefined = session?.flashMessages.get('enrollCode')
 
-    return { success, error, newToken, recoveryCodes, inviteLink }
+    return { success, error, newToken, recoveryCodes, inviteLink, enrollCode }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

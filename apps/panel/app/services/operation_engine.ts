@@ -68,7 +68,8 @@ export class OperationEngine {
   #timer: NodeJS.Timeout | null = null
   #active = new Map<string, Promise<void>>()
   #ticking = false
-  concurrency = 2
+  // Server jobs wait on an agent, so allow a few at once.
+  concurrency = 4
 
   async request(name: string, rawInput: unknown, actor: Actor, opts: RequestOptions = {}) {
     const def = operations.get(name)

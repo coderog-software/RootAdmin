@@ -15,13 +15,14 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.index': { paramsTuple?: []; params?: {} }
+    'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.profile.update': { paramsTuple?: []; params?: {} }
     'settings.password': { paramsTuple?: []; params?: {} }
@@ -38,6 +39,10 @@ export type ScannedRoutes = {
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.role': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.store': { paramsTuple?: []; params?: {} }
+    'servers.reenroll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -54,6 +59,10 @@ export type ScannedRoutes = {
     'api.operations.store': { paramsTuple?: []; params?: {} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.enroll': { paramsTuple?: []; params?: {} }
+    'agent.heartbeat': { paramsTuple?: []; params?: {} }
+    'agent.jobs': { paramsTuple?: []; params?: {} }
+    'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -63,11 +72,12 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.index': { paramsTuple?: []; params?: {} }
+    'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
@@ -78,6 +88,7 @@ export type ScannedRoutes = {
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.jobs': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -87,11 +98,12 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.index': { paramsTuple?: []; params?: {} }
+    'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
@@ -102,6 +114,7 @@ export type ScannedRoutes = {
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.jobs': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'session.store': { paramsTuple?: []; params?: {} }
@@ -116,6 +129,9 @@ export type ScannedRoutes = {
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
     'settings.team.invite': { paramsTuple?: []; params?: {} }
     'settings.team.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.store': { paramsTuple?: []; params?: {} }
+    'servers.reenroll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -125,6 +141,9 @@ export type ScannedRoutes = {
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.operations.store': { paramsTuple?: []; params?: {} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.enroll': { paramsTuple?: []; params?: {} }
+    'agent.heartbeat': { paramsTuple?: []; params?: {} }
+    'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'settings.profile.update': { paramsTuple?: []; params?: {} }
@@ -135,6 +154,7 @@ export type ScannedRoutes = {
     'settings.mfa.disable': { paramsTuple?: []; params?: {} }
     'settings.tokens.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
   }
 }

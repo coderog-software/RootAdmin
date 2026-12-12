@@ -1,0 +1,97 @@
+import { DateTime } from 'luxon'
+import Server from '#models/server'
+import { ServerJobs } from '#services/server_jobs'
+import { AuditLog } from '#services/audit_log'
+import { enrollValidator, heartbeatValidator, jobResultValidator } from '#validators/agent'
+import type { HttpContext } from '@adonisjs/core/http'
+import type { Actor } from '#services/actor'
+
+const LONG_POLL_MS = 25_000
+const HEARTBEAT_SECONDS = 30
+
+const serverActor = (s: Server, ip: string): Actor => ({
+  id: null,
+  kind: 'system',
+  name: `agent:${s.name}`,
+  role: 'none',
+  via: 'system',
+  ip,
+})
+
+type Facts = {
+  hostname?: string
+  os?: string
+  arch?: string
+  kernel?: string
+  agentVersion?: string
+}
+
+function applyFacts(server: Server, facts: Facts | undefined, ip: string) {
+  if (facts) {
+    server.merge({
+      hostname: facts.hostname ?? server.hostname,
+      os: facts.os ?? server.os,
+      arch: facts.arch ?? server.arch,
+      kernel: facts.kernel ?? server.kernel,
+      agentVersion: facts.agentVersion ?? server.agentVersion,
+      facts: JSON.stringify(facts),
+    })
+  }
+  server.remoteIp = ip
+  server.lastSeenAt = DateTime.now()
+}
+
+/**
+ * The API the Go agent talks to. Agents only ever dial out to these
+ * endpoints; RootAdmin never connects into a server.
+ */
+export default class AgentController {
+  /** POST /agent/v1/enroll: trade a one-time code for a long-lived agent credential. */
+  async enroll({ request, response }: HttpContext) {
+    const { code, facts } = await request.validateUsing(enrollValidator)
+    const server = await Server.findByEnrollCode(code)
+    if (!server) return response.unauthorized({ error: 'Enrollment code is invalid or expired' })
+
+    const token = server.issueAgentToken()
+    server.enrollCodeHash = null
+    server.enrollExpiresAt = null
+    server.enrolledAt = DateTime.now()
+    applyFacts(server, facts, request.ip())
+    await server.save()
+    await AuditLog.record({
+      actor: serverActor(server, request.ip()),
+      action: 'server.enrolled',
+      outcome: 'success',
+      target: `server:${server.id}`,
+      meta: { hostname: server.hostname, agentVersion: server.agentVersion },
+    })
+    return { serverId: server.id, name: server.name, token, heartbeatSeconds: HEARTBEAT_SECONDS }
+  }
+
+  /** POST /agent/v1/heartbeat: facts and metrics in, settings out. */
+  async heartbeat({ request, server }: HttpContext) {
+    const { facts, metrics } = await request.validateUsing(heartbeatValidator)
+    applyFacts(server!, facts, request.ip())
+    if (metrics) server!.metrics = JSON.stringify(metrics)
+    await server!.save()
+    return { heartbeatSeconds: HEARTBEAT_SECONDS }
+  }
+
+  /** GET /agent/v1/jobs: long-poll for work, up to 25 seconds. */
+  async jobs({ server, response }: HttpContext) {
+    const gone = new AbortController()
+    // ServerResponse 'close' fires if the agent disconnects before we answer.
+    response.response.once('close', () => gone.abort())
+    await ServerJobs.waitForWork(server!, LONG_POLL_MS, gone.signal)
+    // Never hand jobs to a connection that has already gone away.
+    return { jobs: gone.signal.aborted ? [] : await ServerJobs.claim(server!) }
+  }
+
+  /** POST /agent/v1/jobs/:id: the agent's answer for one job. */
+  async result({ params, request, response, server }: HttpContext) {
+    const { ok, output, error } = await request.validateUsing(jobResultValidator)
+    const accepted = await ServerJobs.complete(server!, params.id, ok, output, error)
+    if (!accepted) return response.notFound({ error: 'No such job for this server' })
+    return { ok: true }
+  }
+}

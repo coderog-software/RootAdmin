@@ -33,3 +33,20 @@ export const apiThrottle = limiter.define('api', (ctx) => {
     .every('1 minute')
     .usingKey(`api:${ctx.auth.user?.id ?? ctx.request.ip()}`)
 })
+
+/** Server agents: generous enough for heartbeats and job polling, per server or IP. */
+export const agentThrottle = limiter.define('agent', (ctx) => {
+  return limiter
+    .allowRequests(240)
+    .every('1 minute')
+    .usingKey(`agent:${ctx.server?.id ?? ctx.request.ip()}`)
+})
+
+/** Enrollment codes: 10 attempts per minute per IP, then blocked for 15 minutes. */
+export const enrollThrottle = limiter.define('enroll', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('1 minute')
+    .blockFor('15 mins')
+    .usingKey(`enroll:${ctx.request.ip()}`)
+})

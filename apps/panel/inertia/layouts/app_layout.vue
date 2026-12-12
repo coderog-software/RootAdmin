@@ -24,7 +24,7 @@ const nav = [
   { route: 'overview', href: '/overview', label: 'Overview', icon: 'home' },
   { route: 'section.projects', href: '/projects', label: 'Projects', icon: 'folder' },
   { route: 'section.deployments', href: '/deployments', label: 'Deployments', icon: 'rocket' },
-  { route: 'section.servers', href: '/servers', label: 'Servers', icon: 'server' },
+  { route: 'servers.index', href: '/servers', label: 'Servers', icon: 'server' },
   { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
   { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
   { route: 'operations.index', href: '/operations', label: 'Operations', icon: 'activity' },

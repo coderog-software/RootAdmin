@@ -6,9 +6,14 @@ import { urlFor } from '~/client'
 import RiskBadge from '~/components/risk_badge.vue'
 import type { CatalogEntry } from '~/operations'
 
-const props = defineProps<{ catalog: CatalogEntry[] }>()
+const props = defineProps<{
+  catalog: CatalogEntry[]
+  servers?: { id: string; name: string }[]
+  /** Preselect an operation and fixed input values (e.g. the current server). */
+  initial?: { name?: string; input?: Record<string, string> }
+}>()
 
-const selected = ref(props.catalog[0]?.name ?? '')
+const selected = ref(props.initial?.name ?? props.catalog[0]?.name ?? '')
 const def = computed(() => props.catalog.find((d) => d.name === selected.value))
 const values = ref<Record<string, InputValue>>({})
 type InputValue = string | boolean
@@ -18,7 +23,15 @@ watch(
   def,
   (d) => {
     values.value = Object.fromEntries(
-      (d?.fields ?? []).map((f) => [f.name, f.type === 'boolean' ? false : ''])
+      (d?.fields ?? []).map((f) => [
+        f.name,
+        props.initial?.input?.[f.name] ??
+          (f.type === 'boolean'
+            ? false
+            : f.type === 'server'
+              ? (props.servers?.[0]?.id ?? '')
+              : ''),
+      ])
     )
   },
   { immediate: true }
@@ -60,7 +73,15 @@ function submit() {
       <div v-else class="cr-field">
         <label class="cr-field__label" :for="`op-${f.name}`">{{ f.label }}</label>
         <select
-          v-if="f.type === 'select'"
+          v-if="f.type === 'server'"
+          :id="`op-${f.name}`"
+          v-model="values[f.name]"
+          class="cr-select"
+        >
+          <option v-for="sv in servers ?? []" :key="sv.id" :value="sv.id">{{ sv.name }}</option>
+        </select>
+        <select
+          v-else-if="f.type === 'select'"
           :id="`op-${f.name}`"
           v-model="values[f.name]"
           class="cr-select"

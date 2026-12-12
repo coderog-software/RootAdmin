@@ -56,3 +56,40 @@ func TestLoadRejectsUnknownFields(t *testing.T) {
 		t.Fatal("expected error for unknown field")
 	}
 }
+
+func TestAllowedServicesAndCredentials(t *testing.T) {
+	bad := &Config{ControlPlaneURL: "https://x.example", AllowedServices: []string{"nginx", "-rf"}}
+	if bad.Validate() == nil {
+		t.Fatal("invalid unit names must be rejected")
+	}
+	dir := t.TempDir()
+	c := &Config{ControlPlaneURL: "https://x.example", DataDir: filepath.Join(dir, "data"), AllowedServices: []string{"nginx"}}
+	if !c.AllowsService("nginx") || c.AllowsService("sshd") {
+		t.Fatal("AllowsService")
+	}
+	cfgPath := filepath.Join(dir, "etc", "agent.json")
+	if err := c.Save(cfgPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SaveCredentials(&Credentials{ServerID: "id", Token: "ras_x"}); err != nil {
+		t.Fatal(err)
+	}
+	info, _ := os.Stat(c.CredentialsPath())
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("credentials mode = %v", info.Mode().Perm())
+	}
+	loaded, err := Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cr, err := loaded.LoadCredentials()
+	if err != nil || cr.Token != "ras_x" {
+		t.Fatalf("LoadCredentials = %v, %v", cr, err)
+	}
+	if err := os.Chmod(c.CredentialsPath(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loaded.LoadCredentials(); err == nil {
+		t.Fatal("readable credentials must be refused")
+	}
+}

@@ -3,7 +3,7 @@
 - Status: accepted (2026-12-12)
 
 ## Decision
-`rootadmin-agent` is a static Go binary. It dials out to the control plane (mTLS in M4) and
+`rootadmin-agent` is a static Go binary. It dials out to the control plane (HTTPS with a per-server bearer credential since M4; mutual TLS is planned with the M15 security centre) and
 never listens on a port. It uses only the Go standard library unless an ADR approves a module.
 
 ## Why

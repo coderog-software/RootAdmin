@@ -1,4 +1,5 @@
 import User from '#models/user'
+import Server from '#models/server'
 import Operation, { operationStatuses } from '#models/operation'
 import AuditEvent from '#models/audit_event'
 import engine from '#services/operation_engine'
@@ -23,12 +24,18 @@ export default class OperationsController {
     if ((operationStatuses as readonly string[]).includes(status)) query.where('status', status)
     const list = await query.paginate(page, PER_PAGE)
     const waiting = await Operation.query().where('status', 'awaiting_approval').count('* as total')
+    const servers = await Server.query()
+      .whereNotNull('enrolled_at')
+      .whereNull('disabled_at')
+      .orderBy('name')
+      .select('id', 'name')
 
     return inertia.render('operations/index', {
       operations: list.all().map(presentOperation),
       meta: { page: list.currentPage, lastPage: list.lastPage, total: list.total },
       status,
       awaitingApproval: Number(waiting[0].$extras.total),
+      servers: servers.map((s) => ({ id: s.id, name: s.name })),
       catalog: operations
         .all()
         .filter((d) => denyRequest(d, actor) === null)

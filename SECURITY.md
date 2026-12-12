@@ -41,3 +41,9 @@ reports within 3 working days.
   detectable from the chain alone; exporting the head hash elsewhere is planned (M11/M15).
 - Sign-ins (successful and failed), two-factor changes, password changes, tokens, invites,
   role changes, agents and every operation step are audited with actor, channel and IP.
+- Server agents (module M4) enroll with a one-time code (SHA-256 stored, 24-hour expiry,
+  10 attempts per minute per IP) and then use their own credential (hashed, compared in
+  constant time), separate from user and AI-agent tokens. Disconnecting a server revokes it.
+- Agents run only fixed job kinds with no shell, re-validate every argument, and only
+  restart services on their local `allowed_services` list. A job can only be answered by
+  the server it was sent to, and only once.

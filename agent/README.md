@@ -1,15 +1,55 @@
 # rootadmin-agent
 
-A single static Go binary that runs on each managed server.
+A single static Go binary (about 6 MB) that runs on each managed server.
 
-- **Outbound only.** It dials the control plane; it never listens on a port.
+- **Outbound only.** It dials the panel over HTTPS; it never listens on a port.
 - **Standard library only.** No third-party Go modules, so the supply chain stays small.
-- **Refuses unsafe config.** Config files writable by other users, unknown fields, or
-  non-HTTPS control-plane URLs are rejected.
+- **No shell, fixed actions.** Each job kind maps to one exact program and argument list
+  (`systemctl is-active -- <unit>`, `systemctl restart -- <unit>`). Unknown kinds are refused.
+- **Local allow-list wins.** A service can only be restarted if it is listed in
+  `allowed_services` in the agent's own config, whatever the panel asks.
+- **Refuses unsafe files.** Config writable by others, credentials readable by others,
+  unknown fields or non-HTTPS panel URLs (except localhost) are rejected.
 
-Status: M0 skeleton. Enrollment, mTLS, heartbeats and typed operations come in module M4.
+## Install and enroll
+
+1. In the panel, open **Servers → Add a server**. Copy the enroll command it shows
+   (the code works once and expires in 24 hours).
+2. On the server, put the binary in `/usr/local/bin/rootadmin-agent` and run:
 
 ```bash
-go test ./...
+sudo rootadmin-agent enroll --url https://panel.example.com --code rae_...
+sudo rootadmin-agent run
+```
+
+`enroll` writes `/etc/rootadmin/agent.json` (mode 0600) and the credential to
+`/var/lib/rootadmin/credentials.json` (mode 0600, directory 0700). Add the services the
+panel may restart:
+
+```json
+{
+  "control_plane_url": "https://panel.example.com",
+  "data_dir": "/var/lib/rootadmin",
+  "allowed_services": ["nginx", "postgresql"]
+}
+```
+
+If the panel disconnects the server, the credential stops working and the agent exits;
+run `enroll` again with a new code. A systemd unit and an install script arrive with
+module M19 (Distribution).
+
+## How it talks to the panel
+
+| Call | Purpose |
+| --- | --- |
+| `POST /agent/v1/enroll` | Trade the one-time code for this server's credential |
+| `POST /agent/v1/heartbeat` | Facts and metrics every 30 s |
+| `GET /agent/v1/jobs` | Long-poll (25 s) for work |
+| `POST /agent/v1/jobs/:id` | Report a job's result |
+
+## Develop
+
+```bash
+go test -race ./...
 go build -trimpath -ldflags="-s -w -X main.version=v0.1.0" -o rootadmin-agent ./cmd/rootadmin-agent
 ```

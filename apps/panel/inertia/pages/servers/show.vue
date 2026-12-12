@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { Head, router, usePage } from '@inertiajs/vue3'
+import { Link } from '@adonisjs/inertia/vue'
+import { CrBadge, CrBanner, CrCard, CrEmptyState } from '@rootadmin/ui'
+import AppLayout from '~/layouts/app_layout.vue'
+import OneTimeSecret from '~/components/one_time_secret.vue'
+import RunOperation from '~/components/run_operation.vue'
+import { type CatalogEntry, when } from '~/operations'
+import { type ServerView, ago, duration, statusTone, usage } from '~/servers'
+
+const props = defineProps<{
+  server: ServerView
+  jobs: {
+    id: string
+    kind: string
+    status: string
+    operationId: string | null
+    error: string | null
+    createdAt: string
+    finishedAt: string | null
+  }[]
+  catalog: CatalogEntry[]
+  canManage: boolean
+  appUrl: string
+}>()
+
+const page = usePage()
+const s = computed(() => props.server)
+const u = computed(() => usage(s.value.metrics))
+const enrollCommand = computed(() =>
+  page.flash.enrollCode
+    ? `sudo rootadmin-agent enroll --url ${props.appUrl} --code ${page.flash.enrollCode}`
+    : null
+)
+const jobTone = {
+  succeeded: 'success',
+  failed: 'critical',
+  expired: 'warning',
+  sent: 'info',
+} as const
+
+// Keep status and metrics fresh while the page is open.
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  timer = setInterval(() => router.reload({ only: ['server', 'jobs'] }), 10_000)
+})
+onBeforeUnmount(() => clearInterval(timer))
+</script>
+
+<template>
+  <Head :title="s.name" />
+  <AppLayout title="Servers">
+    <div class="cr-page-header">
+      <div>
+        <Link route="servers.index" class="cr-link">← Servers</Link>
+        <h1 class="cr-h1">{{ s.name }}</h1>
+        <div class="cr-page-header__meta cr-inline">
+          <CrBadge :tone="statusTone[s.status]" dot>{{ s.status }}</CrBadge>
+          <span v-if="s.hostname" class="cr-mono">{{ s.hostname }}</span>
+          <span class="cr-text-muted">Last seen {{ ago(s.lastSeenAt) }}</span>
+        </div>
+      </div>
+      <div v-if="canManage" class="cr-inline">
+        <Link
+          route="servers.reenroll"
+          :params="{ id: s.id }"
+          method="post"
+          as="button"
+          class="cr-btn"
+          >{{ s.status === 'pending' ? 'New enroll code' : 'Re-enroll' }}</Link
+        >
+        <Link
+          v-if="s.status !== 'disabled' && s.status !== 'pending'"
+          route="servers.disable"
+          :params="{ id: s.id }"
+          method="post"
+          as="button"
+          class="cr-btn cr-btn--critical"
+          >Disconnect</Link
+        >
+        <Link
+          v-else
+          route="servers.destroy"
+          :params="{ id: s.id }"
+          method="delete"
+          as="button"
+          class="cr-btn cr-btn--plain"
+          >Remove</Link
+        >
+      </div>
+    </div>
+
+    <div class="cr-stack cr-stack--loose">
+      <OneTimeSecret
+        v-if="enrollCommand"
+        title="Run this on the server to enroll it"
+        note="Install the agent binary first. The code works once and expires in 24 hours."
+        :value="enrollCommand"
+      />
+      <CrBanner v-else-if="s.status === 'pending'" tone="info" title="Waiting for the agent">
+        This server has not enrolled yet. Its code expires {{ when(s.enrollExpiresAt) }}. Lost the
+        command? Create a new enroll code.
+      </CrBanner>
+      <CrBanner v-if="s.status === 'offline'" tone="critical" title="Agent offline">
+        No heartbeat since {{ when(s.lastSeenAt) }}. Check that rootadmin-agent is running.
+      </CrBanner>
+
+      <div class="ra-ops-grid">
+        <div class="cr-stack cr-stack--loose">
+          <div class="ra-stats">
+            <CrCard
+              ><div class="cr-card__section">
+                <div class="cr-text-muted">Load (1 min)</div>
+                <div class="ra-stat">{{ u.load ?? '—' }}</div>
+              </div></CrCard
+            >
+            <CrCard
+              ><div class="cr-card__section">
+                <div class="cr-text-muted">Memory used</div>
+                <div class="ra-stat">{{ u.mem === null ? '—' : `${u.mem}%` }}</div>
+              </div></CrCard
+            >
+            <CrCard
+              ><div class="cr-card__section">
+                <div class="cr-text-muted">Disk used</div>
+                <div class="ra-stat">{{ u.disk === null ? '—' : `${u.disk}%` }}</div>
+              </div></CrCard
+            >
+            <CrCard
+              ><div class="cr-card__section">
+                <div class="cr-text-muted">Uptime</div>
+                <div class="ra-stat">{{ duration(u.uptimeSeconds) }}</div>
+              </div></CrCard
+            >
+          </div>
+
+          <CrCard title="Recent jobs">
+            <div v-if="jobs.length" class="cr-table-wrap">
+              <table class="cr-table">
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>Status</th>
+                    <th>Queued</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="j in jobs" :key="j.id">
+                    <td>
+                      <code class="cr-mono">{{ j.kind }}</code>
+                      <div v-if="j.error" class="cr-text-muted ra-wrap-line">{{ j.error }}</div>
+                    </td>
+                    <td>
+                      <CrBadge :tone="jobTone[j.status as keyof typeof jobTone]">{{
+                        j.status
+                      }}</CrBadge>
+                    </td>
+                    <td class="cr-text-secondary">{{ when(j.createdAt) }}</td>
+                    <td class="is-num">
+                      <Link
+                        v-if="j.operationId"
+                        route="operations.show"
+                        :params="{ id: j.operationId }"
+                        class="cr-link"
+                        >Operation</Link
+                      >
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="cr-card__section">
+              <CrEmptyState title="No jobs yet" icon="terminal"
+                >Run an action to send a job to this server.</CrEmptyState
+              >
+            </div>
+          </CrCard>
+        </div>
+
+        <div class="cr-stack cr-stack--loose">
+          <CrCard v-if="catalog.length && s.status === 'online'" title="Actions">
+            <div class="cr-card__section">
+              <RunOperation
+                :catalog="catalog"
+                :servers="[{ id: s.id, name: s.name }]"
+                :initial="{ name: 'server.ping', input: { serverId: s.id } }"
+              />
+            </div>
+          </CrCard>
+          <CrCard title="System">
+            <div class="cr-card__section">
+              <div class="cr-kv">
+                <span class="cr-kv__key">OS</span><span>{{ s.os ?? '—' }}</span>
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Kernel</span><span>{{ s.kernel ?? '—' }}</span>
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Architecture</span><span>{{ s.arch ?? '—' }}</span>
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Agent</span><span>{{ s.agentVersion ?? '—' }}</span>
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Connects from</span
+                ><span class="cr-mono">{{ s.remoteIp ?? '—' }}</span>
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Enrolled</span
+                ><span>{{ s.enrolledAt ? when(s.enrolledAt) : 'Not yet' }}</span>
+              </div>
+            </div>
+          </CrCard>
+        </div>
+      </div>
+    </div>
+  </AppLayout>
+</template>

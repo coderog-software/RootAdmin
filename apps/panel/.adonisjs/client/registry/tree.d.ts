@@ -23,7 +23,6 @@ export interface ApiDefinition {
   section: {
     projects: typeof routes['section.projects']
     deployments: typeof routes['section.deployments']
-    servers: typeof routes['section.servers']
     domains: typeof routes['section.domains']
     databases: typeof routes['section.databases']
   }
@@ -34,6 +33,14 @@ export interface ApiDefinition {
     cancel: typeof routes['operations.cancel']
     approve: typeof routes['operations.approve']
     reject: typeof routes['operations.reject']
+  }
+  servers: {
+    index: typeof routes['servers.index']
+    show: typeof routes['servers.show']
+    store: typeof routes['servers.store']
+    reenroll: typeof routes['servers.reenroll']
+    disable: typeof routes['servers.disable']
+    destroy: typeof routes['servers.destroy']
   }
   settings: {
     profile: typeof routes['settings.profile'] & {
@@ -80,6 +87,13 @@ export interface ApiDefinition {
       store: typeof routes['api.operations.store']
       show: typeof routes['api.operations.show']
       cancel: typeof routes['api.operations.cancel']
+    }
+  }
+  agent: {
+    enroll: typeof routes['agent.enroll']
+    heartbeat: typeof routes['agent.heartbeat']
+    jobs: typeof routes['agent.jobs'] & {
+      result: typeof routes['agent.jobs.result']
     }
   }
 }

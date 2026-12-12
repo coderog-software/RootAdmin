@@ -13,11 +13,6 @@ export const sections = {
     module: 'M8',
     description: 'Every build and release, with instant rollback.',
   },
-  servers: {
-    title: 'Servers',
-    module: 'M4',
-    description: 'Servers running the RootAdmin agent, with health and inventory.',
-  },
   domains: {
     title: 'Domains',
     module: 'M6',

@@ -151,19 +151,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.servers': {
-    methods: ["GET","HEAD"]
-    pattern: '/servers'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
   'section.domains': {
     methods: ["GET","HEAD"]
     pattern: '/domains'
@@ -240,6 +227,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
+    }
+  }
+  'servers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/servers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['index']>>>
+    }
+  }
+  'servers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/servers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
     }
   }
   'settings.profile': {
@@ -450,6 +463,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/team_controller').default['toggleDisabled']>>>
     }
   }
+  'servers.store': {
+    methods: ["POST"]
+    pattern: '/servers'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/server').serverValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/server').serverValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'servers.reenroll': {
+    methods: ["POST"]
+    pattern: '/servers/:id/reenroll'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['reenroll']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['reenroll']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['reenroll']>>>
+    }
+  }
+  'servers.disable': {
+    methods: ["POST"]
+    pattern: '/servers/:id/disable'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['disable']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['disable']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['disable']>>>
+    }
+  }
+  'servers.destroy': {
+    methods: ["DELETE"]
+    pattern: '/servers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
+    }
+  }
   'audit.index': {
     methods: ["GET","HEAD"]
     pattern: '/audit'
@@ -656,6 +721,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
+    }
+  }
+  'agent.enroll': {
+    methods: ["POST"]
+    pattern: '/agent/v1/enroll'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').enrollValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').enrollValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['enroll']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['enroll']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['enroll']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.heartbeat': {
+    methods: ["POST"]
+    pattern: '/agent/v1/heartbeat'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').heartbeatValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').heartbeatValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['heartbeat']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['heartbeat']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['heartbeat']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.jobs': {
+    methods: ["GET","HEAD"]
+    pattern: '/agent/v1/jobs'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
+    }
+  }
+  'agent.jobs.result': {
+    methods: ["POST"]
+    pattern: '/agent/v1/jobs/:id'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').jobResultValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').jobResultValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
 }

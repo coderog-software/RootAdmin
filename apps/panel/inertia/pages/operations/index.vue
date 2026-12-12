@@ -14,6 +14,7 @@ defineProps<{
   status: string
   awaitingApproval: number
   catalog: CatalogEntry[]
+  servers: { id: string; name: string }[]
 }>()
 
 const filters = [
@@ -123,7 +124,7 @@ const qs = (status: string, page = 1) => ({
 
         <CrCard title="Run an operation">
           <div class="cr-card__section">
-            <RunOperation v-if="catalog.length" :catalog="catalog" />
+            <RunOperation v-if="catalog.length" :catalog="catalog" :servers="servers" />
             <p v-else class="cr-text-secondary">Your role cannot request any operations.</p>
           </div>
         </CrCard>
