@@ -5,6 +5,7 @@ import { grantableScopes, scopes } from '#app/access'
 import { agentValidator, tokenValidator } from '#validators/user'
 import { presentToken } from '#controllers/settings/tokens_controller'
 import type { HttpContext } from '@adonisjs/core/http'
+import env from '#start/env'
 import { audit } from '#services/audit_log'
 
 /**
@@ -34,6 +35,7 @@ export default class AgentsController {
         })
       ),
       scopes,
+      mcpUrl: new URL('/mcp', env.get('APP_URL')).toString(),
     })
   }
 

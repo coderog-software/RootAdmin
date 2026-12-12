@@ -1,0 +1,54 @@
+# RootAdmin API, MCP server and CLI
+
+All three use **API tokens** (`ra_…`) created in the panel: personal tokens under
+*Settings → API tokens*, or AI agent tokens under *AI agents*. A token carries explicit
+scopes and can never do more than its owner's role. Every change goes through the
+operation engine, so permissions, approvals and the audit trail are the same as in the UI.
+
+## REST API (`/api/v1`)
+
+Send `Authorization: Bearer <token>`.
+
+| Method | Path | Scope | Notes |
+| --- | --- | --- | --- |
+| GET | `/me` | any | Who the token belongs to |
+| GET | `/operations/catalog` | any | Operations this token may request, with JSON Schema inputs |
+| POST | `/operations` | the operation's scope | `{ "name", "input" }`; optional `Idempotency-Key` header. 202 when created, 200 on replay, 409 if the key was used for a different request |
+| GET | `/operations` | `operations:read` | `?status=` and `?limit=` (max 100) |
+| GET | `/operations/:id` | own, or `operations:read` | |
+| POST | `/operations/:id/cancel` | requester or admin | Only while waiting |
+| GET | `/servers`, `/servers/:id` | `servers:read` | Status and latest metrics |
+
+## MCP server (`/mcp`)
+
+Streamable HTTP, stateless, JSON responses. It speaks the stateless **2026-07-28**
+revision (`server/discover`, per-request `_meta`, `Mcp-Method`/`Mcp-Name` header checks)
+and the initialize-based **2025-11-25**, **2025-06-18** and **2025-03-26** revisions.
+
+- Every operation the token may run becomes a tool (`server.service.restart` →
+  `server_service_restart`), with its input schema and annotations (read-only, destructive,
+  idempotent).
+- Extra read tools: `list_servers`, `list_operations`, `get_operation`.
+- A tool call waits up to 25 seconds for the result. High-risk tools called by AI agents
+  return a link and wait for a human admin's approval; check later with `get_operation`.
+- Requests with a foreign `Origin` header are refused (DNS-rebinding protection).
+
+```bash
+claude mcp add --transport http rootadmin https://panel.example.com/mcp \
+  --header "Authorization: Bearer ra_..."
+```
+
+## CLI (`packages/cli`)
+
+Zero dependencies; Node 22 or newer.
+
+```bash
+rootadmin login --url https://panel.example.com   # token is read without echo
+rootadmin servers
+rootadmin catalog
+rootadmin run server.service.status serverId=<id> service=nginx
+rootadmin ops --status awaiting_approval
+```
+
+The login is saved to `~/.config/rootadmin/config.json` (mode 0600). `ROOTADMIN_URL` and
+`ROOTADMIN_TOKEN` override it, for CI.

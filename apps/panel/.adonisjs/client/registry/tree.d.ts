@@ -88,6 +88,10 @@ export interface ApiDefinition {
       show: typeof routes['api.operations.show']
       cancel: typeof routes['api.operations.cancel']
     }
+    servers: {
+      index: typeof routes['api.servers.index']
+      show: typeof routes['api.servers.show']
+    }
   }
   agent: {
     enroll: typeof routes['agent.enroll']
@@ -95,5 +99,9 @@ export interface ApiDefinition {
     jobs: typeof routes['agent.jobs'] & {
       result: typeof routes['agent.jobs.result']
     }
+  }
+  mcp: typeof routes['mcp'] & {
+    get: typeof routes['mcp.get']
+    delete: typeof routes['mcp.delete']
   }
 }

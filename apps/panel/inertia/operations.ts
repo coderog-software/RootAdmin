@@ -30,6 +30,7 @@ export type FieldSpec = {
   options: string[] | null
   help: string | null
   sensitive: boolean
+  optional: boolean
 }
 
 export type CatalogEntry = {

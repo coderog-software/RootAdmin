@@ -52,7 +52,13 @@ defineOperation({
   }),
   fields: [
     { name: 'enabled', label: 'Maintenance mode on', type: 'boolean' },
-    { name: 'message', label: 'Notice', type: 'text', help: 'Shown at the top of every page' },
+    {
+      name: 'message',
+      label: 'Notice',
+      type: 'text',
+      help: 'Shown at the top of every page',
+      optional: true,
+    },
   ],
   idempotent: true,
   maxAttempts: 3,

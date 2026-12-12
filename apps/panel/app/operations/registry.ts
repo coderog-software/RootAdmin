@@ -14,6 +14,8 @@ export interface FieldSpec {
   options?: readonly string[]
   help?: string
   sensitive?: boolean
+  /** Not required. Fields are required unless marked optional. */
+  optional?: boolean
 }
 
 export interface RunContext {
@@ -76,6 +78,32 @@ export function describe(def: OperationDefinition) {
       options: f.options ? [...f.options] : null,
       help: f.help ?? null,
       sensitive: f.sensitive ?? false,
+      optional: f.optional ?? false,
     })),
+    inputSchema: inputSchema(def),
+  }
+}
+
+/** JSON Schema (2020-12) for an operation's input, for the API and MCP tools. */
+export function inputSchema(def: OperationDefinition) {
+  const properties: Record<string, Record<string, string | string[]>> = {}
+  for (const f of def.fields) {
+    const p: Record<string, string | string[]> = { description: f.help ?? f.label }
+    if (f.type === 'boolean') p.type = 'boolean'
+    else if (f.type === 'server') {
+      p.type = 'string'
+      p.format = 'uuid'
+      p.description = 'Server id (see the servers list)'
+    } else {
+      p.type = 'string'
+      if (f.options) p.enum = [...f.options]
+    }
+    properties[f.name] = p
+  }
+  return {
+    type: 'object',
+    properties,
+    required: def.fields.filter((f) => !f.optional).map((f) => f.name),
+    additionalProperties: false,
   }
 }

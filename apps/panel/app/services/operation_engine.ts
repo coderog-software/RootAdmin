@@ -203,6 +203,21 @@ export class OperationEngine {
     return op
   }
 
+  /**
+   * Wait up to `ms` for an operation to stop moving (finished, or waiting
+   * for a person). For callers that want an answer in one round trip (MCP, CLI).
+   */
+  async settle(id: string, ms: number) {
+    const deadline = Date.now() + ms
+    for (;;) {
+      const op = await Operation.findOrFail(id)
+      if (!['queued', 'running'].includes(op.status) || Date.now() >= deadline) return op
+      // Without a worker loop (tests, CLI), run due work ourselves.
+      if (!this.#timer) await this.tick()
+      await new Promise((r) => setTimeout(r, 250))
+    }
+  }
+
   /* ---------------------------------------------------------------- worker */
 
   /**
