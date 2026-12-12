@@ -68,6 +68,14 @@ router
       .as('databases.show')
       .where('id', router.matchers.uuid())
 
+    // Monitoring (M11): uptime checks and alerts run as monitor.* and alert.* operations.
+    router.get('/monitoring', [controllers.Monitoring, 'index']).as('monitoring.index')
+    router
+      .get('/logs/:kind/:id', [controllers.Monitoring, 'logs'])
+      .as('logs.show')
+      .where('kind', /^(deployment|addon)$/)
+      .where('id', router.matchers.uuid())
+
     // Projects and builds (M7): changes run as project.* operations.
     router.get('/projects', [controllers.Projects, 'index']).as('projects.index')
     router.get('/deployments', [controllers.Projects, 'deployments']).as('deployments.index')

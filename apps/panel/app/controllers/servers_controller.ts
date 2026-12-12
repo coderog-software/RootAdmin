@@ -1,6 +1,8 @@
 import { DateTime } from 'luxon'
 import Server from '#models/server'
 import ServerJob from '#models/server_job'
+import MetricSample from '#models/metric_sample'
+import { type ContainerStat, history } from '#services/metrics'
 import env from '#start/env'
 import { audit } from '#services/audit_log'
 import { actorFrom } from '#services/actor'
@@ -49,8 +51,19 @@ export default class ServersController {
       .orderBy('created_at', 'desc')
       .limit(20)
     const actor = actorFrom(ctx)
+    const range = [1, 24, 168].includes(Number(ctx.request.qs().hours))
+      ? Number(ctx.request.qs().hours)
+      : 24
+    const latest = await MetricSample.query()
+      .where('server_id', server.id)
+      .whereNotNull('containers')
+      .orderBy('at', 'desc')
+      .first()
     return inertia.render('servers/show', {
       server: present(server),
+      range,
+      history: await history(server.id, range),
+      containers: latest?.containers ? (JSON.parse(latest.containers) as ContainerStat[]) : [],
       jobs: jobs.map((j) => ({
         id: j.id,
         kind: j.kind,

@@ -8,6 +8,7 @@ import EnvVar from '#models/env_var'
 import Process from '#models/process'
 import type Project from '#models/project'
 import { linkedEnv } from '#services/addons'
+import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 
@@ -175,6 +176,12 @@ export async function deploy(
       finishedAt: DateTime.now(),
     })
     await deployment.save()
+    await emit(
+      'deploy.failed',
+      `project:${project.id}`,
+      project.serverId,
+      `Deploy #${number} of ${project.name} (${environment}) failed: ${deployment.error}`
+    )
     return error
   }
 

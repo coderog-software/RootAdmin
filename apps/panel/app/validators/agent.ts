@@ -30,6 +30,18 @@ export const heartbeatValidator = vine.create({
       diskTotalGb: num(),
       diskFreeGb: num(),
       uptimeSeconds: num(),
+      cpuPercent: vine.number().min(0).max(100).optional(),
+      containers: vine
+        .array(
+          vine.object({
+            name: vine.string().regex(/^ra-[a-z0-9][a-z0-9-]{0,62}$/),
+            cpuPercent: vine.number().min(0).max(100000),
+            memMb: vine.number().min(0).max(1e9),
+            memPercent: vine.number().min(0).max(100000),
+          })
+        )
+        .maxLength(200)
+        .optional(),
     })
     .optional(),
 })

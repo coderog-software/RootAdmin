@@ -29,6 +29,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Database
   DB_DATABASE: Env.schema.string(),
 
+  // Monitoring (M11): let uptime checks and webhooks reach private and loopback
+  // addresses. Off by default so they cannot be used to probe the internal network.
+  MONITOR_ALLOW_PRIVATE: Env.schema.boolean.optional(),
+
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),
 })

@@ -9,6 +9,7 @@ import { defineOperation } from '#app/operations/registry'
 import { splitCommand, validCron } from '#services/cron'
 import { NETWORK, envFor, limitsFor } from '#services/deploys'
 import { runOnServer } from '#services/server_jobs'
+import { emit } from '#services/alerts'
 
 /** Worker processes and cron jobs (M9). */
 
@@ -241,6 +242,12 @@ defineOperation({
       return { cron: job.name, ...(out as Record<string, unknown>) }
     } catch (error) {
       await finish('failed')
+      await emit(
+        'cron.failed',
+        `cron:${job.id}`,
+        project.serverId,
+        `Cron job ${job.name} of ${project.name} failed: ${(error as Error).message.slice(0, 300)}`
+      )
       throw error
     }
   },

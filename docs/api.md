@@ -84,3 +84,16 @@ rootadmin ops --status awaiting_approval
 
 The login is saved to `~/.config/rootadmin/config.json` (mode 0600). `ROOTADMIN_URL` and
 `ROOTADMIN_TOKEN` override it, for CI.
+
+## Monitoring (M11)
+
+Uptime checks and alerts are operations with the `monitoring:write` scope:
+`monitor.check.set`, `monitor.check.remove`, `alert.channel.set`, `alert.channel.remove`
+(both admin only), `alert.channel.test`, `alert.rule.set` and `alert.rule.remove`.
+Rule events: `server.offline`, `server.cpu`, `server.memory`, `server.disk` (with a
+`threshold` percent), `uptime.down`, `deploy.failed` and `cron.failed`.
+
+Generic webhook channels receive JSON
+`{"event", "subject", "state": "firing" | "resolved" | "test", "message", "at"}` with the
+headers `X-RootAdmin-Event` and `X-RootAdmin-Signature: sha256=<hex HMAC-SHA256 of the
+body>`, keyed with the channel's signing key (shown to admins on the Monitoring page).

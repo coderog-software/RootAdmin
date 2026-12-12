@@ -79,3 +79,10 @@ reports within 3 working days.
   rest and reach Docker through a mode-0600 env file. Showing them is admin-only and
   audited. Deleting an add-on needs an admin, and its data is kept unless the admin
   explicitly asks to delete it too.
+- Monitoring (module M11): uptime checks and alert webhooks are outbound requests made by
+  the panel, so they refuse private, loopback and link-local addresses (checked on every
+  connection, so DNS rebinding cannot get around it), follow no redirects and cap response
+  size. `MONITOR_ALLOW_PRIVATE=true` lifts this for deliberate internal monitoring. Alert
+  channel URLs are encrypted at rest, and generic webhooks are signed with HMAC-SHA256.
+  Container logs are fetched on demand, only for members and above, and every view is
+  audited.

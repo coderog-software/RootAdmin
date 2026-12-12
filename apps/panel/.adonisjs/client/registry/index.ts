@@ -116,6 +116,18 @@ const routes = {
     tokens: [[0,"databases"],[1,"id"]],
     types: placeholder as Registry['databases.show']['types'],
   },
+  'monitoring.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/monitoring',
+    tokens: [[0,"monitoring"]],
+    types: placeholder as Registry['monitoring.index']['types'],
+  },
+  'logs.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/logs/:kind/:id',
+    tokens: [[0,"logs"],[1,"kind"],[1,"id"]],
+    types: placeholder as Registry['logs.show']['types'],
+  },
   'projects.index': {
     methods: ["GET","HEAD"],
     pattern: '/projects',

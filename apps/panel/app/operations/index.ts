@@ -5,5 +5,6 @@ import '#app/operations/domains'
 import '#app/operations/projects'
 import '#app/operations/runtime'
 import '#app/operations/addons'
+import '#app/operations/monitoring'
 
 export { operations, describe } from '#app/operations/registry'

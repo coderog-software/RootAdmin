@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 )
 
 // Port range the panel allocates host ports from.
@@ -497,4 +499,96 @@ func (m *Manager) RunOnce(ctx context.Context, a OnceArgs, log io.Writer) (map[s
 		return nil, fmt.Errorf("exit code %d: %s", code, clip(out))
 	}
 	return map[string]any{"exitCode": code, "durationMs": took.Milliseconds(), "output": clip(out)}, nil
+}
+
+// Stats samples CPU and memory of every container RootAdmin manages. Errors
+// mean no sample this time; they never fail a heartbeat.
+func (m *Manager) Stats(ctx context.Context) []sysinfo.ContainerStat {
+	out, code, err := m.Exec(ctx, "docker", "ps", "--filter", "label=rootadmin.managed=true", "--format", "{{.Names}}")
+	if err != nil || code != 0 {
+		return nil
+	}
+	var names []string
+	for _, n := range strings.Fields(out) {
+		if name.MatchString(n) && len(names) < 200 {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	args := append([]string{"stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}", "--"}, names...)
+	out, code, err = m.Exec(ctx, "docker", args...)
+	if err != nil || code != 0 {
+		return nil
+	}
+	return parseStats(out)
+}
+
+func parseStats(out string) []sysinfo.ContainerStat {
+	var stats []sysinfo.ContainerStat
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Split(strings.TrimSpace(line), "\t")
+		if len(f) != 4 || !name.MatchString(f[0]) {
+			continue
+		}
+		stats = append(stats, sysinfo.ContainerStat{
+			Name:       f[0],
+			CPUPercent: percent(f[1]),
+			MemMB:      sizeMB(strings.TrimSpace(strings.SplitN(f[2], "/", 2)[0])),
+			MemPercent: percent(f[3]),
+		})
+	}
+	return stats
+}
+
+func percent(s string) float64 {
+	v, _ := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(s), "%"), 64)
+	return v
+}
+
+// sizeMB reads docker's sizes such as 12.5MiB, 1.2GiB or 900kB.
+func sizeMB(s string) float64 {
+	units := []struct {
+		suffix string
+		mb     float64
+	}{{"GiB", 1024}, {"MiB", 1}, {"KiB", 1.0 / 1024}, {"GB", 1000 * 1000 * 1000 / 1048576.0},
+		{"MB", 1000 * 1000 / 1048576.0}, {"kB", 1000 / 1048576.0}, {"B", 1 / 1048576.0}}
+	for _, u := range units {
+		if strings.HasSuffix(s, u.suffix) {
+			v, err := strconv.ParseFloat(strings.TrimSuffix(s, u.suffix), 64)
+			if err != nil {
+				return 0
+			}
+			return float64(int(v*u.mb*10+0.5)) / 10
+		}
+	}
+	return 0
+}
+
+// MaxLogBytes caps the log text one container.logs job sends back.
+const MaxLogBytes = 512 * 1024
+
+// Logs writes the last lines of a managed container's output (stdout and
+// stderr, with timestamps) to log.
+func (m *Manager) Logs(ctx context.Context, n string, tail int, log io.Writer) (map[string]any, error) {
+	if !name.MatchString(n) {
+		return nil, fmt.Errorf("invalid container name %q", n)
+	}
+	if tail < 1 || tail > 5000 {
+		return nil, errors.New("tail must be 1-5000 lines")
+	}
+	out, code, err := m.Exec(ctx, "docker", "logs", "--tail", strconv.Itoa(tail), "--timestamps", "--", n)
+	if err != nil && code < 0 {
+		return nil, fmt.Errorf("docker logs: %w", err)
+	}
+	if code != 0 {
+		return nil, fmt.Errorf("docker logs failed (exit %d): %s", code, clip(out))
+	}
+	truncated := len(out) > MaxLogBytes
+	if truncated {
+		out = out[len(out)-MaxLogBytes:]
+	}
+	_, _ = io.WriteString(log, out)
+	return map[string]any{"name": n, "bytes": len(out), "truncated": truncated}, nil
 }

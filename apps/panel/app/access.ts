@@ -33,6 +33,7 @@ export const scopes = {
   'projects:read': 'View projects and deployments',
   'projects:write': 'Create projects and deploy',
   'databases:write': 'Create, link and remove databases and storage',
+  'monitoring:write': 'Manage uptime checks and alerts',
   'servers:read': 'View servers and their health',
   'servers:write': 'Change servers and services',
   'operations:read': 'Read the audit trail',
