@@ -27,14 +27,20 @@ const nav = [
   { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
   { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
   { route: 'section.operations', href: '/operations', label: 'Operations', icon: 'activity' },
-  { route: 'section.agents', href: '/agents', label: 'AI agents', icon: 'bot' },
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
+
+const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
+const navItems = computed(() =>
+  isAdmin.value
+    ? [...nav, { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const }]
+    : nav
+)
 
 const isActive = (href: string) =>
   page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`)
 
 const commands = computed<Command[]>(() => [
-  ...nav.map((n) => ({
+  ...navItems.value.map((n) => ({
     id: n.href,
     label: n.label,
     icon: n.icon,
@@ -65,7 +71,7 @@ const user = computed(() => page.props.user)
   <CrAppShell brand="RootAdmin" brand-mark="RA" :title="title">
     <template #nav>
       <CrNavItem
-        v-for="n in nav"
+        v-for="n in navItems"
         :key="n.href"
         :as="Link"
         :route="n.route"
@@ -78,7 +84,7 @@ const user = computed(() => page.props.user)
     <template #sidebar-foot>
       <CrNavItem
         :as="Link"
-        route="section.settings"
+        route="settings.profile"
         label="Settings"
         icon="settings"
         :active="isActive('/settings')"

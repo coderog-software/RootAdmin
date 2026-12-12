@@ -2,8 +2,18 @@ import { UserSchema } from '#database/schema'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
+import { DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
+import { hasRole, type Role } from '#app/access'
 
 export default class User extends compose(UserSchema, withAuthFinder(hash)) {
+  /** API tokens (people) and agent credentials. Stored hashed; shown once. */
+  static accessTokens = DbAccessTokensProvider.forModel(User, {
+    prefix: 'ra_',
+    table: 'auth_access_tokens',
+    type: 'api_token',
+    tokenSecretLength: 40,
+  })
+
   get initials() {
     const [first, last] = this.fullName ? this.fullName.split(' ') : this.email.split('@')
     if (first && last) {
@@ -11,5 +21,22 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
     }
 
     return `${first.slice(0, 2)}`.toUpperCase()
+  }
+
+  get isAgent() {
+    return this.kind === 'agent'
+  }
+
+  get mfaEnabled() {
+    return this.mfaEnabledAt !== null
+  }
+
+  /** People who may sign in to the web UI. */
+  get canSignIn() {
+    return this.kind === 'human' && this.disabledAt === null
+  }
+
+  can(min: Role) {
+    return this.disabledAt === null && hasRole(this.role, min)
   }
 }

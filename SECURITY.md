@@ -21,3 +21,12 @@ reports within 3 working days.
   config files and non-HTTPS control-plane URLs, and uses only the Go standard library.
 - npm install scripts are blocked unless allow-listed (`allowScripts` in `package.json`);
   dependencies are pinned through the lockfile and audited in CI.
+- Roles (owner, admin, member, viewer) checked on the server for every admin action;
+  nobody can grant a role above their own and the last owner cannot be removed.
+- Two-factor sign-in with authenticator apps (RFC 6238, built on `node:crypto`): secrets
+  encrypted with `APP_KEY`, codes cannot be replayed, recovery codes hashed and single-use.
+- API tokens and AI agent tokens are stored as hashes, carry explicit scopes capped by the
+  owner's role, expire, and stop working when the owner or agent is disabled.
+- AI agents are separate principals that can never sign in to the web UI.
+- Invite links are single-use, expire after 7 days, are stored as SHA-256 hashes, and are
+  built from `APP_URL` (never the request's Host header).

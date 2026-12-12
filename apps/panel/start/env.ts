@@ -20,6 +20,8 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // App
   APP_KEY: Env.schema.secret(),
+  // Public URL of this panel. Used for links (invites); never derived from the Host header.
+  APP_URL: Env.schema.string({ format: 'url', tld: false }),
 
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),

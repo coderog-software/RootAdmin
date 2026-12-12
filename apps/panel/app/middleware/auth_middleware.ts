@@ -1,7 +1,12 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import type { Authenticators } from '@adonisjs/auth/types'
+import { errors } from '@adonisjs/auth'
 
+/**
+ * Requires an authenticated, active principal. Session users must be people
+ * (agents use API tokens only); disabled accounts are rejected everywhere.
+ */
 export default class AuthMiddleware {
   redirectTo = '/login'
 
@@ -11,6 +16,16 @@ export default class AuthMiddleware {
     options: { guards?: (keyof Authenticators)[] } = {}
   ) {
     await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
+    const user = ctx.auth.user!
+    const viaSession = ctx.auth.authenticatedViaGuard === 'web'
+
+    if (user.disabledAt !== null || (viaSession && user.kind !== 'human')) {
+      if (viaSession) await ctx.auth.use('web').logout()
+      throw new errors.E_UNAUTHORIZED_ACCESS('Account is disabled', {
+        guardDriverName: viaSession ? 'session' : 'access_tokens',
+        redirectTo: this.redirectTo,
+      })
+    }
     return next()
   }
 }
