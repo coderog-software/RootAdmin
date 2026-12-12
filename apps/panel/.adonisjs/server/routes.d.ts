@@ -42,6 +42,12 @@ export type ScannedRoutes = {
     'settings.tokens': { paramsTuple?: []; params?: {} }
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
     'settings.tokens.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.state': { paramsTuple?: []; params?: {} }
+    'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.chat': { paramsTuple?: []; params?: {} }
+    'copilot.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
     'settings.team.invite': { paramsTuple?: []; params?: {} }
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -53,6 +59,7 @@ export type ScannedRoutes = {
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.ai': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -107,7 +114,10 @@ export type ScannedRoutes = {
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
+    'copilot.state': { paramsTuple?: []; params?: {} }
+    'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
+    'settings.ai': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
@@ -144,7 +154,10 @@ export type ScannedRoutes = {
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
+    'copilot.state': { paramsTuple?: []; params?: {} }
+    'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
+    'settings.ai': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
@@ -167,6 +180,9 @@ export type ScannedRoutes = {
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
+    'copilot.chat': { paramsTuple?: []; params?: {} }
+    'copilot.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.invite': { paramsTuple?: []; params?: {} }
     'settings.team.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.store': { paramsTuple?: []; params?: {} }
@@ -199,6 +215,7 @@ export type ScannedRoutes = {
   DELETE: {
     'settings.mfa.disable': { paramsTuple?: []; params?: {} }
     'settings.tokens.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'copilot.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }

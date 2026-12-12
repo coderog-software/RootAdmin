@@ -6,12 +6,18 @@ import AppLayout from '~/layouts/app_layout.vue'
 
 defineProps<{ title: string; description?: string }>()
 const page = usePage()
-const tabs = [
+const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
+const base = [
   { route: 'settings.profile', href: '/settings', label: 'Profile' },
   { route: 'settings.security', href: '/settings/security', label: 'Security' },
   { route: 'settings.tokens', href: '/settings/tokens', label: 'API tokens' },
   { route: 'settings.team', href: '/settings/team', label: 'Team' },
 ] as const
+const tabs = computed(() =>
+  isAdmin.value
+    ? [...base, { route: 'settings.ai' as const, href: '/settings/ai', label: 'AI copilot' }]
+    : base
+)
 const current = computed(() => page.url.split('?')[0])
 </script>
 

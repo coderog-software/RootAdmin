@@ -7,5 +7,6 @@ import '#app/operations/runtime'
 import '#app/operations/addons'
 import '#app/operations/monitoring'
 import '#app/operations/backups'
+import '#app/operations/copilot'
 
 export { operations, describe } from '#app/operations/registry'

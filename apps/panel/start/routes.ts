@@ -131,6 +131,27 @@ router
     router
       .delete('/settings/tokens/:id', [controllers.settings.Tokens, 'destroy'])
       .as('settings.tokens.destroy')
+
+    // AI copilot (M13): JSON endpoints behind the assistant drawer.
+    router.get('/copilot/state', [controllers.Copilot, 'state']).as('copilot.state')
+    router
+      .get('/copilot/conversations/:id', [controllers.Copilot, 'show'])
+      .as('copilot.show')
+      .where('id', router.matchers.uuid())
+    router
+      .delete('/copilot/conversations/:id', [controllers.Copilot, 'destroy'])
+      .as('copilot.destroy')
+      .where('id', router.matchers.uuid())
+    router.post('/copilot/chat', [controllers.Copilot, 'chat']).as('copilot.chat')
+    router
+      .post('/copilot/plans/:id/approve', [controllers.Copilot, 'approve'])
+      .as('copilot.approve')
+      .where('id', router.matchers.uuid())
+    router
+      .post('/copilot/plans/:id/reject', [controllers.Copilot, 'reject'])
+      .as('copilot.reject')
+      .where('id', router.matchers.uuid())
+
     router.get('/settings/team', [controllers.settings.Team, 'index']).as('settings.team')
 
     // Admin only: team and AI agents.
@@ -171,6 +192,8 @@ router
           .post('/backups/targets/:id/key', [controllers.Backups, 'revealKey'])
           .as('backups.key')
           .where('id', router.matchers.uuid())
+
+        router.get('/settings/ai', [controllers.Copilot, 'settings']).as('settings.ai')
 
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')
         router.post('/audit/verify', [controllers.Audit, 'verify']).as('audit.verify')

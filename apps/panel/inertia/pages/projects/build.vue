@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrBanner, CrCard } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
+import ExplainButton from '~/components/explain_button.vue'
 import { urlFor } from '~/client'
 import { when } from '~/operations'
 import { type BuildView, type ProjectView, duration, shortSha, toneOf } from '~/builds'
@@ -72,9 +73,14 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <CrBanner v-if="build.error" tone="critical" title="Build failed" class="ra-gap">{{
-      build.error
-    }}</CrBanner>
+    <CrBanner v-if="build.error" tone="critical" title="Build failed" class="ra-gap"
+      >{{ build.error }}
+      <template #actions>
+        <ExplainButton
+          :prompt="`Why did build #${build.number} of project ${project.name} fail${build.operationId ? ` (operation ${build.operationId})` : ''}, and how do I fix it?`"
+        />
+      </template>
+    </CrBanner>
 
     <div class="ra-ops-grid">
       <CrCard title="Log">

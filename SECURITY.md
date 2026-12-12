@@ -103,3 +103,9 @@ reports within 3 working days.
   stats only for domains on the sending server. Email alerts require TLS with certificate
   checks (STARTTLS or port 465) before any SMTP credential is sent, and strip line breaks
   from headers.
+- The AI copilot (module M13) is off until an admin turns it on and is read-only: it can
+  look things up and propose a change, and a proposal runs only when the person approves
+  it, as that person. Tools never return secrets, logs are redacted (and can be withheld),
+  the provider key is encrypted with `APP_KEY`, and a custom provider URL must be HTTPS or
+  a private address. Conversations, page details and tool results are sent to the
+  provider the admin chose. See ADR 0016.
