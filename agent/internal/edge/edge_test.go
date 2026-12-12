@@ -1,0 +1,174 @@
+package edge
+
+import (
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestValidation(t *testing.T) {
+	hosts := map[string]bool{
+		"app.example.com": true, "a.localhost": true, "example": false, "*.example.com": false,
+		"Example.com": false, "10.0.0.1": false, "-a.example.com": false, "a..b": false, "": false,
+	}
+	for h, ok := range hosts {
+		if ValidHost(h) != ok {
+			t.Errorf("ValidHost(%q) want %v", h, ok)
+		}
+	}
+	ups := map[string]bool{
+		"127.0.0.1:3000": true, "localhost:8080": true, "[::1]:80": true, "10.1.2.3:80": true,
+		"192.168.1.5:443": true, "172.20.0.2:9000": true,
+		"8.8.8.8:80": false, "example.com:80": false, "127.0.0.1": false, "127.0.0.1:0": false,
+		"127.0.0.1:70000": false, "169.254.169.254:80": false, "[2001:db8::1]:80": false, "127.0.0.1:080": false,
+	}
+	for u, ok := range ups {
+		if ValidUpstream(u) != ok {
+			t.Errorf("ValidUpstream(%q) want %v", u, ok)
+		}
+	}
+	if err := Validate([]Route{{"a.example.com", "127.0.0.1:1"}, {"a.example.com", "127.0.0.1:2"}}); err == nil {
+		t.Error("duplicate hosts must be rejected")
+	}
+}
+
+// fakeCaddy keeps a config in memory and records loads.
+type fakeCaddy struct {
+	config  string
+	loaded  []map[string]any
+	ifMatch []string
+}
+
+func (f *fakeCaddy) server(t *testing.T) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/config/":
+			w.Header().Set("Etag", `"/config/ abc"`)
+			_, _ = io.WriteString(w, f.config)
+		case r.Method == http.MethodPost && r.URL.Path == "/config/":
+			var cfg map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
+				t.Errorf("load body: %v", err)
+			}
+			f.loaded = append(f.loaded, cfg)
+			f.ifMatch = append(f.ifMatch, r.Header.Get("If-Match"))
+			raw, _ := json.Marshal(cfg)
+			f.config = string(raw)
+		default:
+			http.Error(w, "nope", http.StatusNotFound)
+		}
+	}))
+}
+
+func TestApplyKeepsOtherConfig(t *testing.T) {
+	f := &fakeCaddy{config: `{"admin":{"listen":"localhost:2019"},"apps":{"http":{"servers":{"other":{"listen":[":8080"]}}}}}`}
+	srv := f.server(t)
+	defer srv.Close()
+	c := NewCaddy(srv.URL)
+
+	out, err := c.Apply(context.Background(), []Route{{"b.example.com", "127.0.0.1:4000"}, {"a.example.com", "127.0.0.1:3000"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["routes"] != 2 {
+		t.Errorf("out = %v", out)
+	}
+	cfg := f.loaded[0]
+	if cfg["admin"] == nil {
+		t.Error("admin config must be preserved")
+	}
+	servers := cfg["apps"].(map[string]any)["http"].(map[string]any)["servers"].(map[string]any)
+	if servers["other"] == nil {
+		t.Error("other servers must be preserved")
+	}
+	ra := servers[ServerName].(map[string]any)
+	routes := ra["routes"].([]any)
+	first := routes[0].(map[string]any)
+	if first["@id"] != "rootadmin:a.example.com" {
+		t.Errorf("routes must be sorted, got %v", first["@id"])
+	}
+	dial := first["handle"].([]any)[0].(map[string]any)["upstreams"].([]any)[0].(map[string]any)["dial"]
+	if dial != "127.0.0.1:3000" {
+		t.Errorf("dial = %v", dial)
+	}
+	if f.ifMatch[0] != `"/config/ abc"` {
+		t.Errorf("If-Match = %q", f.ifMatch[0])
+	}
+
+	// Removing every route removes the server, and nothing else.
+	if _, err := c.Apply(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	servers = f.loaded[1]["apps"].(map[string]any)["http"].(map[string]any)["servers"].(map[string]any)
+	if _, ok := servers[ServerName]; ok || servers["other"] == nil {
+		t.Errorf("servers after empty apply = %v", servers)
+	}
+}
+
+func TestApplyFromEmptyCaddy(t *testing.T) {
+	f := &fakeCaddy{config: "null\n"}
+	srv := f.server(t)
+	defer srv.Close()
+	if _, err := NewCaddy(srv.URL).Apply(context.Background(), []Route{{"a.localhost", "localhost:3000"}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(mustJSON(f.loaded[0]), `"listen":[":443"]`) {
+		t.Errorf("config = %s", mustJSON(f.loaded[0]))
+	}
+}
+
+func TestApplyRefusesPortConflictAndBadRoutes(t *testing.T) {
+	f := &fakeCaddy{config: `{"apps":{"http":{"servers":{"srv0":{"listen":[":443"]}}}}}`}
+	srv := f.server(t)
+	defer srv.Close()
+	c := NewCaddy(srv.URL)
+	if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "127.0.0.1:3000"}}); err == nil || !strings.Contains(err.Error(), "srv0") {
+		t.Fatalf("expected port conflict, got %v", err)
+	}
+	if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "1.1.1.1:80"}}); err == nil {
+		t.Fatal("public upstream must be refused")
+	}
+	if len(f.loaded) != 0 {
+		t.Fatal("nothing may be loaded after a refusal")
+	}
+}
+
+func TestStatusReportsCertificate(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	addr := strings.TrimPrefix(srv.URL, "https://")
+
+	// httptest's certificate is for example.com; trust it to see "valid".
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
+	out, err := Status(context.Background(), addr, "example.com", roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out["serving"] != true || out["valid"] != true {
+		t.Errorf("out = %v", out)
+	}
+	// Wrong name: still served, but not valid.
+	out, _ = Status(context.Background(), addr, "other.example.org", roots)
+	if out["serving"] != true || out["valid"] != false || out["error"] == nil {
+		t.Errorf("out = %v", out)
+	}
+	// Nothing listening.
+	out, _ = Status(context.Background(), "127.0.0.1:1", "example.com", roots)
+	if out["serving"] != false {
+		t.Errorf("out = %v", out)
+	}
+	if _, err := Status(context.Background(), addr, "bad host", roots); err == nil {
+		t.Error("bad host must be rejected")
+	}
+}
+
+func mustJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}

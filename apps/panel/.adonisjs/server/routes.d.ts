@@ -15,7 +15,6 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.store': { paramsTuple?: []; params?: {} }
@@ -23,6 +22,7 @@ export type ScannedRoutes = {
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'domains.index': { paramsTuple?: []; params?: {} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.profile.update': { paramsTuple?: []; params?: {} }
     'settings.password': { paramsTuple?: []; params?: {} }
@@ -77,12 +77,12 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'domains.index': { paramsTuple?: []; params?: {} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
@@ -106,12 +106,12 @@ export type ScannedRoutes = {
     'overview': { paramsTuple?: []; params?: {} }
     'section.projects': { paramsTuple?: []; params?: {} }
     'section.deployments': { paramsTuple?: []; params?: {} }
-    'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'domains.index': { paramsTuple?: []; params?: {} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }

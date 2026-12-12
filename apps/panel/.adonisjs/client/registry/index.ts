@@ -74,12 +74,6 @@ const routes = {
     tokens: [[0,"deployments"]],
     types: placeholder as Registry['section.deployments']['types'],
   },
-  'section.domains': {
-    methods: ["GET","HEAD"],
-    pattern: '/domains',
-    tokens: [[0,"domains"]],
-    types: placeholder as Registry['section.domains']['types'],
-  },
   'section.databases': {
     methods: ["GET","HEAD"],
     pattern: '/databases',
@@ -121,6 +115,12 @@ const routes = {
     pattern: '/servers/:id',
     tokens: [[0,"servers"],[1,"id"]],
     types: placeholder as Registry['servers.show']['types'],
+  },
+  'domains.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/domains',
+    tokens: [[0,"domains"]],
+    types: placeholder as Registry['domains.index']['types'],
   },
   'settings.profile': {
     methods: ["GET","HEAD"],

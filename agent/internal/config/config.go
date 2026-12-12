@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -23,6 +24,18 @@ type Config struct {
 	// AllowedServices are the systemd units the control plane may restart.
 	// Anything not listed is refused by the agent, whatever the panel asks.
 	AllowedServices []string `json:"allowed_services,omitempty"`
+	// Edge turns on domain routing through a local Caddy. Off when absent.
+	Edge *Edge `json:"edge,omitempty"`
+}
+
+// Edge configures the local Caddy that serves the server's domains.
+type Edge struct {
+	// CaddyAdminURL is Caddy's admin API. It must be on loopback, so the
+	// agent never sends configuration over the network.
+	CaddyAdminURL string `json:"caddy_admin_url"`
+	// TLSAddr is where the agent dials to inspect the certificate Caddy
+	// serves for a domain. Default 127.0.0.1:443.
+	TLSAddr string `json:"tls_addr,omitempty"`
 }
 
 // ServiceName matches systemd unit names: no paths, spaces or leading dashes.
@@ -70,12 +83,42 @@ func (c *Config) Validate() error {
 	if u.User != nil {
 		return errors.New("control_plane_url must not contain credentials")
 	}
+	if c.Edge != nil {
+		if err := c.Edge.validate(); err != nil {
+			return err
+		}
+	}
 	for _, s := range c.AllowedServices {
 		if !ServiceName.MatchString(s) {
 			return fmt.Errorf("allowed_services: %q is not a valid systemd unit name", s)
 		}
 	}
 	return nil
+}
+
+func (e *Edge) validate() error {
+	u, err := url.Parse(e.CaddyAdminURL)
+	if err != nil || u.Scheme != "http" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+		return fmt.Errorf("edge.caddy_admin_url %q must look like http://127.0.0.1:2019", e.CaddyAdminURL)
+	}
+	if !isLoopback(u.Hostname()) {
+		return errors.New("edge.caddy_admin_url must be on loopback (127.0.0.1, ::1 or localhost)")
+	}
+	if e.TLSAddr != "" {
+		host, _, err := net.SplitHostPort(e.TLSAddr)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.tls_addr %q must be a loopback host:port", e.TLSAddr)
+		}
+	}
+	return nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // AllowsService reports whether the control plane may restart a unit.

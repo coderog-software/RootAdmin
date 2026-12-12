@@ -82,3 +82,16 @@ func TestRejectsBadInput(t *testing.T) {
 		t.Errorf("unexpected calls: %+v", *calls)
 	}
 }
+
+func TestEdgeJobsNeedEdgeConfig(t *testing.T) {
+	r, _ := runner()
+	for _, k := range []string{"edge.apply", "edge.status"} {
+		if _, err := r.Run(context.Background(), Job{Kind: k, Args: []byte(`{}`)}); err == nil || !strings.Contains(err.Error(), "not enabled") {
+			t.Errorf("%s without edge config: %v", k, err)
+		}
+	}
+	r.Config.Edge = &config.Edge{CaddyAdminURL: "http://127.0.0.1:1"}
+	if _, err := r.Run(context.Background(), Job{Kind: "edge.apply", Args: []byte(`{"routes":[],"exec":"x"}`)}); err == nil {
+		t.Error("unknown argument fields must be rejected")
+	}
+}

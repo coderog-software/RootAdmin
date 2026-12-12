@@ -66,6 +66,9 @@ router
       .as('servers.show')
       .where('id', router.matchers.uuid())
 
+    // Domains (M6): changes run as domain.* operations.
+    router.get('/domains', [controllers.Domains, 'index']).as('domains.index')
+
     // Settings: available to everyone for their own account.
     router.get('/settings', [controllers.settings.Profile, 'show']).as('settings.profile')
     router

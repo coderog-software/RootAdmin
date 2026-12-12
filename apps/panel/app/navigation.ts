@@ -13,11 +13,6 @@ export const sections = {
     module: 'M8',
     description: 'Every build and release, with instant rollback.',
   },
-  domains: {
-    title: 'Domains',
-    module: 'M6',
-    description: 'Custom domains, routing and automatic TLS certificates.',
-  },
   databases: {
     title: 'Databases',
     module: 'M10',

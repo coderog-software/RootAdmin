@@ -53,3 +53,8 @@ reports within 3 working days.
   avoid its dependency tree.
 - The CLI reads tokens without echoing them, stores them with mode 0600, refuses
   non-HTTPS panel URLs (except localhost) and has no dependencies.
+- Domains (module M6) are served by Caddy. The agent talks to Caddy only through its
+  admin API on loopback (enforced in `agent.json` validation), changes only its own
+  `rootadmin` server, and writes with `If-Match` so concurrent edits are not lost.
+  Upstreams must be loopback or private IPv4, checked by the panel and again by the agent,
+  so a domain can never proxy to the internet. Detaching a domain is high risk.

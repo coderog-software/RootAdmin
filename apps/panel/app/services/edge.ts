@@ -1,0 +1,86 @@
+import { isIP } from 'node:net'
+import { promises as dnsPromises } from 'node:dns'
+import { DateTime } from 'luxon'
+import Domain from '#models/domain'
+import Server from '#models/server'
+import { runOnServer } from '#services/server_jobs'
+
+/**
+ * Domains and TLS (M6). The panel keeps the desired routes; the agent on
+ * each server applies the full set to Caddy, which obtains and renews
+ * certificates itself. Applying the whole set every time makes it
+ * idempotent and self-healing.
+ */
+
+// RFC 1123 hostname with at least two labels. No wildcards, no trailing dot.
+export const HOSTNAME =
+  /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+export function normalizeHostname(raw: string): string | null {
+  const h = raw.trim().toLowerCase().replace(/\.$/, '')
+  return HOSTNAME.test(h) && !isIP(h) ? h : null
+}
+
+/**
+ * Upstreams must be on the server itself or a private network, so the
+ * edge can never be turned into an open proxy to the internet.
+ */
+export function normalizeUpstream(raw: string): string | null {
+  const m = /^(localhost|\[[0-9a-f:]+\]|[0-9.]+):(\d{1,5})$/i.exec(raw.trim())
+  if (!m) return null
+  const port = Number(m[2])
+  if (port < 1 || port > 65535) return null
+  const host = m[1].toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host === '::1') return `${m[1].toLowerCase()}:${port}`
+  if (isIP(host) !== 4) return null
+  const [a, b] = host.split('.').map(Number)
+  const loopback = a === 127
+  const private4 = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  return loopback || private4 ? `${host}:${port}` : null
+}
+
+/** Push every domain of a server to its agent. */
+export async function applyEdge(serverId: string, operationId: string) {
+  const domains = await Domain.query().where('server_id', serverId).orderBy('hostname')
+  const routes = domains.map((d) => ({ host: d.hostname, upstream: d.upstream }))
+  try {
+    const out = await runOnServer(serverId, 'edge.apply', { routes }, operationId, 60_000)
+    await Domain.query()
+      .where('server_id', serverId)
+      .update({
+        status: 'active',
+        last_error: null,
+        applied_at: DateTime.now().toSQL({ includeOffset: false }),
+      })
+    return out
+  } catch (error) {
+    await Domain.query()
+      .where('server_id', serverId)
+      .update({ status: 'error', last_error: String((error as Error).message).slice(0, 1000) })
+    throw error
+  }
+}
+
+/** Does the hostname resolve to the server? Uses the address the agent connects from. */
+export async function checkDns(domain: Domain) {
+  const dns = new dnsPromises.Resolver({ timeout: 3000, tries: 2 })
+  const server = await Server.find(domain.serverId)
+  const settle = <T>(p: Promise<T>) => p.catch(() => [] as unknown as T)
+  const [a, aaaa, cname] = await Promise.all([
+    settle(dns.resolve4(domain.hostname)),
+    settle(dns.resolve6(domain.hostname)),
+    settle(dns.resolveCname(domain.hostname)),
+  ])
+  const ip = server?.remoteIp?.replace(/^::ffff:/, '') ?? null
+  const result = {
+    a,
+    aaaa,
+    cname,
+    expected: ip,
+    pointsToServer: ip ? [...a, ...aaaa].includes(ip) : null,
+    checkedAt: DateTime.now().toISO(),
+  }
+  domain.dns = JSON.stringify(result)
+  await domain.save()
+  return result
+}

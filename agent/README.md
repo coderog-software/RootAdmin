@@ -34,6 +34,21 @@ panel may restart:
 }
 ```
 
+### Domains (optional)
+
+To let the panel route domains to apps on this server with automatic HTTPS, install
+[Caddy](https://caddyserver.com/docs/install), run it with its API config
+(`systemctl enable --now caddy-api`, which uses `caddy run --resume`) and add:
+
+```json
+"edge": { "caddy_admin_url": "http://127.0.0.1:2019" }
+```
+
+The admin URL must be on loopback. The agent manages one Caddy server named `rootadmin`
+on `:443` and leaves everything else in the Caddy config alone. Upstreams may only be
+on this machine or a private network. `tls_addr` (default `127.0.0.1:443`) is where the
+agent checks the certificate Caddy serves.
+
 If the panel disconnects the server, the credential stops working and the agent exits;
 run `enroll` again with a new code. A systemd unit and an install script arrive with
 module M19 (Distribution).
@@ -46,6 +61,9 @@ module M19 (Distribution).
 | `POST /agent/v1/heartbeat` | Facts and metrics every 30 s |
 | `GET /agent/v1/jobs` | Long-poll (25 s) for work |
 | `POST /agent/v1/jobs/:id` | Report a job's result |
+
+Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
+`edge.apply` and `edge.status` (only when `edge` is configured).
 
 ## Develop
 
