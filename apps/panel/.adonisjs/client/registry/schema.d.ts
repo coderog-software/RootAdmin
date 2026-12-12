@@ -125,19 +125,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.deployments': {
-    methods: ["GET","HEAD"]
-    pattern: '/deployments'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
   'section.databases': {
     methods: ["GET","HEAD"]
     pattern: '/databases'
@@ -253,6 +240,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+    }
+  }
+  'deployments.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/deployments'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
     }
   }
   'projects.show': {

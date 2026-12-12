@@ -33,8 +33,13 @@ A push to the project's branch returns `202` with the `project.build` operation 
 tags and other branches return `200`/`202` with `"action": "ignored"`. A bad signature or
 unknown project returns `401`. Limited to 60 requests per minute per project and IP.
 
-Project and build operations (`project.create`, `project.build`, `project.delete`) are in
-the catalog like every other operation, so they also work from the CLI and MCP.
+Project operations (`project.create`, `project.build`, `project.deploy`, `project.undeploy`,
+`project.configure`, `project.env.set`, `project.env.unset`, `project.delete`) are in the
+catalog like every other operation, so they also work from the CLI and MCP.
+
+A push to the production branch builds and, with auto-deploy on, deploys to production. A
+push to another branch builds and deploys a preview when the project has a preview
+domain. Deleting that branch stops its preview.
 
 ## MCP server (`/mcp`)
 

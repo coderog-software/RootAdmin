@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import Deployment from '#models/deployment'
 import Project from '#models/project'
 import engine from '#services/operation_engine'
 import { AuditLog } from '#services/audit_log'
@@ -36,14 +37,39 @@ export default class GitHooksController {
       return unauthorized()
     }
     if ('ping' in push) return { ok: true, provider: push.provider, action: 'ignored' }
-    if (push.deleted || push.branch !== project.branch) {
+    const by = { ...actor, name: `${push.provider} push` }
+    const production = push.branch === project.branch
+    const previews = !!project.previewDomain && project.autoDeploy
+
+    if (push.deleted) {
+      // A deleted branch takes its preview down.
+      const live = await Deployment.query()
+        .where('project_id', project.id)
+        .where('environment', 'preview')
+        .where('branch', push.branch)
+        .where('status', 'active')
+        .first()
+      if (production || !live) {
+        return response.accepted({ ok: true, action: 'ignored', reason: 'nothing to remove' })
+      }
+      const { operation } = await engine.request(
+        'project.undeploy',
+        { projectId: project.id, environment: 'preview', branch: push.branch },
+        by
+      )
+      return response.accepted({ ok: true, action: 'undeploy', operationId: operation.id })
+    }
+    if (!production && !previews) {
       return response.accepted({ ok: true, action: 'ignored', reason: 'not the project branch' })
     }
-
     const { operation } = await engine.request(
       'project.build',
-      { projectId: project.id, ...(push.commit ? { commit: push.commit } : {}) },
-      { ...actor, name: `${push.provider} push` }
+      {
+        projectId: project.id,
+        ...(production ? {} : { branch: push.branch }),
+        ...(push.commit ? { commit: push.commit } : {}),
+      },
+      by
     )
     return response.accepted({ ok: true, action: 'build', operationId: operation.id })
   }

@@ -26,8 +26,38 @@ export type ProjectView = {
   serverId: string
   serverName: string
   privateRepo: boolean
+  productionDomain: string | null
+  previewDomain: string | null
+  containerPort: number | null
+  autoDeploy: boolean
   createdAt: string
 }
+
+export type DeploymentView = {
+  id: string
+  number: number
+  environment: string
+  branch: string
+  status: string
+  buildId: string
+  buildNumber: number | null
+  hostname: string | null
+  url: string | null
+  port: number
+  error: string | null
+  operationId: string | null
+  createdAt: string
+}
+
+export const deployTone = {
+  active: 'success',
+  deploying: 'attention',
+  failed: 'critical',
+  superseded: undefined,
+  stopped: undefined,
+} as const
+
+export const deployToneOf = (status: string) => deployTone[status as keyof typeof deployTone]
 
 export const buildTone = {
   succeeded: 'success',

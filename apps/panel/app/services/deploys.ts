@@ -1,0 +1,239 @@
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
+import type Build from '#models/build'
+import Deployment from '#models/deployment'
+import Domain from '#models/domain'
+import EnvVar from '#models/env_var'
+import type Project from '#models/project'
+import { applyEdge } from '#services/edge'
+import { runOnServer } from '#services/server_jobs'
+
+/**
+ * Deployments (M8). A deployment runs one build's image as a container on
+ * the project's server, published on a loopback port. Caddy routes the
+ * environment's hostname to it. New containers start and pass a health
+ * check before traffic moves, then the previous one is removed
+ * (blue/green, so a deploy has no downtime and a bad one never goes live).
+ */
+
+export const ENVIRONMENTS = ['production', 'preview'] as const
+export type Environment = (typeof ENVIRONMENTS)[number]
+
+export const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
+export const MIN_PORT = 20000
+export const MAX_PORT = 29999
+export const DEPLOY_TIMEOUT_MS = 11 * 60_000
+
+export function branchSlug(branch: string) {
+  return (
+    branch
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40)
+      .replace(/-+$/, '') || 'branch'
+  )
+}
+
+/** Where a deployment is served, or null when no domain is set for it. */
+export function hostnameFor(project: Project, environment: Environment, branch: string) {
+  if (environment === 'production') return project.productionDomain
+  return project.previewDomain ? `${branchSlug(branch)}.${project.previewDomain}` : null
+}
+
+export function containerPortFor(project: Project, build: Build) {
+  if (project.containerPort) return project.containerPort
+  return build.framework?.startsWith('static') ? 8080 : 3000
+}
+
+/** Lowest host port on the server not used by a live deployment. */
+async function allocatePort(serverId: string) {
+  const rows = await db
+    .from('deployments')
+    .where('server_id', serverId)
+    .whereIn('status', ['deploying', 'active'])
+    .select('port')
+  const used = new Set(rows.map((r) => Number(r.port)))
+  for (let p = MIN_PORT; p <= MAX_PORT; p++) if (!used.has(p)) return p
+  throw new Error('No free ports left on this server for new deployments')
+}
+
+async function envFor(project: Project, environment: Environment, containerPort: number) {
+  const vars = await EnvVar.query()
+    .where('project_id', project.id)
+    .where('environment', environment)
+  const env: Record<string, string> = { PORT: String(containerPort) }
+  for (const v of vars) env[v.key] = v.revealValue()
+  return env
+}
+
+async function removeContainer(serverId: string, name: string, operationId: string) {
+  try {
+    await runOnServer(serverId, 'container.remove', { name }, operationId, 120_000)
+    return true
+  } catch (error) {
+    logger.warn({ err: error, name }, 'could not remove container')
+    return false
+  }
+}
+
+/** Point a hostname at a deployment and push the routes to Caddy. */
+async function route(project: Project, hostname: string, port: number, operationId: string) {
+  const existing = await Domain.findBy('hostname', hostname)
+  if (existing && existing.projectId !== project.id) {
+    throw new Error(`${hostname} is already attached elsewhere; detach it first`)
+  }
+  const domain = existing ?? new Domain()
+  const previous = existing?.upstream ?? null
+  domain.merge({
+    hostname,
+    serverId: project.serverId,
+    upstream: `127.0.0.1:${port}`,
+    projectId: project.id,
+    status: 'pending',
+  })
+  await domain.save()
+  try {
+    await applyEdge(project.serverId, operationId)
+  } catch (error) {
+    if (previous) {
+      domain.upstream = previous
+      await domain.save()
+    } else {
+      await domain.delete()
+    }
+    throw error
+  }
+}
+
+/** Run a build on its project's server and send the environment's traffic to it. */
+export async function deploy(
+  project: Project,
+  build: Build,
+  opts: { environment: Environment; operationId: string; actorId: number | null }
+) {
+  if (build.projectId !== project.id) throw new Error('That build belongs to another project')
+  if (build.status !== 'succeeded' || !build.image) {
+    throw new Error(`Build #${build.number} did not succeed, so it cannot be deployed`)
+  }
+  const { environment, operationId } = opts
+  const branch = environment === 'production' ? project.branch : build.branch
+  const hostname = hostnameFor(project, environment, branch)
+  if (hostname) {
+    const owner = await Domain.findBy('hostname', hostname)
+    if (owner && owner.projectId !== project.id) {
+      throw new Error(`${hostname} is already attached elsewhere; detach it first`)
+    }
+  }
+
+  const last = await db
+    .from('deployments')
+    .where('project_id', project.id)
+    .max('number as n')
+    .first()
+  const number = Number(last?.n ?? 0) + 1
+  const containerPort = containerPortFor(project, build)
+  const tag = environment === 'production' ? 'prod' : `pv-${branchSlug(branch).slice(0, 20)}`
+  const deployment = await Deployment.create({
+    projectId: project.id,
+    buildId: build.id,
+    serverId: project.serverId,
+    number,
+    environment,
+    branch,
+    status: 'deploying',
+    container: `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-'),
+    port: await allocatePort(project.serverId),
+    hostname,
+    operationId,
+    createdById: opts.actorId,
+    startedAt: DateTime.now(),
+  })
+
+  const fail = async (error: unknown) => {
+    deployment.merge({
+      status: 'failed',
+      error: String((error as Error).message).slice(0, 1000),
+      finishedAt: DateTime.now(),
+    })
+    await deployment.save()
+    return error
+  }
+
+  try {
+    await runOnServer(
+      project.serverId,
+      'container.run',
+      {
+        name: deployment.container,
+        image: build.image,
+        port: deployment.port,
+        containerPort,
+        env: await envFor(project, environment, containerPort),
+        labels: {
+          'rootadmin.project': project.id,
+          'rootadmin.deployment': deployment.id,
+          'rootadmin.environment': environment,
+        },
+      },
+      operationId,
+      DEPLOY_TIMEOUT_MS
+    )
+  } catch (error) {
+    throw await fail(error)
+  }
+
+  if (hostname) {
+    try {
+      await route(project, hostname, deployment.port, operationId)
+    } catch (error) {
+      await removeContainer(project.serverId, deployment.container, operationId)
+      throw await fail(error)
+    }
+  }
+
+  // Traffic has moved: retire the previous deployment of this environment.
+  const previous = await Deployment.query()
+    .where('project_id', project.id)
+    .where('environment', environment)
+    .where('branch', branch)
+    .where('status', 'active')
+    .whereNot('id', deployment.id)
+  for (const old of previous) {
+    await removeContainer(old.serverId, old.container, operationId)
+    old.merge({ status: 'superseded', finishedAt: DateTime.now() })
+    await old.save()
+  }
+  deployment.merge({ status: 'active', finishedAt: DateTime.now() })
+  await deployment.save()
+  return deployment
+}
+
+/** Stop an environment: remove its containers and its route. */
+export async function undeploy(
+  project: Project,
+  environment: Environment,
+  branch: string,
+  operationId: string
+) {
+  const live = await Deployment.query()
+    .where('project_id', project.id)
+    .where('environment', environment)
+    .where('branch', branch)
+    .whereIn('status', ['active', 'deploying'])
+  const hosts = new Set(live.map((d) => d.hostname).filter((h): h is string => !!h))
+  if (hosts.size) {
+    await Domain.query()
+      .whereIn('hostname', [...hosts])
+      .where('project_id', project.id)
+      .delete()
+    await applyEdge(project.serverId, operationId)
+  }
+  for (const d of live) {
+    await removeContainer(d.serverId, d.container, operationId)
+    d.merge({ status: 'stopped', finishedAt: DateTime.now() })
+    await d.save()
+  }
+  return { stopped: live.length }
+}

@@ -102,8 +102,49 @@ export class BuildSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class DeploymentSchema extends BaseModel {
+  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'serverId', 'startedAt', 'status', 'updatedAt'] as const
+  $columns = DeploymentSchema.$columns
+  @column()
+  declare branch: string
+  @column()
+  declare buildId: string
+  @column()
+  declare container: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare environment: string
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare hostname: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare number: number
+  @column()
+  declare operationId: string | null
+  @column()
+  declare port: number
+  @column()
+  declare projectId: string
+  @column()
+  declare serverId: string
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DomainSchema extends BaseModel {
-  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
+  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'projectId', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
   $columns = DomainSchema.$columns
   @column.dateTime()
   declare appliedAt: DateTime | null
@@ -120,6 +161,8 @@ export class DomainSchema extends BaseModel {
   @column()
   declare lastError: string | null
   @column()
+  declare projectId: string | null
+  @column()
   declare serverId: string
   @column()
   declare status: string
@@ -129,6 +172,25 @@ export class DomainSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare upstream: string
+}
+
+export class EnvVarSchema extends BaseModel {
+  static $columns = ['createdAt', 'environment', 'id', 'key', 'projectId', 'updatedAt', 'value'] as const
+  $columns = EnvVarSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare environment: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare key: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare value: string
 }
 
 export class InviteSchema extends BaseModel {
@@ -210,10 +272,14 @@ export class OperationSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['branch', 'createdAt', 'createdById', 'gitToken', 'id', 'name', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'createdAt', 'createdById', 'gitToken', 'id', 'name', 'previewDomain', 'productionDomain', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
+  declare autoDeploy: boolean
+  @column()
   declare branch: string
+  @column()
+  declare containerPort: number | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
@@ -224,6 +290,10 @@ export class ProjectSchema extends BaseModel {
   declare id: string
   @column()
   declare name: string
+  @column()
+  declare previewDomain: string | null
+  @column()
+  declare productionDomain: string | null
   @column()
   declare repoUrl: string
   @column()

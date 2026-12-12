@@ -2,6 +2,17 @@ import vine from '@vinejs/vine'
 import Project from '#models/project'
 import Server from '#models/server'
 import { defineOperation } from '#app/operations/registry'
+import vineHostname from '#app/operations/hostname'
+import Build from '#models/build'
+import EnvVar from '#models/env_var'
+import {
+  DEPLOY_TIMEOUT_MS,
+  ENVIRONMENTS,
+  ENV_KEY,
+  deploy,
+  undeploy,
+  type Environment,
+} from '#services/deploys'
 import {
   BRANCH,
   BUILD_TIMEOUT_MS,
@@ -110,10 +121,18 @@ defineOperation({
   risk: 'medium',
   input: vine.create({
     projectId: vine.string().uuid(),
+    branch: vine.string().trim().maxLength(200).regex(BRANCH).optional(),
     commit: vine.string().trim().toLowerCase().regex(COMMIT).optional(),
   }),
   fields: [
     { name: 'projectId', label: 'Project id', type: 'text' },
+    {
+      name: 'branch',
+      label: 'Branch',
+      type: 'text',
+      optional: true,
+      help: 'Leave empty for the production branch. Other branches deploy as previews.',
+    },
     {
       name: 'commit',
       label: 'Commit',
@@ -124,23 +143,38 @@ defineOperation({
   ],
   idempotent: false,
   maxAttempts: 1,
-  timeoutMs: BUILD_TIMEOUT_MS + 60_000,
-  async run(input: { projectId: string; commit?: string }, ctx) {
+  timeoutMs: BUILD_TIMEOUT_MS + DEPLOY_TIMEOUT_MS + 60_000,
+  async run(input: { projectId: string; branch?: string; commit?: string }, ctx) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
     const build = await runBuild(project, {
       operationId: ctx.operationId,
       trigger: ctx.actor.kind === 'system' ? 'webhook' : 'manual',
+      branch: input.branch ?? null,
       commit: input.commit ?? null,
       triggeredById: ctx.actor.id,
     })
-    return {
+    const result = {
       buildId: build.id,
       number: build.number,
       commit: build.commitSha,
       framework: build.framework,
       image: build.image,
+      deployment: null as null | { id: string; environment: string; hostname: string | null },
     }
+    // Auto-deploy: the production branch to production, other branches to a
+    // preview when the project has a preview domain.
+    const environment: Environment | null =
+      build.branch === project.branch ? 'production' : project.previewDomain ? 'preview' : null
+    if (project.autoDeploy && environment) {
+      const d = await deploy(project, build, {
+        environment,
+        operationId: ctx.operationId,
+        actorId: ctx.actor.id,
+      })
+      result.deployment = { id: d.id, environment, hostname: d.hostname }
+    }
+    return result
   },
 })
 
@@ -161,5 +195,201 @@ defineOperation({
     if (!project) return { removed: false }
     await project.delete()
     return { removed: true, slug: project.slug }
+  },
+})
+
+const envField = {
+  name: 'environment',
+  label: 'Environment',
+  type: 'select',
+  options: ENVIRONMENTS,
+} as const
+
+defineOperation({
+  name: 'project.deploy',
+  version: 1,
+  title: 'Deploy a build',
+  description:
+    'Runs a successful build as a container and moves the environment traffic to it once it is healthy. Deploying an older build is an instant rollback.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    buildId: vine.string().uuid(),
+    environment: vine.enum(ENVIRONMENTS),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    { name: 'buildId', label: 'Build id', type: 'text' },
+    envField,
+  ],
+  idempotent: false,
+  maxAttempts: 1,
+  timeoutMs: DEPLOY_TIMEOUT_MS + 60_000,
+  async run(input: { projectId: string; buildId: string; environment: Environment }, ctx) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    const build = await Build.find(input.buildId)
+    if (!build) throw new Error('Build not found')
+    const d = await deploy(project, build, {
+      environment: input.environment,
+      operationId: ctx.operationId,
+      actorId: ctx.actor.id,
+    })
+    return {
+      deploymentId: d.id,
+      number: d.number,
+      build: build.number,
+      environment: d.environment,
+      hostname: d.hostname,
+      container: d.container,
+    }
+  },
+})
+
+defineOperation({
+  name: 'project.undeploy',
+  version: 1,
+  title: 'Stop an environment',
+  description: 'Removes the containers and route of a production or preview environment.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'high',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    environment: vine.enum(ENVIRONMENTS),
+    branch: vine.string().trim().maxLength(200).regex(BRANCH),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    envField,
+    { name: 'branch', label: 'Branch', type: 'text' },
+  ],
+  idempotent: true,
+  async run(input: { projectId: string; environment: Environment; branch: string }, ctx) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    return undeploy(project, input.environment, input.branch, ctx.operationId)
+  },
+})
+
+defineOperation({
+  name: 'project.configure',
+  version: 1,
+  title: 'Change project settings',
+  description:
+    'Sets the production domain, preview domain, container port and auto-deploy. Takes effect on the next deploy.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    productionDomain: vineHostname().nullable().optional(),
+    previewDomain: vineHostname().nullable().optional(),
+    containerPort: vine.number().withoutDecimals().min(1).max(65535).nullable().optional(),
+    autoDeploy: vine.boolean().optional(),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    { name: 'productionDomain', label: 'Production domain', type: 'text', optional: true },
+    { name: 'previewDomain', label: 'Preview domain', type: 'text', optional: true },
+    { name: 'containerPort', label: 'Container port', type: 'text', optional: true },
+    { name: 'autoDeploy', label: 'Deploy on push', type: 'boolean', optional: true },
+  ],
+  idempotent: true,
+  async run(
+    input: {
+      projectId: string
+      productionDomain?: string | null
+      previewDomain?: string | null
+      containerPort?: number | null
+      autoDeploy?: boolean
+    },
+    _ctx
+  ) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    if (input.productionDomain !== undefined) project.productionDomain = input.productionDomain
+    if (input.previewDomain !== undefined) project.previewDomain = input.previewDomain
+    if (input.containerPort !== undefined) project.containerPort = input.containerPort
+    if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy
+    await project.save()
+    return {
+      productionDomain: project.productionDomain,
+      previewDomain: project.previewDomain,
+      containerPort: project.containerPort,
+      autoDeploy: project.autoDeploy,
+    }
+  },
+})
+
+defineOperation({
+  name: 'project.env.set',
+  version: 1,
+  title: 'Set an environment variable',
+  description:
+    'Stores a variable (encrypted) for production or previews. Used from the next deploy.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    environment: vine.enum(ENVIRONMENTS),
+    key: vine.string().trim().regex(ENV_KEY),
+    value: vine
+      .string()
+      .maxLength(32 * 1024)
+      .regex(/^[^\r\n\0]*$/),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    envField,
+    { name: 'key', label: 'Name', type: 'text', help: 'e.g. DATABASE_URL' },
+    { name: 'value', label: 'Value', type: 'text', sensitive: true, help: 'One line.' },
+  ],
+  idempotent: true,
+  async run(input: { projectId: string; environment: Environment; key: string; value: string }) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    const existing = await EnvVar.query()
+      .where('project_id', project.id)
+      .where('environment', input.environment)
+      .where('key', input.key)
+      .first()
+    const v = existing ?? new EnvVar()
+    v.merge({ projectId: project.id, environment: input.environment, key: input.key })
+    v.setValue(input.value)
+    await v.save()
+    return { key: input.key, environment: input.environment, updated: !!existing }
+  },
+})
+
+defineOperation({
+  name: 'project.env.unset',
+  version: 1,
+  title: 'Remove an environment variable',
+  description: 'Deletes a variable. Used from the next deploy.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    environment: vine.enum(ENVIRONMENTS),
+    key: vine.string().trim().regex(ENV_KEY),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    envField,
+    { name: 'key', label: 'Name', type: 'text' },
+  ],
+  idempotent: true,
+  async run(input: { projectId: string; environment: Environment; key: string }) {
+    const removed = await EnvVar.query()
+      .where('project_id', input.projectId)
+      .where('environment', input.environment)
+      .where('key', input.key)
+      .delete()
+    return { key: input.key, removed: Number(removed[0] ?? removed) > 0 }
   },
 })

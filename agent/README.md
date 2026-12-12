@@ -58,7 +58,8 @@ To let the panel build projects from Git on this server, install Git and Docker,
 ```
 
 The agent clones into `<data_dir>/builds` (or `builds.work_dir`), runs `docker build`, and
-removes the checkout afterwards. One build runs at a time. Images are tagged
+removes the checkout afterwards. One build runs at a time. The same switch allows
+deployments: containers named `ra-*`, published on `127.0.0.1` ports 20000-29999. Images are tagged
 `rootadmin/<project>:<build number>` and `:<commit>`.
 
 If the panel disconnects the server, the credential stops working and the agent exits;
@@ -75,8 +76,8 @@ module M19 (Distribution).
 | `POST /agent/v1/jobs/:id` | Report a job's result |
 
 Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
-`edge.apply` and `edge.status` (only when `edge` is configured), `build.run` (only when
-`builds.enabled`). Build output streams to the panel through `POST /agent/v1/jobs/:id/log`.
+`edge.apply` and `edge.status` (only when `edge` is configured), `build.run`,
+`container.run` and `container.remove` (only when `builds.enabled`). Build output streams to the panel through `POST /agent/v1/jobs/:id/log`.
 
 ## Develop
 

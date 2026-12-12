@@ -8,6 +8,7 @@ import User from '#models/user'
 import Server from '#models/server'
 import Project from '#models/project'
 import Build from '#models/build'
+import Deployment from '#models/deployment'
 import Operation from '#models/operation'
 import engine from '#services/operation_engine'
 import { actorFromUser } from '#services/actor'
@@ -140,6 +141,12 @@ test.group('Projects and builds', (group) => {
   test('a build runs on the agent, streams its log and records the result', async ({ assert }) => {
     const { serverId, token } = await enrolled()
     const { project, user } = await createProject(serverId, { gitToken: 'ghp_privateToken123' })
+    await engine.request(
+      'project.env.set',
+      { projectId: project.id, environment: 'production', key: 'API_KEY', value: 'sk-live-123' },
+      actorFromUser(user, 'ui')
+    )
+    await engine.drain()
     const { operation } = await engine.request(
       'project.build',
       { projectId: project.id },
@@ -189,9 +196,63 @@ test.group('Projects and builds', (group) => {
         },
       }),
     })
+
+    // Auto-deploy: the agent is asked to run the image.
+    const run = await nextJob(token)
+    assert.equal(run.kind, 'container.run')
+    const args = run.args as unknown as {
+      name: string
+      image: string
+      port: number
+      containerPort: number
+      env: Record<string, string>
+    }
+    assert.equal(args.name, 'ra-marketing-site-prod-1')
+    assert.equal(args.image, 'rootadmin/marketing-site:1')
+    assert.equal(args.port, 20000)
+    assert.equal(args.containerPort, 8080)
+    assert.deepEqual(args.env, { PORT: '8080', API_KEY: 'sk-live-123' })
+    const runRow = await db.from('server_jobs').where('id', run.id).first()
+    assert.notInclude(runRow.args, 'sk-live-123')
+    await agentApi(`/jobs/${run.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: true, output: { healthy: true } }),
+    })
+
     await running
     await operation.refresh()
     assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    const first = await Deployment.findByOrFail('project_id', project.id)
+    assert.equal(first.status, 'active')
+    assert.equal(first.environment, 'production')
+
+    // Redeploying (a rollback looks the same) starts a new container, then retires the old one.
+    const again = await engine.request(
+      'project.deploy',
+      { projectId: project.id, buildId: first.buildId, environment: 'production' },
+      actorFromUser(user, 'ui')
+    )
+    const running2 = engine.drain()
+    const run2 = await nextJob(token)
+    assert.equal(run2.kind, 'container.run')
+    assert.equal((run2.args as unknown as { port: number }).port, 20001)
+    await agentApi(`/jobs/${run2.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: true, output: { healthy: true } }),
+    })
+    const rm = await nextJob(token)
+    assert.equal(rm.kind, 'container.remove')
+    assert.equal(rm.args.name, 'ra-marketing-site-prod-1')
+    await agentApi(`/jobs/${rm.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: true, output: { removed: true } }),
+    })
+    await running2
+    await again.operation.refresh()
+    assert.equal(again.operation.status, 'succeeded', again.operation.error ?? '')
+    await first.refresh()
+    assert.equal(first.status, 'superseded')
+
     await build.refresh()
     assert.equal(build.status, 'succeeded')
     assert.equal(build.number, 1)
@@ -282,5 +343,71 @@ test.group('Projects and builds', (group) => {
       ),
       { ping: true, provider: 'github' }
     )
+  })
+})
+
+test.group('Deployments', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('a failed health check never takes traffic', async ({ assert }) => {
+    const { serverId, token } = await enrolled()
+    const { project, user } = await createProject(serverId)
+    project.productionDomain = 'app.example.com'
+    await project.save()
+    const build = await Build.create({
+      projectId: project.id,
+      number: 1,
+      status: 'succeeded',
+      trigger: 'manual',
+      branch: 'main',
+      framework: 'node',
+      image: 'rootadmin/marketing-site:1',
+    })
+    const { operation } = await engine.request(
+      'project.deploy',
+      { projectId: project.id, buildId: build.id, environment: 'production' },
+      actorFromUser(user, 'ui')
+    )
+    const running = engine.drain()
+    const run = await nextJob(token)
+    assert.equal((run.args as unknown as { containerPort: number }).containerPort, 3000)
+    await agentApi(`/jobs/${run.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: false, error: 'the app exited during start-up' }),
+    })
+    await running
+    await operation.refresh()
+    assert.equal(operation.status, 'failed')
+    const d = await Deployment.findByOrFail('project_id', project.id)
+    assert.equal(d.status, 'failed')
+    // No route was created for the failed deployment.
+    const domains = await db.from('domains').where('hostname', 'app.example.com')
+    assert.lengthOf(domains, 0)
+  })
+
+  test('preview hostnames come from the branch', async ({ assert }) => {
+    const { branchSlug, hostnameFor } = await import('#services/deploys')
+    assert.equal(branchSlug('Feature/New_Login!!'), 'feature-new-login')
+    const p = new Project()
+    p.merge({ productionDomain: 'app.example.com', previewDomain: 'preview.example.com' })
+    assert.equal(hostnameFor(p, 'preview', 'feat/x'), 'feat-x.preview.example.com')
+    assert.equal(hostnameFor(p, 'production', 'main'), 'app.example.com')
+  })
+
+  test('env var values must be one line and names valid', async ({ assert }) => {
+    const { serverId } = await enrolled()
+    const { project, user } = await createProject(serverId)
+    for (const input of [
+      { key: 'BAD-NAME', value: 'x' },
+      { key: 'OK', value: 'two\nlines' },
+    ]) {
+      await assert.rejects(() =>
+        engine.request(
+          'project.env.set',
+          { projectId: project.id, environment: 'production', ...input },
+          actorFromUser(user, 'ui')
+        )
+      )
+    }
   })
 })

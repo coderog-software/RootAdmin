@@ -64,3 +64,8 @@ reports within 3 working days.
   Server job arguments are encrypted at rest. Push webhooks need a per-project secret
   (HMAC-SHA256 for GitHub and Gitea, token for GitLab), compared in constant time, and are
   rate limited; a bad signature and an unknown project get the same answer.
+- Deployments (module M8) publish containers on loopback only; Caddy is the only public
+  entry point. A new container must pass a health check before it gets traffic. Environment
+  variables are encrypted at rest, reach Docker through a short-lived mode-0600 env file
+  (not the command line), and their values are never sent to the browser. Containers run
+  with `no-new-privileges`, and the agent only manages containers it created (`ra-*`).
