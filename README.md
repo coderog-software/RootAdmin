@@ -1,0 +1,64 @@
+# RootAdmin
+
+**Self-hosted, AI-native deployment and server control plane.** Push code and get a live URL
+with TLS on your own servers, preview every branch, roll back in one click, and let AI agents
+operate it all through MCP under the same permissions and audit trail as people.
+
+> Status: early development. Module **M0 Foundations** and **M1 UI shell** are in place.
+> See the [module roadmap](#roadmap). Not ready for production.
+
+## Principles
+
+- **Secure and lightweight by default.** Few, pinned dependencies; strict CSP; no open ports
+  on managed servers; secure defaults with nothing to switch on.
+- **One operation registry, many interfaces.** UI, REST API, CLI and MCP tools all call the
+  same typed operations (module M3).
+- **AI agents are first-class principals** with scopes, budgets and approval rules. No
+  general root shell for AI, ever.
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `apps/panel` | Control plane: AdonisJS (TypeScript) + Inertia + Vue 3 |
+| `packages/ui` | `@rootadmin/ui`: Vue components over the CodeROG Admin Framework |
+| `agent` | `rootadmin-agent`: Go, standard library only, outbound connections only |
+| `plugins` | Plugin contract and first-party plugins (later modules) |
+| `docs/adr` | Architecture decision records |
+
+## Run it locally
+
+Requires Node.js 24+ and Go 1.24+.
+
+```bash
+npm install
+cp apps/panel/.env.example apps/panel/.env
+cd apps/panel && node ace generate:key && node ace migration:run && cd ../..
+npm run dev            # http://localhost:3333 → first visit creates the owner account
+```
+
+Checks:
+
+```bash
+npm test               # panel tests
+npm run typecheck      # panel + ui
+npm run lint
+npm run agent:test     # go vet + go test
+```
+
+## Roadmap
+
+Built module by module: M0 Foundations, M1 UI shell, M2 Identity, M3 Operation engine,
+M4 Server agent, M5 API/CLI/MCP, M6 Edge and TLS, M7 Git and builds, M8 Deployments and
+previews, M9 Runtimes, M10 Databases, M11 Observability, M12 Backups, M13 AI copilot,
+M14 Agent platform, M15 Security centre, M16 Fleet, M17 Hosting and billing,
+M18 Ecosystem, M19 Distribution.
+
+## Security
+
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE). The licence may change to an open-core model before the first
+stable release; see `docs/adr/0005-licence.md`.

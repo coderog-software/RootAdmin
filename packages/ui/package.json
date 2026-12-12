@@ -1,0 +1,20 @@
+{
+  "name": "@rootadmin/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vue 3 components over the CodeROG Admin Framework, for RootAdmin.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./coderog.css": "./vendor/coderog.css"
+  },
+  "files": ["src", "vendor"],
+  "scripts": {
+    "sync": "node scripts/sync-framework.mjs",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "rootadmin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RootAdmin: self-hosted, AI-native deployment and server control plane.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @rootadmin/panel",
+    "build": "npm run build -w @rootadmin/panel",
+    "test": "npm test -w @rootadmin/panel",
+    "lint": "npm run lint -w @rootadmin/panel",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "agent:build": "cd agent && go build -trimpath -ldflags='-s -w' -o ../dist/rootadmin-agent ./cmd/rootadmin-agent",
+    "agent:test": "cd agent && go vet ./... && go test ./..."
+  },
+  "allowScripts": {
+    "@swc/core": true,
+    "better-sqlite3": true,
+    "esbuild": true,
+    "fsevents": true
+  }
+}

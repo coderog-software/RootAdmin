@@ -1,0 +1,27 @@
+/*
+|--------------------------------------------------------------------------
+| HTTP rate limiters
+|--------------------------------------------------------------------------
+*/
+import limiter from '@adonisjs/limiter/services/main'
+
+/**
+ * Brute-force protection for sign-in and first-run setup:
+ * 5 attempts per minute per IP + email, then blocked for 15 minutes.
+ */
+export const authThrottle = limiter.define('auth', (ctx) => {
+  const email = String(ctx.request.input('email', '')).toLowerCase().slice(0, 254)
+  return limiter
+    .allowRequests(5)
+    .every('1 minute')
+    .blockFor('15 mins')
+    .usingKey(`auth:${ctx.request.ip()}:${email}`)
+})
+
+/** General ceiling for authenticated app traffic. */
+export const appThrottle = limiter.define('app', (ctx) => {
+  return limiter
+    .allowRequests(300)
+    .every('1 minute')
+    .usingKey(`app:${ctx.auth.user?.id ?? ctx.request.ip()}`)
+})

@@ -1,0 +1,121 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
+import { Link } from '@adonisjs/inertia/vue'
+import {
+  CrAppShell,
+  CrCommandPalette,
+  CrEmptyState,
+  CrIcon,
+  CrNavItem,
+  useTheme,
+  type AnyIconName,
+  type Command,
+} from '@rootadmin/ui'
+import FlashToasts from '~/components/flash_toasts.vue'
+
+defineProps<{ title?: string }>()
+
+const page = usePage()
+const { toggleTheme } = useTheme()
+
+const nav = [
+  { route: 'overview', href: '/overview', label: 'Overview', icon: 'home' },
+  { route: 'section.projects', href: '/projects', label: 'Projects', icon: 'folder' },
+  { route: 'section.deployments', href: '/deployments', label: 'Deployments', icon: 'rocket' },
+  { route: 'section.servers', href: '/servers', label: 'Servers', icon: 'server' },
+  { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
+  { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
+  { route: 'section.operations', href: '/operations', label: 'Operations', icon: 'activity' },
+  { route: 'section.agents', href: '/agents', label: 'AI agents', icon: 'bot' },
+] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
+
+const isActive = (href: string) =>
+  page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`)
+
+const commands = computed<Command[]>(() => [
+  ...nav.map((n) => ({
+    id: n.href,
+    label: n.label,
+    icon: n.icon,
+    group: 'Go to',
+    run: () => router.visit(n.href),
+  })),
+  {
+    id: 'settings',
+    label: 'Settings',
+    icon: 'settings',
+    group: 'Go to',
+    run: () => router.visit('/settings'),
+  },
+  { id: 'theme', label: 'Toggle dark mode', icon: 'moon', group: 'Actions', run: toggleTheme },
+  {
+    id: 'logout',
+    label: 'Log out',
+    icon: 'log-out',
+    group: 'Actions',
+    run: () => router.post('/logout'),
+  },
+])
+
+const user = computed(() => page.props.user)
+</script>
+
+<template>
+  <CrAppShell brand="RootAdmin" brand-mark="RA" :title="title">
+    <template #nav>
+      <CrNavItem
+        v-for="n in nav"
+        :key="n.href"
+        :as="Link"
+        :route="n.route"
+        :label="n.label"
+        :icon="n.icon"
+        :active="isActive(n.href)"
+      />
+    </template>
+
+    <template #sidebar-foot>
+      <CrNavItem
+        :as="Link"
+        route="section.settings"
+        label="Settings"
+        icon="settings"
+        :active="isActive('/settings')"
+      />
+      <div class="cr-store">
+        <span class="cr-store__avatar">{{ user?.initials }}</span>
+        <span class="cr-store__name">{{ user?.fullName ?? user?.email }}</span>
+        <Link
+          route="session.destroy"
+          method="post"
+          as="button"
+          class="cr-shell-btn"
+          aria-label="Log out"
+          ><CrIcon name="log-out"
+        /></Link>
+      </div>
+    </template>
+
+    <template #breadcrumb>
+      <span class="cr-breadcrumb__current">{{ title }}</span>
+    </template>
+
+    <slot />
+
+    <template #assistant>
+      <div class="cr-assistant__header">
+        <span class="cr-assistant__title">Assistant</span>
+      </div>
+      <div class="cr-assistant__body">
+        <CrEmptyState title="AI copilot arrives in module M13" icon="sparkles" center>
+          It will explain logs, plan changes with a preview, and ask for your approval before
+          acting.
+        </CrEmptyState>
+      </div>
+    </template>
+  </CrAppShell>
+
+  <CrCommandPalette :commands="commands" />
+  <FlashToasts />
+</template>

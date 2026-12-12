@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ request.plainCookie('ra_theme', { defaultValue: 'light', encoded: false }) === 'dark' ? 'dark' : 'light' }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title data-inertia>RootAdmin</title>
+    @vite(['inertia/app.ts'])
+    @inertiaHead()
+    @stack('dumper')
+  </head>
+  <body class="cr-body">
+    @inertia()
+  </body>
+</html>
