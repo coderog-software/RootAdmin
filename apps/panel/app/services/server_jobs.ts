@@ -6,7 +6,13 @@ import Server from '#models/server'
 import ServerJob from '#models/server_job'
 
 /** Job kinds the agent understands. The agent keeps its own allow-list too. */
-export const jobKinds = ['ping', 'service.status', 'service.restart'] as const
+export const jobKinds = [
+  'ping',
+  'service.status',
+  'service.restart',
+  'edge.apply',
+  'edge.status',
+] as const
 export type JobKind = (typeof jobKinds)[number]
 
 const sql = (d: DateTime) => d.toSQL({ includeOffset: false })!

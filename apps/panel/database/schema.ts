@@ -63,6 +63,35 @@ export class AuthAccessTokenSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class DomainSchema extends BaseModel {
+  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
+  $columns = DomainSchema.$columns
+  @column.dateTime()
+  declare appliedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare dns: string | null
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: string
+  @column()
+  declare tls: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare upstream: string
+}
+
 export class InviteSchema extends BaseModel {
   static $columns = ['acceptedAt', 'createdAt', 'email', 'expiresAt', 'id', 'invitedById', 'role', 'tokenHash', 'updatedAt'] as const
   $columns = InviteSchema.$columns

@@ -93,3 +93,25 @@ func TestAllowedServicesAndCredentials(t *testing.T) {
 		t.Fatal("readable credentials must be refused")
 	}
 }
+
+func TestEdgeMustBeLoopback(t *testing.T) {
+	cases := []struct {
+		admin, tls string
+		ok         bool
+	}{
+		{"http://127.0.0.1:2019", "", true},
+		{"http://localhost:2019", "127.0.0.1:8443", true},
+		{"http://[::1]:2019", "", true},
+		{"http://10.0.0.5:2019", "", false},
+		{"https://127.0.0.1:2019", "", false},
+		{"http://127.0.0.1:2019/config", "", false},
+		{"http://127.0.0.1:2019", "203.0.113.9:443", false},
+		{"", "", false},
+	}
+	for _, tc := range cases {
+		c := &Config{ControlPlaneURL: "https://x.example", Edge: &Edge{CaddyAdminURL: tc.admin, TLSAddr: tc.tls}}
+		if err := c.Validate(); (err == nil) != tc.ok {
+			t.Errorf("edge %q/%q err=%v, want ok=%v", tc.admin, tc.tls, err, tc.ok)
+		}
+	}
+}

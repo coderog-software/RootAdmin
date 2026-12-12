@@ -25,7 +25,7 @@ const nav = [
   { route: 'section.projects', href: '/projects', label: 'Projects', icon: 'folder' },
   { route: 'section.deployments', href: '/deployments', label: 'Deployments', icon: 'rocket' },
   { route: 'servers.index', href: '/servers', label: 'Servers', icon: 'server' },
-  { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
+  { route: 'domains.index', href: '/domains', label: 'Domains', icon: 'globe' },
   { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
   { route: 'operations.index', href: '/operations', label: 'Operations', icon: 'activity' },
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]

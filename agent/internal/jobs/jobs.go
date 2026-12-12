@@ -5,7 +5,9 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/edge"
 )
 
 // Job is one unit of work from the control plane.
@@ -32,6 +35,19 @@ type Runner struct {
 	Config *config.Config
 	Exec   Exec
 	Now    func() time.Time
+	// Roots verifies served certificates; nil means the system pool.
+	Roots *x509.CertPool
+}
+
+var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_admin_url in agent.json")
+
+func strictJSON(raw json.RawMessage, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return errors.New("invalid job arguments")
+	}
+	return nil
 }
 
 // NewRunner uses the real system.
@@ -78,6 +94,35 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, fmt.Errorf("restart %s failed (exit %d): %s", svc, code, clip(out, 500))
 		}
 		return map[string]any{"service": svc, "restarted": true}, nil
+	case "edge.apply":
+		if r.Config.Edge == nil {
+			return nil, errEdgeOff
+		}
+		var a struct {
+			Routes []edge.Route `json:"routes"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+		defer cancel()
+		return edge.NewCaddy(r.Config.Edge.CaddyAdminURL).Apply(ctx, a.Routes)
+
+	case "edge.status":
+		if r.Config.Edge == nil {
+			return nil, errEdgeOff
+		}
+		var a struct {
+			Host string `json:"host"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		addr := r.Config.Edge.TLSAddr
+		if addr == "" {
+			addr = "127.0.0.1:443"
+		}
+		return edge.Status(ctx, addr, a.Host, r.Roots)
 	}
 	return nil, fmt.Errorf("unknown job kind %q", j.Kind)
 }

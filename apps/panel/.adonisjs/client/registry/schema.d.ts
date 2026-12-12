@@ -151,19 +151,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.domains': {
-    methods: ["GET","HEAD"]
-    pattern: '/domains'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
   'section.databases': {
     methods: ["GET","HEAD"]
     pattern: '/databases'
@@ -253,6 +240,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
+    }
+  }
+  'domains.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/domains'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
     }
   }
   'settings.profile': {

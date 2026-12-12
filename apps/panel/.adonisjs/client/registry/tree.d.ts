@@ -23,7 +23,6 @@ export interface ApiDefinition {
   section: {
     projects: typeof routes['section.projects']
     deployments: typeof routes['section.deployments']
-    domains: typeof routes['section.domains']
     databases: typeof routes['section.databases']
   }
   operations: {
@@ -41,6 +40,9 @@ export interface ApiDefinition {
     reenroll: typeof routes['servers.reenroll']
     disable: typeof routes['servers.disable']
     destroy: typeof routes['servers.destroy']
+  }
+  domains: {
+    index: typeof routes['domains.index']
   }
   settings: {
     profile: typeof routes['settings.profile'] & {
