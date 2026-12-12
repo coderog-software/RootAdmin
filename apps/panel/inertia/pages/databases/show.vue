@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { Head, router, usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
@@ -9,12 +9,20 @@ import OneTimeSecret from '~/components/one_time_secret.vue'
 import { urlFor } from '~/client'
 import { type CatalogEntry, when } from '~/operations'
 import { type AddonView, addonTone } from '~/addons'
+import BackupTable from '~/components/backup_table.vue'
+import BackupConfirm from '~/components/backup_confirm.vue'
+import { type BackupView, type ScheduleView, type TargetView, SCHEDULES } from '~/backups'
 
 const props = defineProps<{
   addon: AddonView
   links: { projectId: string; projectName: string; prefix: string; variables: string[] }[]
   projects: { id: string; name: string }[]
   catalog: CatalogEntry[]
+  backups: BackupView[]
+  backupTargets: TargetView[]
+  backupSchedules: ScheduleView[]
+  canBackUp: boolean
+  backupCatalog: CatalogEntry[]
 }>()
 
 const page = usePage()
@@ -40,6 +48,22 @@ const connection = computed(() => {
   const c = page.flash.connection
   return c ? Object.entries(c).map(([k, v]) => `${k}=${v}`) : null
 })
+const canB = (name: string) => props.backupCatalog.some((c) => c.name === name)
+const bop = (name: string, input: Record<string, string | number | boolean>) =>
+  router.post(urlFor('operations.store'), { name, input })
+const backup = reactive({ targetId: '', schedule: SCHEDULES[0].value, keep: '7' })
+const chosenTarget = () => backup.targetId || props.backupTargets[0]?.id
+const pending = ref<BackupView | null>(null)
+const action = ref<'restore' | 'delete'>('restore')
+function ask(b: BackupView, a: 'restore' | 'delete') {
+  action.value = a
+  pending.value = b
+}
+function confirmed(b: BackupView) {
+  pending.value = null
+  bop(action.value === 'restore' ? 'backup.restore' : 'backup.delete', { backupId: b.id })
+}
+
 const reveal = () => router.post(urlFor('databases.reveal', { id: props.addon.id }))
 </script>
 
@@ -157,6 +181,71 @@ const reveal = () => router.post(urlFor('databases.reveal', { id: props.addon.id
             </CrEmptyState>
           </div>
         </CrCard>
+
+        <CrCard v-if="canBackUp" title="Backups">
+          <div v-if="!backupTargets.length" class="cr-card__section">
+            <p class="cr-text-secondary" style="margin: 0">
+              Add a backup target on the
+              <Link route="backups.index" class="cr-link">Backups</Link> page first.
+            </p>
+          </div>
+          <form
+            v-else-if="canB('backup.run')"
+            class="cr-card__section cr-stack"
+            @submit.prevent="bop('backup.run', { addonId: addon.id, targetId: chosenTarget() })"
+          >
+            <select v-model="backup.targetId" class="cr-select" aria-label="Backup target">
+              <option value="">To {{ backupTargets[0].name }}</option>
+              <option v-for="t in backupTargets.slice(1)" :key="t.id" :value="t.id">
+                To {{ t.name }}
+              </option>
+            </select>
+            <div class="cr-inline">
+              <CrButton type="submit" variant="primary">Back up now</CrButton>
+              <template v-if="canB('backup.schedule.set')">
+                <select v-model="backup.schedule" class="cr-select" aria-label="How often">
+                  <option v-for="o in SCHEDULES" :key="o.value" :value="o.value">
+                    {{ o.label }}
+                  </option>
+                </select>
+                <CrButton
+                  @click="
+                    bop('backup.schedule.set', {
+                      addonId: addon.id,
+                      targetId: chosenTarget(),
+                      schedule: backup.schedule,
+                      keep: Number(backup.keep) || 7,
+                    })
+                  "
+                  >Schedule</CrButton
+                >
+              </template>
+            </div>
+          </form>
+          <div v-if="backupSchedules.length" class="cr-card__section">
+            <div v-for="s in backupSchedules" :key="s.id" class="cr-inline">
+              <span
+                >Scheduled to {{ s.targetName }}: <span class="cr-mono">{{ s.schedule }}</span> UTC,
+                keeping {{ s.keep
+                }}<template v-if="s.nextRunAt"> · next {{ when(s.nextRunAt) }}</template></span
+              >
+              <CrButton
+                v-if="canB('backup.schedule.remove')"
+                size="sm"
+                variant="plain"
+                @click="bop('backup.schedule.remove', { scheduleId: s.id })"
+                >Stop</CrButton
+              >
+            </div>
+          </div>
+          <BackupTable
+            :backups="backups"
+            :can-restore="canB('backup.restore')"
+            :can-delete="canB('backup.delete')"
+            @restore="ask($event, 'restore')"
+            @delete="ask($event, 'delete')"
+          />
+        </CrCard>
       </div>
 
       <div class="cr-stack">
@@ -209,5 +298,11 @@ const reveal = () => router.post(urlFor('databases.reveal', { id: props.addon.id
         </CrCard>
       </div>
     </div>
+    <BackupConfirm
+      :backup="pending"
+      :action="action"
+      @confirm="confirmed"
+      @cancel="pending = null"
+    />
   </AppLayout>
 </template>

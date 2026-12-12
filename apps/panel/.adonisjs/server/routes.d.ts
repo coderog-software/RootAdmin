@@ -21,6 +21,7 @@ export type ScannedRoutes = {
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
+    'backups.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
@@ -51,6 +52,7 @@ export type ScannedRoutes = {
     'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -92,6 +94,7 @@ export type ScannedRoutes = {
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
+    'backups.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
@@ -128,6 +131,7 @@ export type ScannedRoutes = {
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
     'databases.index': { paramsTuple?: []; params?: {} }
+    'backups.index': { paramsTuple?: []; params?: {} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
@@ -169,6 +173,7 @@ export type ScannedRoutes = {
     'servers.reenroll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

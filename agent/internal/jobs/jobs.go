@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/addon"
+	"github.com/coderog-software/rootadmin/agent/internal/backup"
 	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
@@ -48,9 +49,14 @@ type Runner struct {
 	Containers *container.Manager
 	// Addons runs addon.run and addon.remove jobs (databases, storage).
 	Addons *addon.Manager
+	// Backups runs backup.* jobs (module M12).
+	Backups *backup.Manager
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
+
+// BackupTimeout bounds one backup or restore.
+const BackupTimeout = 6 * time.Hour
 
 // BuildTimeout bounds one build, clone included.
 const BuildTimeout = 30 * time.Minute
@@ -95,6 +101,11 @@ func NewRunner(cfg *config.Config) *Runner {
 			Exec: container.Exec(systemExec),
 			Dir:  filepath.Join(cfg.DataDir, "addons"),
 			Dial: container.TCPDial,
+		},
+		Backups: &backup.Manager{
+			Pipe: backup.SystemPipe,
+			Exec: container.Exec(systemExec),
+			Dir:  filepath.Join(cfg.DataDir, "backups"),
 		},
 	}
 }
@@ -274,6 +285,35 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		return r.Addons.Remove(ctx, a.Name, a.DeleteData)
+
+	case "backup.create", "backup.restore":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a backup.Args
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		ctx, cancel := context.WithTimeout(ctx, BackupTimeout)
+		defer cancel()
+		if j.Kind == "backup.create" {
+			return r.Backups.Create(ctx, a, log)
+		}
+		return r.Backups.Restore(ctx, a, log)
+
+	case "backup.delete", "backup.test":
+		var a backup.Args
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		if j.Kind == "backup.delete" {
+			return r.Backups.Delete(ctx, a)
+		}
+		return r.Backups.Test(ctx, a)
 
 	case "edge.status":
 		if r.Config.Edge == nil {

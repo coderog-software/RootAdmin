@@ -51,7 +51,18 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     // Add-on connection variables, shown to an admin who asked for them (M10).
     const connection: Record<string, string> | undefined = session?.flashMessages.get('connection')
 
-    return { success, error, newToken, recoveryCodes, inviteLink, enrollCode, connection }
+    // A backup target's encryption key, shown to an admin who asked for it (M12).
+    const backupKey: string | undefined = session?.flashMessages.get('backupKey')
+    return {
+      success,
+      error,
+      newToken,
+      recoveryCodes,
+      inviteLink,
+      enrollCode,
+      connection,
+      backupKey,
+    }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

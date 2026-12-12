@@ -54,6 +54,16 @@ With the edge on, Caddy also streams its access log to the agent on
 The agent turns it into per-minute request counts and privacy-first analytics (no IP
 addresses, query strings or cookies; see ADR 0014) and sends only those to the panel.
 
+### Backups
+
+With builds enabled, the agent can back up and restore add-on databases (module M12).
+Backups are encrypted before they leave the server. Local backups are stored under
+`<data_dir>/backups/store`. To decrypt a backup without the panel:
+
+```sh
+rootadmin-agent decrypt-backup --key-file key.txt < backup.rab | gunzip > dump
+```
+
 ### Builds (optional)
 
 To let the panel build projects from Git on this server, install Git and Docker, then add:

@@ -104,3 +104,16 @@ Request stats and analytics for a project are on its Traffic page
 `POST /agent/v1/traffic` (agent credential only), which takes
 `{"buckets": [{host, minute, requests, s2xx, s3xx, s4xx, s5xx, bytes, totalMs, maxMs,
 pageviews, visitors, paths, referrers, samples}]}`, at most 100 buckets per call.
+
+## Backups (M12)
+
+Operations with the `backups:write` scope: `backup.target.set`, `backup.target.remove`
+(admin), `backup.target.test`, `backup.run`, `backup.schedule.set`,
+`backup.schedule.remove`, `backup.restore` and `backup.delete` (admin). Targets are
+`s3` (any S3-compatible endpoint) or `local` (the add-on's server disk). Supported add-on
+kinds: postgres, mysql, mariadb, redis, valkey. The alert event `backup.failed` fires when
+a backup fails.
+
+Backups are files in the RootAdmin backup format (see ADR 0015). To open one without the
+panel, reveal the target's key on the Backups page and run
+`rootadmin-agent decrypt-backup --key-file key.txt < backup.rab | gunzip > dump`.

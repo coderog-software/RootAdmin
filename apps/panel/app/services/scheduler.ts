@@ -2,6 +2,7 @@ import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import CronJob from '#models/cron_job'
+import BackupSchedule from '#models/backup_schedule'
 import engine from '#services/operation_engine'
 import { systemActor } from '#services/actor'
 import { cronMatches, parseCron } from '#services/cron'
@@ -69,7 +70,45 @@ class Scheduler {
     } catch (error) {
       logger.error({ err: error }, 'scheduler tick failed')
     }
+    started += await this.backups(minute, since)
     await this.monitor(now)
+    return started
+  }
+
+  /** Scheduled backups (M12): one backup.run operation per due schedule. */
+  async backups(minute: Date, since: string) {
+    let started = 0
+    try {
+      for (const s of await BackupSchedule.query().where('enabled', true)) {
+        try {
+          if (!cronMatches(parseCron(s.schedule), minute)) continue
+        } catch {
+          continue
+        }
+        const claimed = await db
+          .from('backup_schedules')
+          .where('id', s.id)
+          .where((q) => q.whereNull('last_run_at').orWhere('last_run_at', '<', since))
+          .update({ last_run_at: since })
+        if (!(Number(Array.isArray(claimed) ? claimed[0] : claimed) > 0)) continue
+        try {
+          const { operation } = await engine.request(
+            'backup.run',
+            { addonId: s.addonId, targetId: s.targetId, scheduleId: s.id },
+            { ...systemActor, name: 'Scheduler' }
+          )
+          await db
+            .from('backup_schedules')
+            .where('id', s.id)
+            .update({ last_operation_id: operation.id })
+          started++
+        } catch (error) {
+          logger.error({ err: error, schedule: s.id }, 'could not start scheduled backup')
+        }
+      }
+    } catch (error) {
+      logger.error({ err: error }, 'scheduler: backups failed')
+    }
     return started
   }
 

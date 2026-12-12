@@ -3,21 +3,27 @@
 //
 //	rootadmin-agent enroll --url https://panel.example.com --code rae_...
 //	rootadmin-agent run
+//	rootadmin-agent decrypt-backup --key-file key.txt < backup.rab > dump.gz
 //	rootadmin-agent version
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/agent"
+	"github.com/coderog-software/rootadmin/agent/internal/backup"
 	"github.com/coderog-software/rootadmin/agent/internal/client"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
@@ -42,10 +48,12 @@ func main() {
 		err = run(log, args)
 	case "enroll":
 		err = enroll(log, args)
+	case "decrypt-backup":
+		err = decryptBackup(args)
 	case "version", "--version", "-version":
 		fmt.Println("rootadmin-agent", version)
 	default:
-		err = fmt.Errorf("unknown command %q (use run, enroll or version)", cmd)
+		err = fmt.Errorf("unknown command %q (use run, enroll, decrypt-backup or version)", cmd)
 	}
 	if err != nil {
 		log.Error(err.Error())
@@ -142,4 +150,29 @@ func enroll(log *slog.Logger, args []string) error {
 	log.Info("enrolled", "server", res.Name, "id", res.ServerID, "config", *cfgPath)
 	fmt.Printf("Enrolled as %q. Start the agent with: rootadmin-agent run --config %s\n", res.Name, *cfgPath)
 	return nil
+}
+
+// decryptBackup turns a backup file back into the compressed dump, for
+// recovery without the panel. The key is the target's key from the panel.
+func decryptBackup(args []string) error {
+	fs := flag.NewFlagSet("decrypt-backup", flag.ExitOnError)
+	keyFile := fs.String("key-file", "", "file holding the backup target's key (base64)")
+	_ = fs.Parse(args)
+	raw, err := os.ReadFile(*keyFile)
+	if err != nil {
+		return fmt.Errorf("--key-file: %w", err)
+	}
+	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+	if err != nil || len(key) != 32 {
+		return errors.New("the key must be 32 bytes in base64")
+	}
+	plain, err := backup.Decrypt(bufio.NewReaderSize(os.Stdin, 1<<20), key)
+	if err != nil {
+		return err
+	}
+	out := bufio.NewWriterSize(os.Stdout, 1<<20)
+	if _, err := io.Copy(out, plain); err != nil {
+		return err
+	}
+	return out.Flush()
 }

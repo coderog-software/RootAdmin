@@ -229,6 +229,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
     }
   }
+  'backups.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/backups'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+    }
+  }
   'databases.show': {
     methods: ["GET","HEAD"]
     pattern: '/databases/:id'
@@ -617,6 +630,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+    }
+  }
+  'backups.key': {
+    methods: ["POST"]
+    pattern: '/backups/targets/:id/key'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
     }
   }
   'audit.index': {
