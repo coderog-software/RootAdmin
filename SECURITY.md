@@ -86,6 +86,14 @@ reports within 3 working days.
   channel URLs are encrypted at rest, and generic webhooks are signed with HMAC-SHA256.
   Container logs are fetched on demand, only for members and above, and every view is
   audited.
+- Backups (module M12) are encrypted on the server before they are stored (AES-256-GCM in
+  authenticated 64 KiB chunks, a per-file key derived with HKDF from the target's key), so
+  a storage provider only sees ciphertext. Target keys and S3 secrets are encrypted with
+  `APP_KEY`; revealing a key is admin-only and audited. Dumps run inside the add-on
+  container with its own credentials, never on docker's command line. A restore is
+  downloaded, decrypted and verified in full before it touches the database. Restores and
+  deletions need an admin, so AI agents cannot restore. S3 endpoints must use https except
+  for private IP addresses.
 - Request analytics (module M11) collect no personal data: no cookies or scripts, no IP
   addresses (sampled requests keep only the /24 or /48 network), no query strings, and
   visitors are counted with a salted hash whose salt stays in agent memory and changes

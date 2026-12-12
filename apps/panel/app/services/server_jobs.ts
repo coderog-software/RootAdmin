@@ -20,6 +20,10 @@ export const jobKinds = [
   'container.logs',
   'addon.run',
   'addon.remove',
+  'backup.create',
+  'backup.restore',
+  'backup.delete',
+  'backup.test',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

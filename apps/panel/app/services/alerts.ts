@@ -24,6 +24,7 @@ export const ALERT_EVENTS = {
   'uptime.down': { label: 'Uptime check fails', stateful: true, threshold: false },
   'deploy.failed': { label: 'A deploy fails', stateful: false, threshold: false },
   'cron.failed': { label: 'A cron job fails', stateful: false, threshold: false },
+  'backup.failed': { label: 'A backup fails', stateful: false, threshold: false },
 } as const
 
 export type AlertEventName = keyof typeof ALERT_EVENTS

@@ -100,3 +100,10 @@
 .ra-tops__bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--cr-brand); min-width: 2px; }
 .ra-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cr-s-5, 20px); align-items: start; }
 @media (max-width: 1100px) { .ra-grid3 { grid-template-columns: 1fr; } }
+/* Backups (M12) */
+.ra-target { gap: 4px; padding-bottom: var(--cr-s-3, 12px); border-bottom: 1px solid var(--cr-border-subtle); }
+.ra-ml { margin-left: 6px; }
+.ra-num-input { width: 90px; }
+.ra-select-sm { width: auto; min-width: 0; height: 30px; padding-top: 0; padding-bottom: 0; font-size: var(--cr-fs-sm, 13px); }
+.ra-actions { width: 1%; white-space: nowrap; }
+.ra-actions .cr-inline { flex-wrap: nowrap; }

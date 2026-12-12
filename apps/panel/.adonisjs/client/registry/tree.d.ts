@@ -44,6 +44,10 @@ export interface ApiDefinition {
     show: typeof routes['databases.show']
     reveal: typeof routes['databases.reveal']
   }
+  backups: {
+    index: typeof routes['backups.index']
+    key: typeof routes['backups.key']
+  }
   monitoring: {
     index: typeof routes['monitoring.index']
   }

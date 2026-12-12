@@ -207,6 +207,107 @@ export class AuthAccessTokenSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class BackupScheduleSchema extends BaseModel {
+  static $columns = ['addonId', 'createdAt', 'createdById', 'enabled', 'id', 'keep', 'lastOperationId', 'lastRunAt', 'schedule', 'targetId', 'updatedAt'] as const
+  $columns = BackupScheduleSchema.$columns
+  @column()
+  declare addonId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare keep: number
+  @column()
+  declare lastOperationId: string | null
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare schedule: string
+  @column()
+  declare targetId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class BackupTargetSchema extends BaseModel {
+  static $columns = ['accessKey', 'bucket', 'createdAt', 'createdById', 'encryptionKey', 'endpoint', 'id', 'kind', 'lastError', 'lastTestedAt', 'name', 'prefix', 'region', 'secret', 'updatedAt'] as const
+  $columns = BackupTargetSchema.$columns
+  @column()
+  declare accessKey: string | null
+  @column()
+  declare bucket: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare encryptionKey: string
+  @column()
+  declare endpoint: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastTestedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare prefix: string
+  @column()
+  declare region: string | null
+  @column()
+  declare secret: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class BackupSchema extends BaseModel {
+  static $columns = ['addonId', 'addonKind', 'addonName', 'createdAt', 'dumpBytes', 'error', 'finishedAt', 'id', 'object', 'operationId', 'scheduleId', 'serverId', 'sha256', 'sizeBytes', 'status', 'targetId', 'trigger'] as const
+  $columns = BackupSchema.$columns
+  @column()
+  declare addonId: string | null
+  @column()
+  declare addonKind: string
+  @column()
+  declare addonName: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dumpBytes: bigint | number | null
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare object: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare scheduleId: string | null
+  @column()
+  declare serverId: string
+  @column({ columnName: 'sha256' })
+  declare sha256: string | null
+  @column()
+  declare sizeBytes: bigint | number | null
+  @column()
+  declare status: string
+  @column()
+  declare targetId: string
+  @column()
+  declare trigger: string
+}
+
 export class BuildSchema extends BaseModel {
   static $columns = ['branch', 'commitMessage', 'commitSha', 'createdAt', 'error', 'finishedAt', 'framework', 'id', 'image', 'number', 'operationId', 'projectId', 'startedAt', 'status', 'trigger', 'triggeredById', 'updatedAt'] as const
   $columns = BuildSchema.$columns

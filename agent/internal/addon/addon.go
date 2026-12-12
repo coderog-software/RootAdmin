@@ -474,3 +474,16 @@ func clip(s string) string {
 	}
 	return s
 }
+
+// ValidName reports whether name is an add-on container name.
+func ValidName(name string) bool { return nameRe.MatchString(name) }
+
+// KnownImage reports whether img is one of the images an add-on of kind runs.
+func KnownImage(kind, img string) bool {
+	for _, i := range specs[kind].images {
+		if i == img {
+			return true
+		}
+	}
+	return false
+}

@@ -7,6 +7,16 @@ import { ADDON_KINDS, connectionEnv, envNames, isKind } from '#services/addons'
 import { audit } from '#services/audit_log'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
+import Backup from '#models/backup'
+import BackupSchedule from '#models/backup_schedule'
+import BackupTarget from '#models/backup_target'
+import { canBackUp } from '#services/backups'
+import {
+  backupCatalog,
+  presentBackup,
+  presentSchedule,
+  presentTarget,
+} from '#controllers/backups_controller'
 import type { HttpContext } from '@adonisjs/core/http'
 
 function presentAddon(a: Addon, serverName: string) {
@@ -73,7 +83,22 @@ export default class AddonsController {
     const links = await AddonLink.query().where('addon_id', addon.id).orderBy('id')
     const projects = await Project.query().where('server_id', addon.serverId).orderBy('name')
     const projectNames = new Map(projects.map((p) => [p.id, p.name]))
+    const targets = await BackupTarget.query().orderBy('name')
+    const targetNames = new Map(targets.map((t) => [t.id, t.name]))
+    const backups = await Backup.query()
+      .where('addon_id', addon.id)
+      .whereNot('status', 'deleted')
+      .orderBy('created_at', 'desc')
+      .limit(50)
+    const schedules = await BackupSchedule.query().where('addon_id', addon.id)
     return ctx.inertia.render('databases/show', {
+      backups: backups.map((b) => presentBackup(b, targetNames)),
+      backupTargets: targets.map(presentTarget),
+      backupSchedules: schedules.map((s) =>
+        presentSchedule(s, targetNames, new Map([[addon.id, addon.name]]))
+      ),
+      canBackUp: canBackUp(addon.kind),
+      backupCatalog: backupCatalog(ctx),
       addon: presentAddon(addon, server?.name ?? 'Unknown'),
       links: links.map((l) => ({
         projectId: l.projectId,

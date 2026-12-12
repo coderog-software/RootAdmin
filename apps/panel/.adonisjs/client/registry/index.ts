@@ -110,6 +110,12 @@ const routes = {
     tokens: [[0,"databases"]],
     types: placeholder as Registry['databases.index']['types'],
   },
+  'backups.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/backups',
+    tokens: [[0,"backups"]],
+    types: placeholder as Registry['backups.index']['types'],
+  },
   'databases.show': {
     methods: ["GET","HEAD"],
     pattern: '/databases/:id',
@@ -289,6 +295,12 @@ const routes = {
     pattern: '/databases/:id/reveal',
     tokens: [[0,"databases"],[1,"id"],[0,"reveal"]],
     types: placeholder as Registry['databases.reveal']['types'],
+  },
+  'backups.key': {
+    methods: ["POST"],
+    pattern: '/backups/targets/:id/key',
+    tokens: [[0,"backups"],[0,"targets"],[1,"id"],[0,"key"]],
+    types: placeholder as Registry['backups.key']['types'],
   },
   'audit.index': {
     methods: ["GET","HEAD"],
