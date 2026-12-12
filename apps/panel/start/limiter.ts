@@ -25,3 +25,11 @@ export const appThrottle = limiter.define('app', (ctx) => {
     .every('1 minute')
     .usingKey(`app:${ctx.auth.user?.id ?? ctx.request.ip()}`)
 })
+
+/** API ceiling per token owner (people and AI agents). */
+export const apiThrottle = limiter.define('api', (ctx) => {
+  return limiter
+    .allowRequests(600)
+    .every('1 minute')
+    .usingKey(`api:${ctx.auth.user?.id ?? ctx.request.ip()}`)
+})

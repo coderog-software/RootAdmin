@@ -9,11 +9,18 @@ type ExtractProps<T> = Omit<
 
 declare module '@adonisjs/inertia/types' {
   export interface InertiaPages {
+    'agents/index': ExtractProps<(typeof import('../../inertia/pages/agents/index.vue'))['default']>
+    'auth/invite': ExtractProps<(typeof import('../../inertia/pages/auth/invite.vue'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
+    'auth/mfa': ExtractProps<(typeof import('../../inertia/pages/auth/mfa.vue'))['default']>
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>
     'overview': ExtractProps<(typeof import('../../inertia/pages/overview.vue'))['default']>
     'section': ExtractProps<(typeof import('../../inertia/pages/section.vue'))['default']>
+    'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>
+    'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.vue'))['default']>
+    'settings/team': ExtractProps<(typeof import('../../inertia/pages/settings/team.vue'))['default']>
+    'settings/tokens': ExtractProps<(typeof import('../../inertia/pages/settings/tokens.vue'))['default']>
   }
 }

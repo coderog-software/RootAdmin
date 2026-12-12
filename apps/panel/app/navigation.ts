@@ -33,16 +33,6 @@ export const sections = {
     module: 'M3',
     description: 'Audit trail of every action by people, API tokens and AI agents.',
   },
-  agents: {
-    title: 'AI agents',
-    module: 'M14',
-    description: 'AI agents and MCP clients with scoped access and approval rules.',
-  },
-  settings: {
-    title: 'Settings',
-    module: 'M2',
-    description: 'Team, access tokens, security and instance settings.',
-  },
 } as const
 
 export type SectionKey = keyof typeof sections

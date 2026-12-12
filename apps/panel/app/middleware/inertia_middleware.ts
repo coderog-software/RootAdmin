@@ -40,7 +40,12 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const success: string | undefined = session?.flashMessages.get('success')
     const error: string | undefined = session?.flashMessages.get('error')
 
-    return { success, error }
+    // One-time secrets shown once after creation, never stored in page props.
+    const newToken: string | undefined = session?.flashMessages.get('newToken')
+    const recoveryCodes: string[] | undefined = session?.flashMessages.get('recoveryCodes')
+    const inviteLink: string | undefined = session?.flashMessages.get('inviteLink')
+
+    return { success, error, newToken, recoveryCodes, inviteLink }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {

@@ -4,6 +4,17 @@
  */
 
 export const controllers = {
+  Agents: () => import('#controllers/agents_controller'),
+  api: {
+    Me: () => import('#controllers/api/me_controller'),
+  },
+  Invites: () => import('#controllers/invites_controller'),
   Session: () => import('#controllers/session_controller'),
+  settings: {
+    Profile: () => import('#controllers/settings/profile_controller'),
+    Security: () => import('#controllers/settings/security_controller'),
+    Team: () => import('#controllers/settings/team_controller'),
+    Tokens: () => import('#controllers/settings/tokens_controller'),
+  },
   Setup: () => import('#controllers/setup_controller'),
 }

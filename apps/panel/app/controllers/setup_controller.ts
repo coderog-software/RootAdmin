@@ -21,7 +21,7 @@ export default class SetupController {
     const user = await db.transaction(async (trx) => {
       const existing = await User.query({ client: trx }).first()
       if (existing) return null
-      return User.create({ fullName, email, password }, { client: trx })
+      return User.create({ fullName, email, password, role: 'owner' }, { client: trx })
     })
     if (!user) return response.redirect().toRoute('session.create')
 
