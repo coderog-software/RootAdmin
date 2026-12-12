@@ -4,11 +4,13 @@ import Invite from '#models/invite'
 import { assignableRoles, roleInfo, type Role } from '#app/access'
 import { inviteValidator, roleChangeValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
+import { audit } from '#services/audit_log'
 import env from '#start/env'
 import { urlFor } from '@adonisjs/core/services/url_builder'
 
 export default class TeamController {
-  async index({ inertia, auth }: HttpContext) {
+  async index(ctx: HttpContext) {
+    const { inertia, auth } = ctx
     const me = auth.getUserOrFail()
     const people = await User.query().where('kind', 'human').orderBy('id')
     const invites = await Invite.query()
@@ -38,7 +40,8 @@ export default class TeamController {
     })
   }
 
-  async invite({ auth, request, response, session }: HttpContext) {
+  async invite(ctx: HttpContext) {
+    const { auth, request, response, session } = ctx
     const me = auth.getUserOrFail()
     const { email, role } = await request.validateUsing(inviteValidator)
     if (!assignableRoles(me.role).includes(role)) return response.forbidden()
@@ -49,18 +52,22 @@ export default class TeamController {
     const { token } = await Invite.issue(email, role, me.id)
     // Built from APP_URL, never the Host header, so links cannot be poisoned.
     const link = new URL(urlFor('invite.show', { token }), env.get('APP_URL')).toString()
+    await audit(ctx, 'team.invited', { meta: { email, role } })
     session.flash('inviteLink', link)
     session.flash('success', `Invite created for ${email}`)
     return response.redirect().back()
   }
 
-  async revokeInvite({ params, response, session }: HttpContext) {
+  async revokeInvite(ctx: HttpContext) {
+    const { params, response, session } = ctx
     await Invite.query().where('id', params.id).whereNull('accepted_at').delete()
+    await audit(ctx, 'team.invite_revoked', { target: `invite:${params.id}` })
     session.flash('success', 'Invite revoked')
     return response.redirect().back()
   }
 
-  async updateRole({ auth, params, request, response, session }: HttpContext) {
+  async updateRole(ctx: HttpContext) {
+    const { auth, params, request, response, session } = ctx
     const me = auth.getUserOrFail()
     const target = await User.query().where('id', params.id).where('kind', 'human').firstOrFail()
     const { role } = await request.validateUsing(roleChangeValidator)
@@ -71,13 +78,16 @@ export default class TeamController {
       session.flash('error', 'There must always be at least one owner')
       return response.redirect().back()
     }
+    const from = target.role
     target.role = role
     await target.save()
+    await audit(ctx, 'team.role_changed', { target: `user:${target.id}`, meta: { from, to: role } })
     session.flash('success', 'Role updated')
     return response.redirect().back()
   }
 
-  async toggleDisabled({ auth, params, response, session }: HttpContext) {
+  async toggleDisabled(ctx: HttpContext) {
+    const { auth, params, response, session } = ctx
     const me = auth.getUserOrFail()
     const target = await User.query().where('id', params.id).where('kind', 'human').firstOrFail()
     if (!this.#canManage(me, target)) return response.forbidden()
@@ -92,6 +102,9 @@ export default class TeamController {
       for (const t of await User.accessTokens.all(target))
         await User.accessTokens.delete(target, t.identifier)
     }
+    await audit(ctx, target.disabledAt ? 'team.disabled' : 'team.enabled', {
+      target: `user:${target.id}`,
+    })
     session.flash('success', target.disabledAt ? 'Access removed' : 'Access restored')
     return response.redirect().back()
   }

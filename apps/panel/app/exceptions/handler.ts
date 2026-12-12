@@ -1,5 +1,6 @@
 import app from '@adonisjs/core/services/app'
 import { errors } from '@adonisjs/limiter'
+import { OperationError } from '#app/operations/errors'
 import { type HttpContext, ExceptionHandler } from '@adonisjs/core/http'
 import type { StatusPageRange, StatusPageRenderer } from '@adonisjs/core/types/http'
 
@@ -44,6 +45,14 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         `Too many attempts. Try again in ${minutes} minute${minutes > 1 ? 's' : ''}.`
       )
       return ctx.response.redirect().back()
+    }
+    // Refused operations: JSON for API clients, a toast for the UI.
+    if (error instanceof OperationError) {
+      if (!ctx.request.url().startsWith('/api/')) {
+        ctx.session.flash('error', error.message)
+        return ctx.response.redirect().back()
+      }
+      return ctx.response.status(error.status).send({ error: error.message, code: error.code })
     }
     return super.handle(error, ctx)
   }

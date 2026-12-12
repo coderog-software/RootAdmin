@@ -4,6 +4,8 @@ import User from '#models/user'
 import Invite from '#models/invite'
 import { acceptInviteValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
+import { audit } from '#services/audit_log'
+import { actorFromUser } from '#services/actor'
 
 /** Accepting a team invite: the only way new people join after setup. */
 export default class InvitesController {
@@ -20,7 +22,8 @@ export default class InvitesController {
     })
   }
 
-  async accept({ params, request, response, auth, session }: HttpContext) {
+  async accept(ctx: HttpContext) {
+    const { params, request, response, auth, session } = ctx
     const { fullName, password } = await request.validateUsing(acceptInviteValidator)
     const user = await db.transaction(async (trx) => {
       // Every query here must use `trx`: SQLite has one connection, so a
@@ -41,6 +44,11 @@ export default class InvitesController {
     }
     session.regenerate()
     await auth.use('web').login(user)
+    await audit(ctx, 'team.invite_accepted', {
+      actor: actorFromUser(user, 'ui', request.ip()),
+      target: `user:${user.id}`,
+      meta: { role: user.role },
+    })
     return response.redirect().toRoute('overview')
   }
 }

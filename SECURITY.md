@@ -30,3 +30,14 @@ reports within 3 working days.
 - AI agents are separate principals that can never sign in to the web UI.
 - Invite links are single-use, expire after 7 days, are stored as SHA-256 hashes, and are
   built from `APP_URL` (never the request's Host header).
+- Every change runs as a typed operation (module M3): input is validated, the requester's
+  role and token scope are checked, and high-risk requests by AI agents (and every
+  critical request) wait for a human admin who is not the requester.
+- Sensitive operation inputs are encrypted at rest with `APP_KEY` and never shown in the UI,
+  API or audit trail.
+- The audit trail is append-only and hash-chained (SHA-256 over each event plus the previous
+  hash; a unique `prev_hash` stops forks). "Verify chain" recomputes every hash and reports
+  the first edited or deleted event. Removing events from the end of the chain is not
+  detectable from the chain alone; exporting the head hash elsewhere is planned (M11/M15).
+- Sign-ins (successful and failed), two-factor changes, password changes, tokens, invites,
+  role changes, agents and every operation step are audited with actor, channel and IP.

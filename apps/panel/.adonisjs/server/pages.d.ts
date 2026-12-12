@@ -16,6 +16,9 @@ declare module '@adonisjs/inertia/types' {
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>
+    'operations/audit': ExtractProps<(typeof import('../../inertia/pages/operations/audit.vue'))['default']>
+    'operations/index': ExtractProps<(typeof import('../../inertia/pages/operations/index.vue'))['default']>
+    'operations/show': ExtractProps<(typeof import('../../inertia/pages/operations/show.vue'))['default']>
     'overview': ExtractProps<(typeof import('../../inertia/pages/overview.vue'))['default']>
     'section': ExtractProps<(typeof import('../../inertia/pages/section.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>

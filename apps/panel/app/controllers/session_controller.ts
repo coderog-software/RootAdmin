@@ -4,6 +4,8 @@ import { loginValidator, mfaCodeValidator } from '#validators/user'
 import MfaService from '#services/mfa_service'
 import type { HttpContext } from '@adonisjs/core/http'
 import { errors } from '@adonisjs/auth'
+import { audit } from '#services/audit_log'
+import { actorFromUser } from '#services/actor'
 
 const PENDING_KEY = 'mfa_pending'
 const PENDING_TTL_MS = 5 * 60 * 1000
@@ -14,11 +16,18 @@ export default class SessionController {
     return inertia.render('auth/login', {})
   }
 
-  async store({ request, response, session, auth }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { request, response, session } = ctx
     const { email, password } = await request.validateUsing(loginValidator)
-    // verifyCredentials hashes even for unknown emails, so timing does not reveal accounts.
-    const user = await User.verifyCredentials(email, password)
-    if (!user.canSignIn) throw new errors.E_INVALID_CREDENTIALS('Invalid user credentials')
+    let user: User
+    try {
+      // verifyCredentials hashes even for unknown emails, so timing does not reveal accounts.
+      user = await User.verifyCredentials(email, password)
+      if (!user.canSignIn) throw new errors.E_INVALID_CREDENTIALS('Invalid user credentials')
+    } catch (error) {
+      await audit(ctx, 'auth.login', { outcome: 'failure', meta: { email } })
+      throw error
+    }
 
     if (user.mfaEnabled) {
       // Password is correct; hold the sign-in until the second factor is checked.
@@ -26,7 +35,7 @@ export default class SessionController {
       session.put(PENDING_KEY, { id: user.id, at: Date.now() })
       return response.redirect().toRoute('mfa.challenge')
     }
-    await this.#complete(user, { session, auth } as HttpContext)
+    await this.#complete(user, ctx)
     return response.redirect().toRoute('overview')
   }
 
@@ -43,6 +52,10 @@ export default class SessionController {
     const { code } = await request.validateUsing(mfaCodeValidator)
     const user = await User.find(pending.id)
     if (!user || !user.canSignIn || !(await MfaService.verify(user, code))) {
+      await audit(ctx, 'auth.mfa', {
+        outcome: 'failure',
+        actor: user ? actorFromUser(user, 'ui', request.ip()) : undefined,
+      })
       session.flashInputErrors({
         code: 'That code is not valid. Try again or use a recovery code.',
       })
@@ -53,7 +66,9 @@ export default class SessionController {
     return response.redirect().toRoute('overview')
   }
 
-  async destroy({ auth, response, session }: HttpContext) {
+  async destroy(ctx: HttpContext) {
+    const { auth, response, session } = ctx
+    await audit(ctx, 'auth.logout')
     await auth.use('web').logout()
     session.clear()
     return response.redirect().toRoute('session.create')
@@ -65,11 +80,16 @@ export default class SessionController {
     return p
   }
 
-  async #complete(user: User, { session, auth }: HttpContext) {
+  async #complete(user: User, ctx: HttpContext) {
+    const { session, auth } = ctx
     // Rotate the session id on login to prevent session fixation.
     session.regenerate()
     await auth.use('web').login(user)
     user.lastLoginAt = DateTime.now()
     await user.save()
+    await audit(ctx, 'auth.login', {
+      actor: actorFromUser(user, 'ui', ctx.request.ip()),
+      meta: { mfa: user.mfaEnabled },
+    })
   }
 }

@@ -49,3 +49,10 @@
   display: grid;
   gap: 8px;
 }
+
+/* Operations (M3) */
+.ra-ops-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: var(--cr-s-5, 20px); align-items: start; }
+@media (max-width: 960px) { .ra-ops-grid { grid-template-columns: 1fr; } }
+.ra-json { margin: 0; padding: 12px; border-radius: 8px; background: var(--cr-bg-muted); font-family: var(--cr-font-mono); font-size: var(--cr-fs-sm); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; }
+.ra-hash { font-family: var(--cr-font-mono); font-size: var(--cr-fs-xs, 11px); color: var(--cr-text-muted); }
+.cr-table td.ra-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 220px; max-width: 360px; }

@@ -92,11 +92,29 @@ const routes = {
     tokens: [[0,"databases"]],
     types: placeholder as Registry['section.databases']['types'],
   },
-  'section.operations': {
+  'operations.index': {
     methods: ["GET","HEAD"],
     pattern: '/operations',
     tokens: [[0,"operations"]],
-    types: placeholder as Registry['section.operations']['types'],
+    types: placeholder as Registry['operations.index']['types'],
+  },
+  'operations.store': {
+    methods: ["POST"],
+    pattern: '/operations',
+    tokens: [[0,"operations"]],
+    types: placeholder as Registry['operations.store']['types'],
+  },
+  'operations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/operations/:id',
+    tokens: [[0,"operations"],[1,"id"]],
+    types: placeholder as Registry['operations.show']['types'],
+  },
+  'operations.cancel': {
+    methods: ["POST"],
+    pattern: '/operations/:id/cancel',
+    tokens: [[0,"operations"],[1,"id"],[0,"cancel"]],
+    types: placeholder as Registry['operations.cancel']['types'],
   },
   'settings.profile': {
     methods: ["GET","HEAD"],
@@ -194,6 +212,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"team"],[1,"id"],[0,"toggle"]],
     types: placeholder as Registry['settings.team.toggle']['types'],
   },
+  'audit.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/audit',
+    tokens: [[0,"audit"]],
+    types: placeholder as Registry['audit.index']['types'],
+  },
+  'audit.verify': {
+    methods: ["POST"],
+    pattern: '/audit/verify',
+    tokens: [[0,"audit"],[0,"verify"]],
+    types: placeholder as Registry['audit.verify']['types'],
+  },
+  'operations.approve': {
+    methods: ["POST"],
+    pattern: '/operations/:id/approve',
+    tokens: [[0,"operations"],[1,"id"],[0,"approve"]],
+    types: placeholder as Registry['operations.approve']['types'],
+  },
+  'operations.reject': {
+    methods: ["POST"],
+    pattern: '/operations/:id/reject',
+    tokens: [[0,"operations"],[1,"id"],[0,"reject"]],
+    types: placeholder as Registry['operations.reject']['types'],
+  },
   'agents.index': {
     methods: ["GET","HEAD"],
     pattern: '/agents',
@@ -235,6 +277,36 @@ const routes = {
     pattern: '/api/v1/me',
     tokens: [[0,"api"],[0,"v1"],[0,"me"]],
     types: placeholder as Registry['api.me']['types'],
+  },
+  'api.operations.catalog': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/operations/catalog',
+    tokens: [[0,"api"],[0,"v1"],[0,"operations"],[0,"catalog"]],
+    types: placeholder as Registry['api.operations.catalog']['types'],
+  },
+  'api.operations.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/operations',
+    tokens: [[0,"api"],[0,"v1"],[0,"operations"]],
+    types: placeholder as Registry['api.operations.index']['types'],
+  },
+  'api.operations.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/operations',
+    tokens: [[0,"api"],[0,"v1"],[0,"operations"]],
+    types: placeholder as Registry['api.operations.store']['types'],
+  },
+  'api.operations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/operations/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"operations"],[1,"id"]],
+    types: placeholder as Registry['api.operations.show']['types'],
+  },
+  'api.operations.cancel': {
+    methods: ["POST"],
+    pattern: '/api/v1/operations/:id/cancel',
+    tokens: [[0,"api"],[0,"v1"],[0,"operations"],[1,"id"],[0,"cancel"]],
+    types: placeholder as Registry['api.operations.cancel']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

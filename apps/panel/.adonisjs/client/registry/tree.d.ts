@@ -26,7 +26,14 @@ export interface ApiDefinition {
     servers: typeof routes['section.servers']
     domains: typeof routes['section.domains']
     databases: typeof routes['section.databases']
-    operations: typeof routes['section.operations']
+  }
+  operations: {
+    index: typeof routes['operations.index']
+    store: typeof routes['operations.store']
+    show: typeof routes['operations.show']
+    cancel: typeof routes['operations.cancel']
+    approve: typeof routes['operations.approve']
+    reject: typeof routes['operations.reject']
   }
   settings: {
     profile: typeof routes['settings.profile'] & {
@@ -52,6 +59,10 @@ export interface ApiDefinition {
       toggle: typeof routes['settings.team.toggle']
     }
   }
+  audit: {
+    index: typeof routes['audit.index']
+    verify: typeof routes['audit.verify']
+  }
   agents: {
     index: typeof routes['agents.index']
     store: typeof routes['agents.store']
@@ -63,5 +74,12 @@ export interface ApiDefinition {
   }
   api: {
     me: typeof routes['api.me']
+    operations: {
+      catalog: typeof routes['api.operations.catalog']
+      index: typeof routes['api.operations.index']
+      store: typeof routes['api.operations.store']
+      show: typeof routes['api.operations.show']
+      cancel: typeof routes['api.operations.cancel']
+    }
   }
 }
