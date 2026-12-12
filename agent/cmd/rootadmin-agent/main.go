@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/coderog/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/config"
 )
 
 // version is set at build time: -ldflags "-X main.version=v0.1.0"

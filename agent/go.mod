@@ -1,3 +1,3 @@
-module github.com/coderog/rootadmin/agent
+module github.com/coderog-software/rootadmin/agent
 
 go 1.24
