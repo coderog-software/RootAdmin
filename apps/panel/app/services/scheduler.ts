@@ -93,8 +93,10 @@ class Scheduler {
         if (!(Number(Array.isArray(claimed) ? claimed[0] : claimed) > 0)) continue
         try {
           const { operation } = await engine.request(
-            'backup.run',
-            { addonId: s.addonId, targetId: s.targetId, scheduleId: s.id },
+            s.addonId ? 'backup.run' : 'backup.panel.run',
+            s.addonId
+              ? { addonId: s.addonId, targetId: s.targetId, scheduleId: s.id }
+              : { targetId: s.targetId, scheduleId: s.id },
             { ...systemActor, name: 'Scheduler' }
           )
           await db

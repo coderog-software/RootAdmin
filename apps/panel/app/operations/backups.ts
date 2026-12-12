@@ -6,6 +6,7 @@ import BackupSchedule from '#models/backup_schedule'
 import BackupTarget from '#models/backup_target'
 import Server from '#models/server'
 import { defineOperation } from '#app/operations/registry'
+import { PANEL_KIND, runPanelBackup } from '#services/panel_backup'
 import {
   BACKUP_TIMEOUT_MS,
   PREFIX,
@@ -13,6 +14,7 @@ import {
   S3_REGION,
   TARGET_KINDS,
   type TargetKind,
+  applyRetention,
   canBackUp,
   checkEndpoint,
   deleteBackup,
@@ -199,7 +201,7 @@ defineOperation({
   version: 1,
   title: 'Back up a database now',
   description:
-    'Dumps a PostgreSQL, MySQL, MariaDB, Redis or Valkey add-on while it keeps running, compresses and encrypts it on the server, and stores it on a backup target.',
+    'Dumps a PostgreSQL, MySQL, MariaDB, Redis or Valkey add-on (or copies every object of an S3 storage add-on) while it keeps running, compresses and encrypts it on the server, and stores it on a backup target.',
   scope: 'backups:write',
   minRole: 'member',
   risk: 'low',
@@ -316,8 +318,12 @@ defineOperation({
   input: vine.create({ scheduleId: vine.string().uuid() }),
   fields: [{ name: 'scheduleId', label: 'Schedule id', type: 'text' }],
   idempotent: true,
+  maxAttempts: 1,
   async run(input: { scheduleId: string }) {
     const schedule = await BackupSchedule.find(input.scheduleId)
+    if (schedule && !schedule.addonId) {
+      throw new Error('This is the panel backup schedule; use backup.panel.schedule.remove')
+    }
     if (schedule) await schedule.delete()
     return { removed: !!schedule }
   },
@@ -328,7 +334,7 @@ defineOperation({
   version: 1,
   title: 'Restore a backup',
   description:
-    "Replaces an add-on's data with a backup. The backup is downloaded, decrypted and checked in full before anything changes. Redis and Valkey restart briefly. Data written since the backup is lost.",
+    "Replaces an add-on's data with a backup. The backup is downloaded, decrypted and checked in full before anything changes. Redis and Valkey restart briefly; a storage bucket is made to hold exactly the backed-up objects. Data written since the backup is lost.",
   scope: 'backups:write',
   minRole: 'admin',
   risk: 'high',
@@ -353,6 +359,11 @@ defineOperation({
   async run(input: { backupId: string; addonId?: string }, ctx) {
     const backup = await Backup.find(input.backupId)
     if (!backup) throw new Error('Backup not found')
+    if (backup.addonKind === PANEL_KIND) {
+      throw new Error(
+        'A panel backup is restored offline with "node ace backup:decrypt" while the panel is stopped'
+      )
+    }
     const addon = await Addon.find(input.addonId ?? backup.addonId ?? '')
     if (!addon) throw new Error('Add-on not found; choose one to restore into')
     const target = await BackupTarget.find(backup.targetId)
@@ -380,5 +391,116 @@ defineOperation({
     if (!target) throw new Error('Backup target not found')
     await deleteBackup(backup, target, ctx.operationId)
     return { deleted: true, object: backup.object }
+  },
+})
+
+async function loadTarget(targetId: string) {
+  const target = await BackupTarget.find(targetId)
+  if (!target) throw new Error('Backup target not found')
+  return target
+}
+
+const PANEL_NOTE =
+  " To restore it you need the target's key (Show key) and the panel's APP_KEY, so keep both somewhere safe outside this server."
+
+defineOperation({
+  name: 'backup.panel.run',
+  version: 1,
+  title: 'Back up the panel',
+  description:
+    "Takes a consistent copy of the panel's own database (users, settings, projects, the audit trail and encrypted secrets), compresses and encrypts it, and stores it on a backup target." +
+    PANEL_NOTE,
+  scope: 'backups:write',
+  minRole: 'admin',
+  risk: 'low',
+  input: vine.create({
+    targetId: vine.string().uuid(),
+    scheduleId: vine.string().uuid().optional(),
+  }),
+  fields: [{ name: 'targetId', label: 'Target id', type: 'text' }],
+  idempotent: false,
+  maxAttempts: 1,
+  timeoutMs: BACKUP_TIMEOUT_MS,
+  async run(input: { targetId: string; scheduleId?: string }, ctx) {
+    const target = await loadTarget(input.targetId)
+    const schedule = input.scheduleId ? await BackupSchedule.find(input.scheduleId) : null
+    if (schedule && schedule.addonId) throw new Error('Not a panel backup schedule')
+    const backup = await runPanelBackup(target, {
+      operationId: ctx.operationId,
+      trigger: schedule ? 'schedule' : 'manual',
+      schedule,
+    })
+    const pruned = schedule ? await applyRetention(schedule, target, ctx.operationId) : 0
+    return {
+      backupId: backup.id,
+      object: backup.object,
+      sizeBytes: backup.sizeBytes,
+      target: target.name,
+      oldBackupsDeleted: pruned,
+    }
+  },
+})
+
+defineOperation({
+  name: 'backup.panel.schedule.set',
+  version: 1,
+  title: 'Schedule panel backups',
+  description:
+    "Backs up the panel's own database to a target on a cron schedule (UTC), keeping the newest scheduled backups. The panel has one schedule; setting it again replaces it." +
+    PANEL_NOTE,
+  scope: 'backups:write',
+  minRole: 'admin',
+  risk: 'medium',
+  input: vine.create({
+    targetId: vine.string().uuid(),
+    schedule: vine.string().trim().maxLength(100),
+    keep: vine.number().withoutDecimals().min(1).max(1000),
+  }),
+  fields: [
+    { name: 'targetId', label: 'Target id', type: 'text' },
+    { name: 'schedule', label: 'Schedule (cron, UTC)', type: 'text', help: 'e.g. 0 3 * * *' },
+    { name: 'keep', label: 'Keep', type: 'text', help: 'e.g. 14' },
+  ],
+  idempotent: true,
+  maxAttempts: 1,
+  async run(input: { targetId: string; schedule: string; keep: number }, ctx) {
+    const target = await loadTarget(input.targetId)
+    try {
+      parseCron(input.schedule)
+    } catch (error) {
+      throw new Error(`Invalid schedule: ${(error as Error).message}`)
+    }
+    if (target.kind === 'local' && input.keep > 100) {
+      throw new Error('Keep at most 100 backups on the panel disk')
+    }
+    const schedule =
+      (await BackupSchedule.query().whereNull('addon_id').first()) ?? new BackupSchedule()
+    schedule.merge({
+      addonId: null,
+      targetId: target.id,
+      schedule: input.schedule,
+      keep: input.keep,
+      enabled: true,
+    })
+    if (!schedule.$isPersisted) schedule.createdById = ctx.actor.id
+    await schedule.save()
+    return { scheduleId: schedule.id, target: target.name, schedule: input.schedule }
+  },
+})
+
+defineOperation({
+  name: 'backup.panel.schedule.remove',
+  version: 1,
+  title: 'Stop panel backups',
+  description: 'Removes the panel backup schedule. Backups already taken are kept.',
+  scope: 'backups:write',
+  minRole: 'admin',
+  risk: 'medium',
+  input: vine.create({}),
+  fields: [],
+  idempotent: true,
+  async run() {
+    const removed = await BackupSchedule.query().whereNull('addon_id').delete()
+    return { removed: Number(Array.isArray(removed) ? removed[0] : removed) > 0 }
   },
 })

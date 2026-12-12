@@ -1,9 +1,11 @@
 import { DateTime } from 'luxon'
 import type Addon from '#models/addon'
+import { GARAGE_REGION } from '#services/addons'
 import Backup from '#models/backup'
 import type BackupSchedule from '#models/backup_schedule'
 import type BackupTarget from '#models/backup_target'
 import { emit } from '#services/alerts'
+import { PANEL_KIND, deletePanelObject } from '#services/panel_backup'
 import { runOnServer } from '#services/server_jobs'
 
 /**
@@ -14,7 +16,7 @@ import { runOnServer } from '#services/server_jobs'
  */
 
 /** Add-on kinds the agent can back up and restore. */
-export const BACKUP_KINDS = ['postgres', 'mysql', 'mariadb', 'redis', 'valkey'] as const
+export const BACKUP_KINDS = ['postgres', 'mysql', 'mariadb', 'redis', 'valkey', 's3'] as const
 export const canBackUp = (kind: string) => (BACKUP_KINDS as readonly string[]).includes(kind)
 
 export const TARGET_KINDS = ['s3', 'local'] as const
@@ -73,7 +75,7 @@ export function targetArgs(t: BackupTarget) {
 
 export function describeTarget(t: BackupTarget) {
   return t.kind === 'local'
-    ? "The add-on's own server disk"
+    ? "The add-on's own server disk (the panel's, for panel backups)"
     : `${t.bucket} on ${t.endpoint ? new URL(t.endpoint).host : ''}${t.prefix ? `/${t.prefix}` : ''}`
 }
 
@@ -83,14 +85,29 @@ export function objectName(addon: Addon, backup: Backup) {
   return `${addon.slug}/${at}-${backup.id}.rab`
 }
 
-function jobArgs(b: Backup, t: BackupTarget, addonContainer: string, withKey: boolean) {
+/** A storage add-on's own bucket and keys; the agent adds the address. */
+function sourceArgs(addon: Addon) {
+  const s = addon.revealSecrets()
+  return {
+    region: GARAGE_REGION,
+    bucket: addon.database ?? '',
+    accessKey: s.accessKey ?? '',
+    secretKey: s.secretKey ?? '',
+  }
+}
+
+function jobArgs(b: Backup, t: BackupTarget, addon: Addon | null) {
+  if (!addon) {
+    return { id: b.id, addon: '', kind: b.addonKind, target: targetArgs(t), object: b.object }
+  }
   return {
     id: b.id,
-    addon: addonContainer,
+    addon: addon.container,
     kind: b.addonKind,
     target: targetArgs(t),
     object: b.object,
-    ...(withKey ? { key: t.revealEncryptionKey() } : {}),
+    key: t.revealEncryptionKey(),
+    ...(addon.kind === 's3' ? { source: sourceArgs(addon) } : {}),
   }
 }
 
@@ -126,7 +143,7 @@ export async function runBackup(addon: Addon, target: BackupTarget, opts: RunOpt
     const out = (await runOnServer(
       addon.serverId,
       'backup.create',
-      jobArgs(backup, target, addon.container, true),
+      jobArgs(backup, target, addon),
       opts.operationId,
       BACKUP_TIMEOUT_MS
     )) as { sizeBytes?: number; dumpBytes?: number; sha256?: string } | null
@@ -160,8 +177,10 @@ export async function applyRetention(
   target: BackupTarget,
   operationId: string
 ) {
-  const kept = await Backup.query()
-    .where('addon_id', schedule.addonId)
+  const q = Backup.query()
+  if (schedule.addonId) q.where('addon_id', schedule.addonId)
+  else q.whereNull('addon_id').where('addon_kind', PANEL_KIND)
+  const kept = await q
     .where('target_id', target.id)
     .where('trigger', 'schedule')
     .where('status', 'succeeded')
@@ -180,14 +199,10 @@ export async function applyRetention(
 
 /** Remove a backup's file and mark it deleted. */
 export async function deleteBackup(b: Backup, target: BackupTarget, operationId: string) {
-  if (b.status === 'succeeded' || b.status === 'failed') {
-    await runOnServer(
-      b.serverId,
-      'backup.delete',
-      jobArgs(b, target, '', false),
-      operationId,
-      120_000
-    )
+  if (b.addonKind === PANEL_KIND) {
+    if (b.status === 'succeeded' || b.status === 'failed') await deletePanelObject(target, b.object)
+  } else if ((b.status === 'succeeded' || b.status === 'failed') && b.serverId) {
+    await runOnServer(b.serverId, 'backup.delete', jobArgs(b, target, null), operationId, 120_000)
   }
   b.status = 'deleted'
   await b.save()
@@ -208,7 +223,7 @@ export async function restoreBackup(
   return runOnServer(
     addon.serverId,
     'backup.restore',
-    jobArgs(b, target, addon.container, true),
+    jobArgs(b, target, addon),
     operationId,
     BACKUP_TIMEOUT_MS
   )

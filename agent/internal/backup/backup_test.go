@@ -5,12 +5,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -85,7 +88,10 @@ type fakeS3 struct {
 	mu      sync.Mutex
 	objects map[string][]byte
 	parts   map[string][]byte
+	types   map[string]string
 	calls   []string
+	// pageSize for bucket listings (default 1000).
+	pageSize int
 }
 
 func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -109,17 +115,57 @@ func (f *fakeS3) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `<CompleteMultipartUploadResult/>`)
 	case r.Method == "PUT":
 		f.objects[r.URL.Path] = body
+		if f.types != nil {
+			f.types[r.URL.Path] = r.Header.Get("Content-Type")
+		}
+	case r.Method == "GET" && q.Get("list-type") == "2":
+		f.list(w, r.URL.Path+"/", q.Get("continuation-token"))
 	case r.Method == "GET":
 		b, ok := f.objects[r.URL.Path]
 		if !ok {
 			http.Error(w, "<Error><Code>NoSuchKey</Code></Error>", 404)
 			return
 		}
+		if ct := f.types[r.URL.Path]; ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
 		_, _ = w.Write(b)
 	case r.Method == "DELETE":
 		delete(f.objects, r.URL.Path)
 		w.WriteHeader(204)
 	}
+}
+
+func (f *fakeS3) list(w http.ResponseWriter, prefix, after string) {
+	var keys []string
+	for k := range f.objects {
+		if strings.HasPrefix(k, prefix) && k[len(prefix):] > after {
+			keys = append(keys, k[len(prefix):])
+		}
+	}
+	sort.Strings(keys)
+	size := f.pageSize
+	if size == 0 {
+		size = 1000
+	}
+	var b strings.Builder
+	b.WriteString("<ListBucketResult>")
+	truncated := len(keys) > size
+	if truncated {
+		keys = keys[:size]
+	}
+	for _, k := range keys {
+		b.WriteString("<Contents><Key>")
+		_ = xml.EscapeText(&b, []byte(k))
+		fmt.Fprintf(&b, "</Key><Size>%d</Size></Contents>", len(f.objects[prefix+k]))
+	}
+	if truncated {
+		b.WriteString("<IsTruncated>true</IsTruncated><NextContinuationToken>")
+		_ = xml.EscapeText(&b, []byte(keys[len(keys)-1]))
+		b.WriteString("</NextContinuationToken>")
+	}
+	b.WriteString("</ListBucketResult>")
+	_, _ = io.WriteString(w, b.String())
 }
 
 func s3Target(url string) Target {
@@ -207,6 +253,10 @@ type fakePipe struct {
 
 func (p *fakePipe) run(_ context.Context, stdin io.Reader, stdout io.Writer, name string, args ...string) (string, error) {
 	p.calls = append(p.calls, append([]string{name}, args...))
+	if args[0] == "inspect" {
+		_, err := io.WriteString(stdout, "127.0.0.1\n")
+		return "", err
+	}
 	if p.fail {
 		return "pg_dump: error: connection refused", errors.New("exit status 1")
 	}

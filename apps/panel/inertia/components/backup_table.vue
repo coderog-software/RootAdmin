@@ -20,8 +20,8 @@ const emit = defineEmits<{ restore: [b: BackupView]; delete: [b: BackupView] }>(
       <thead>
         <tr>
           <th>Taken</th>
-          <th v-if="showAddon">Database</th>
-          <th>Target</th>
+          <th v-if="showAddon">Backup of</th>
+          <th v-else>Target</th>
           <th>Status</th>
           <th class="is-num">Size</th>
           <th />
@@ -41,9 +41,11 @@ const emit = defineEmits<{ restore: [b: BackupView]; delete: [b: BackupView] }>(
               class="cr-link"
               >{{ b.addonName }}</Link
             >
+            <span v-else-if="b.addonKind === 'panel'">{{ b.addonName }}</span>
             <span v-else>{{ b.addonName }} <span class="cr-text-muted">(deleted)</span></span>
+            <div class="cr-text-muted">to {{ b.targetName }}</div>
           </td>
-          <td>{{ b.targetName }}</td>
+          <td v-else>{{ b.targetName }}</td>
           <td>
             <CrBadge :tone="backupTone(b.status)" dot>{{ b.status }}</CrBadge>
             <div v-if="b.error" class="cr-text-muted ra-wrap-line">{{ b.error }}</div>

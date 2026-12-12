@@ -42,5 +42,24 @@ MySQL, Redis and PostgreSQL alike. RootAdmin should stay light.
 ## Consequences
 - No new dependencies, binaries or services.
 - Logical dumps are not point-in-time recovery. WAL/binlog archiving is a later option.
-- S3 storage add-ons (Garage) and app volumes are not backed up yet; nor is the panel's
-  own database. These follow in M12 part 2.
+- App containers have no persistent volumes yet (M9 apps are stateless), so there is
+  nothing to back up there until volumes exist.
+
+## Part 2: storage add-ons and the panel itself
+- **Storage add-ons (Garage)**: the agent reads the bucket with the add-on's own keys over
+  the private network (it finds the container's address itself; the panel cannot set the
+  endpoint) and writes a tar stream, one entry per object with its content type in a PAX
+  record. The tar goes through the same gzip and RAB1 encryption. Restore writes every
+  object back first, then deletes objects that are not in the backup, so the bucket ends
+  up exactly as backed up. A bucket cannot be backed up into itself.
+- **The panel's database**: the panel takes a consistent SQLite copy (`VACUUM INTO`) while
+  it runs, gzips and encrypts it in RAB1 (`app/services/rab.ts`, the same format as the
+  agent, so either can read the other's files) and puts it on the target: an S3 target
+  through a small SigV4 client (one signed PUT, up to 5 GB), or a local target under
+  `tmp/backups` on the panel host. Operations `backup.panel.run`,
+  `backup.panel.schedule.set` and `backup.panel.schedule.remove` need an admin.
+- **Panel restore is offline on purpose.** Swapping the database under a running panel is
+  unsafe, and in a disaster the panel is gone anyway. Stop the panel, run
+  `node ace backup:decrypt --in backup.rab --out tmp/db.sqlite3 --key-file key.txt`, and
+  start it with the same `APP_KEY`. Without the target key and `APP_KEY` a panel backup
+  cannot be used, so both must be kept outside the server; the UI says so.

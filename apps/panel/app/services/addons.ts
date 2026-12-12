@@ -68,6 +68,9 @@ export function namesFor(kind: AddonKind, slug: string) {
   return { username: 'app', database: /^[0-9]/.test(db) ? `db_${db}` : db }
 }
 
+/** The region name the Garage add-on is configured with. */
+export const GARAGE_REGION = 'garage'
+
 /** The variable names an add-on gives a project, before the prefix. */
 export function envNames(kind: AddonKind): string[] {
   if (kind === 's3') {
@@ -99,7 +102,7 @@ export function connectionEnv(addon: Addon, prefix = ''): Record<string, string>
     case 's3':
       vars = {
         S3_ENDPOINT: `http://${host}`,
-        S3_REGION: 'garage',
+        S3_REGION: GARAGE_REGION,
         S3_BUCKET: addon.database ?? '',
         S3_ACCESS_KEY_ID: s.accessKey ?? '',
         S3_SECRET_ACCESS_KEY: s.secretKey ?? '',

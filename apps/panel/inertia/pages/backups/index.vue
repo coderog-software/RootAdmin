@@ -57,6 +57,18 @@ function addTarget() {
 const testFrom = reactive<Record<string, string>>({})
 const revealKey = (id: string) => router.post(urlFor('backups.key', { id }))
 
+// The panel's own database sits next to the add-ons in the pickers.
+const PANEL = 'panel'
+const subjects = computed(() => [
+  ...props.addons.map((a) => ({ id: a.id, name: a.name })),
+  ...(can('backup.panel.run') ? [{ id: PANEL, name: 'RootAdmin panel' }] : []),
+])
+const scheduleSubjects = computed(() =>
+  subjects.value.filter((x) =>
+    x.id === PANEL ? can('backup.panel.schedule.set') : can('backup.schedule.set')
+  )
+)
+
 const plan = reactive({
   addonId: '',
   targetId: '',
@@ -64,21 +76,32 @@ const plan = reactive({
   custom: '',
   keep: '7',
 })
+const planSubject = computed(() => plan.addonId || scheduleSubjects.value[0]?.id)
 function addSchedule() {
-  op('backup.schedule.set', {
-    addonId: plan.addonId || props.addons[0]?.id,
+  const input = {
     targetId: plan.targetId || props.targets[0]?.id,
     schedule: plan.schedule === 'custom' ? plan.custom.trim() : plan.schedule,
     keep: Number(plan.keep) || 7,
-  })
+  }
+  if (planSubject.value === PANEL) op('backup.panel.schedule.set', input)
+  else op('backup.schedule.set', { ...input, addonId: planSubject.value })
 }
 const now = reactive({ addonId: '', targetId: '' })
+const nowSubject = computed(() => now.addonId || subjects.value[0]?.id)
 function backUpNow() {
-  op('backup.run', {
-    addonId: now.addonId || props.addons[0]?.id,
-    targetId: now.targetId || props.targets[0]?.id,
-  })
+  const targetId = now.targetId || props.targets[0]?.id
+  if (nowSubject.value === PANEL) op('backup.panel.run', { targetId })
+  else op('backup.run', { addonId: nowSubject.value, targetId })
 }
+function removeSchedule(s: ScheduleView) {
+  if (s.addonId) op('backup.schedule.remove', { scheduleId: s.id })
+  else op('backup.panel.schedule.remove', {})
+}
+const canRemove = (s: ScheduleView) =>
+  can(s.addonId ? 'backup.schedule.remove' : 'backup.panel.schedule.remove')
+
+const PANEL_NOTE =
+  "Backs up the panel's own database. To restore it you need this target's key (Show key) and the panel's APP_KEY, so keep both somewhere safe outside this server."
 
 const pending = ref<BackupView | null>(null)
 const action = ref<'restore' | 'delete'>('restore')
@@ -99,8 +122,8 @@ function confirmed(b: BackupView) {
       <div>
         <h1 class="cr-h1">Backups</h1>
         <div class="cr-page-header__meta ra-wrap-line">
-          Encrypted database backups to S3-compatible storage or the server's disk. Every backup is
-          encrypted on the server before it is stored.
+          Encrypted backups of databases, storage buckets and the panel itself, to S3-compatible
+          storage or the server's disk. Every backup is encrypted before it is stored.
         </div>
       </div>
     </div>
@@ -110,7 +133,7 @@ function confirmed(b: BackupView) {
       class="ra-gap"
       title="Backup encryption key"
       :value="page.flash.backupKey"
-      note="Keep a copy somewhere safe, outside this server. With it, rootadmin-agent decrypt-backup can open a backup even if RootAdmin is lost."
+      note="Keep a copy somewhere safe, outside this server. With it, rootadmin-agent decrypt-backup (or node ace backup:decrypt) can open a backup even if RootAdmin is lost."
     />
 
     <div class="ra-ops-grid">
@@ -142,9 +165,14 @@ function confirmed(b: BackupView) {
               <tbody>
                 <tr v-for="s in schedules" :key="s.id">
                   <td>
-                    <Link route="databases.show" :params="{ id: s.addonId }" class="cr-link">{{
-                      s.addonName
-                    }}</Link>
+                    <Link
+                      v-if="s.addonId"
+                      route="databases.show"
+                      :params="{ id: s.addonId }"
+                      class="cr-link"
+                      >{{ s.addonName }}</Link
+                    >
+                    <span v-else>{{ s.addonName }}</span>
                   </td>
                   <td>{{ s.targetName }}</td>
                   <td class="cr-mono">{{ s.schedule }}</td>
@@ -152,10 +180,10 @@ function confirmed(b: BackupView) {
                   <td>{{ s.nextRunAt ? when(s.nextRunAt) : '—' }}</td>
                   <td>
                     <CrButton
-                      v-if="can('backup.schedule.remove')"
+                      v-if="canRemove(s)"
                       size="sm"
                       variant="plain"
-                      @click="op('backup.schedule.remove', { scheduleId: s.id })"
+                      @click="removeSchedule(s)"
                       >Remove</CrButton
                     >
                   </td>
@@ -286,12 +314,15 @@ function confirmed(b: BackupView) {
           </div>
         </CrCard>
 
-        <CrCard v-if="can('backup.run') && targets.length && addons.length" title="Back up now">
+        <CrCard v-if="targets.length && subjects.length" title="Back up now">
           <form class="cr-card__section cr-stack" @submit.prevent="backUpNow">
             <select v-model="now.addonId" class="cr-select" aria-label="Database to back up">
-              <option value="">{{ addons[0].name }}</option>
-              <option v-for="a in addons.slice(1)" :key="a.id" :value="a.id">{{ a.name }}</option>
+              <option value="">{{ subjects[0].name }}</option>
+              <option v-for="a in subjects.slice(1)" :key="a.id" :value="a.id">{{ a.name }}</option>
             </select>
+            <p v-if="nowSubject === PANEL" class="cr-text-muted ra-wrap-line" style="margin: 0">
+              {{ PANEL_NOTE }}
+            </p>
             <select v-model="now.targetId" class="cr-select" aria-label="Backup target">
               <option value="">To {{ targets[0].name }}</option>
               <option v-for="t in targets.slice(1)" :key="t.id" :value="t.id">
@@ -302,15 +333,17 @@ function confirmed(b: BackupView) {
           </form>
         </CrCard>
 
-        <CrCard
-          v-if="can('backup.schedule.set') && targets.length && addons.length"
-          title="Schedule backups"
-        >
+        <CrCard v-if="targets.length && scheduleSubjects.length" title="Schedule backups">
           <form class="cr-card__section cr-stack" @submit.prevent="addSchedule">
             <select v-model="plan.addonId" class="cr-select" aria-label="Database to schedule">
-              <option value="">{{ addons[0].name }}</option>
-              <option v-for="a in addons.slice(1)" :key="a.id" :value="a.id">{{ a.name }}</option>
+              <option value="">{{ scheduleSubjects[0].name }}</option>
+              <option v-for="a in scheduleSubjects.slice(1)" :key="a.id" :value="a.id">
+                {{ a.name }}
+              </option>
             </select>
+            <p v-if="planSubject === PANEL" class="cr-text-muted ra-wrap-line" style="margin: 0">
+              {{ PANEL_NOTE }}
+            </p>
             <select v-model="plan.targetId" class="cr-select" aria-label="Schedule target">
               <option value="">To {{ targets[0].name }}</option>
               <option v-for="t in targets.slice(1)" :key="t.id" :value="t.id">

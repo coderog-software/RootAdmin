@@ -56,7 +56,8 @@ addresses, query strings or cookies; see ADR 0014) and sends only those to the p
 
 ### Backups
 
-With builds enabled, the agent can back up and restore add-on databases (module M12).
+With builds enabled, the agent can back up and restore add-on databases and storage
+buckets (module M12).
 Backups are encrypted before they leave the server. Local backups are stored under
 `<data_dir>/backups/store`. To decrypt a backup without the panel:
 

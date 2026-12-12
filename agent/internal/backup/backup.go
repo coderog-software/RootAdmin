@@ -78,7 +78,7 @@ var restores = map[string]string{
 }
 
 // Supported lists the add-on kinds that can be backed up.
-func Supported(kind string) bool { _, ok := dumps[kind]; return ok }
+func Supported(kind string) bool { _, ok := dumps[kind]; return ok || kind == "s3" }
 
 var (
 	objectRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,80}(/[a-z0-9][a-z0-9_.-]{0,80}){0,5}\.rab$`)
@@ -126,6 +126,9 @@ type Args struct {
 	Object string `json:"object"`
 	// Key is the target's 32-byte encryption key, base64.
 	Key string `json:"key,omitempty"`
+	// Source holds a storage add-on's own bucket and keys (kind s3). The
+	// agent fills in the endpoint from the container's address.
+	Source *S3 `json:"source,omitempty"`
 }
 
 func (a *Args) validate(needKey bool) ([]byte, error) {
@@ -147,6 +150,9 @@ func (a *Args) validate(needKey bool) ([]byte, error) {
 	if !Supported(a.Kind) {
 		return nil, fmt.Errorf("backups of %s add-ons are not supported yet", a.Kind)
 	}
+	if (a.Kind == "s3") != (a.Source != nil) {
+		return nil, errors.New("storage credentials are only for storage add-ons")
+	}
 	key, err := base64.StdEncoding.DecodeString(a.Key)
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("invalid backup key")
@@ -156,8 +162,10 @@ func (a *Args) validate(needKey bool) ([]byte, error) {
 
 // Manager creates, restores and deletes backups.
 type Manager struct {
-	Pipe Pipe
-	Exec container.Exec
+	// sourceURL replaces a storage add-on's address in tests.
+	sourceURL string
+	Pipe      Pipe
+	Exec      container.Exec
 	// Dir holds local backups (Dir/<object>) and temporary restore files. Mode 0700.
 	Dir string
 }
@@ -203,7 +211,18 @@ func (m *Manager) Create(ctx context.Context, a Args, log io.Writer) (map[string
 	go func() {
 		gz, _ := gzip.NewWriterLevel(plainW, gzip.DefaultCompression)
 		cw := &counter{w: gz, h: sha256.New()}
-		stderr, err := m.Pipe(ctx, nil, cw, "docker", "exec", "--", a.Addon, "sh", "-c", dumps[a.Kind])
+		var stderr string
+		var err error
+		if a.Kind == "s3" {
+			var src *S3
+			if src, err = m.sourceS3(ctx, a); err == nil {
+				var n int
+				n, err = dumpBucket(ctx, src, cw, log)
+				fmt.Fprintf(log, "==> Read %d objects from %s\n", n, src.Bucket)
+			}
+		} else {
+			stderr, err = m.Pipe(ctx, nil, cw, "docker", "exec", "--", a.Addon, "sh", "-c", dumps[a.Kind])
+		}
 		dumpBytes = cw.n
 		if err == nil {
 			err = gz.Close()
@@ -337,6 +356,11 @@ func (m *Manager) Restore(ctx context.Context, a Args, log io.Writer) (map[strin
 	switch a.Kind {
 	case "redis", "valkey":
 		err = m.restoreRDB(ctx, a, gz, log)
+	case "s3":
+		var src *S3
+		if src, err = m.sourceS3(ctx, a); err == nil {
+			_, err = restoreBucket(ctx, src, gz, log)
+		}
 	default:
 		var stderr string
 		stderr, err = m.Pipe(ctx, gz, io.Discard, "docker", "exec", "-i", "--", a.Addon, "sh", "-c", restores[a.Kind])

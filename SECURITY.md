@@ -93,7 +93,9 @@ reports within 3 working days.
   container with its own credentials, never on docker's command line. A restore is
   downloaded, decrypted and verified in full before it touches the database. Restores and
   deletions need an admin, so AI agents cannot restore. S3 endpoints must use https except
-  for private IP addresses.
+  for private IP addresses. Storage add-ons are read with their own keys at an address the
+  agent looks up itself. Panel backups are admin-only and restored offline; they are
+  useless without both the target key and `APP_KEY`, which must be kept off the server.
 - Request analytics (module M11) collect no personal data: no cookies or scripts, no IP
   addresses (sampled requests keep only the /24 or /48 network), no query strings, and
   visitors are counted with a salted hash whose salt stays in agent memory and changes
