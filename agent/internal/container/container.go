@@ -51,6 +51,43 @@ type RunArgs struct {
 	// Worker containers publish no port; healthy means still running.
 	Worker bool   `json:"worker"`
 	Limits Limits `json:"limits"`
+	// Network is "" (docker's default bridge) or "rootadmin", the private
+	// network shared with add-on services such as databases (M10).
+	Network string `json:"network"`
+}
+
+// Network is the private docker network apps and add-ons share. Nothing on
+// it is published to the host.
+const Network = "rootadmin"
+
+func validNetwork(n string) error {
+	if n != "" && n != Network {
+		return fmt.Errorf("invalid network %q", n)
+	}
+	return nil
+}
+
+// EnsureNetwork creates the shared network when it does not exist yet.
+func EnsureNetwork(ctx context.Context, exec Exec) error {
+	if _, code, err := exec(ctx, "docker", "network", "inspect", "--format", "{{.Name}}", "--", Network); err == nil && code == 0 {
+		return nil
+	}
+	out, code, err := exec(ctx, "docker", "network", "create", "--driver", "bridge", "--label", "rootadmin.managed=true", "--", Network)
+	if (err != nil || code != 0) && !strings.Contains(out, "already exists") {
+		return fmt.Errorf("docker network create failed (exit %d): %s", code, clip(out))
+	}
+	return nil
+}
+
+// networkArgs joins the network, ensuring it exists first.
+func (m *Manager) networkArgs(ctx context.Context, n string) ([]string, error) {
+	if n == "" {
+		return nil, nil
+	}
+	if err := EnsureNetwork(ctx, m.Exec); err != nil {
+		return nil, err
+	}
+	return []string{"--network", n}, nil
 }
 
 // Limits caps a container's resources. Zero means no limit.
@@ -71,8 +108,8 @@ func (l Limits) validate() error {
 	return nil
 }
 
-// dockerArgs turns limits into docker run flags. A pids limit is always set.
-func (l Limits) dockerArgs() []string {
+// DockerArgs turns limits into docker run flags. A pids limit is always set.
+func (l Limits) DockerArgs() []string {
 	args := []string{"--pids-limit", "512"}
 	if l.MemoryMB > 0 {
 		args = append(args, "--memory", fmt.Sprintf("%dm", l.MemoryMB))
@@ -119,6 +156,9 @@ func (a *RunArgs) Validate() error {
 		return fmt.Errorf("invalid health path %q", a.HealthPath)
 	}
 	if err := validCommand(a.Command); err != nil {
+		return err
+	}
+	if err := validNetwork(a.Network); err != nil {
 		return err
 	}
 	if err := a.Limits.validate(); err != nil {
@@ -233,7 +273,12 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	if !a.Worker {
 		args = append(args, "--publish", fmt.Sprintf("127.0.0.1:%d:%d", a.Port, a.ContainerPort))
 	}
-	args = append(args, a.Limits.dockerArgs()...)
+	netArgs, err := m.networkArgs(ctx, a.Network)
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, netArgs...)
+	args = append(args, a.Limits.DockerArgs()...)
 	keys := make([]string, 0, len(a.Labels))
 	for k := range a.Labels {
 		keys = append(keys, k)
@@ -386,11 +431,12 @@ type OnceArgs struct {
 	Env            map[string]string `json:"env"`
 	Limits         Limits            `json:"limits"`
 	TimeoutSeconds int               `json:"timeoutSeconds"`
+	Network        string            `json:"network"`
 }
 
 // Validate re-checks a one-off run.
 func (a *OnceArgs) Validate() error {
-	r := RunArgs{Name: a.Name, Image: a.Image, Env: a.Env, Command: a.Command, Limits: a.Limits, Worker: true}
+	r := RunArgs{Name: a.Name, Image: a.Image, Env: a.Env, Command: a.Command, Limits: a.Limits, Worker: true, Network: a.Network}
 	if err := r.Validate(); err != nil {
 		return err
 	}
@@ -422,7 +468,12 @@ func (m *Manager) RunOnce(ctx context.Context, a OnceArgs, log io.Writer) (map[s
 		"--label", "rootadmin.managed=true",
 		"--label", "rootadmin.once=true",
 	}
-	args = append(args, a.Limits.dockerArgs()...)
+	netArgs, err := m.networkArgs(ctx, a.Network)
+	if err != nil {
+		return nil, err
+	}
+	args = append(args, netArgs...)
+	args = append(args, a.Limits.DockerArgs()...)
 	args = append(args, "--", a.Image)
 	args = append(args, a.Command...)
 	fmt.Fprintf(log, "==> Running %q in %s\n", strings.Join(a.Command, " "), a.Image)

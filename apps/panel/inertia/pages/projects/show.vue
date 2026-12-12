@@ -25,6 +25,7 @@ const props = defineProps<{
   envVars: { environment: string; key: string }[]
   processes: ProcessView[]
   cronJobs: CronJobView[]
+  addons: { id: string; name: string; kind: string; status: string; variables: string[] }[]
   webhook: { url: string; secret: string | null }
   catalog: CatalogEntry[]
 }>()
@@ -446,6 +447,25 @@ function addVar() {
               />
               <div><CrButton type="submit">Add cron job</CrButton></div>
             </form>
+          </div>
+        </CrCard>
+
+        <CrCard title="Databases">
+          <div class="cr-card__section cr-stack">
+            <p v-if="!addons.length" class="cr-text-secondary" style="margin: 0">
+              None connected.
+              <Link route="databases.index" class="cr-link">Add a database or storage</Link> on this
+              server, then connect it here from its page.
+            </p>
+            <div v-for="a in addons" :key="a.id" class="cr-kv">
+              <span class="cr-kv__key">
+                <Link route="databases.show" :params="{ id: a.id }" class="cr-link">{{
+                  a.name
+                }}</Link>
+                <span class="cr-text-muted"> · {{ a.kind }}</span>
+              </span>
+              <span class="cr-mono ra-wrap-line">{{ a.variables.join(', ') }}</span>
+            </div>
           </div>
         </CrCard>
 

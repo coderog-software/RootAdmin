@@ -125,19 +125,6 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.databases': {
-    methods: ["GET","HEAD"]
-    pattern: '/databases'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
   'operations.index': {
     methods: ["GET","HEAD"]
     pattern: '/operations'
@@ -227,6 +214,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+    }
+  }
+  'databases.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/databases'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+    }
+  }
+  'databases.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/databases/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
     }
   }
   'projects.index': {
@@ -552,6 +565,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
+    }
+  }
+  'databases.reveal': {
+    methods: ["POST"]
+    pattern: '/databases/:id/reveal'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
     }
   }
   'audit.index': {

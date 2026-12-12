@@ -30,7 +30,9 @@ watch(
             ? false
             : f.type === 'server'
               ? (props.servers?.[0]?.id ?? '')
-              : ''),
+              : f.type === 'select' && !f.optional
+                ? (f.options?.[0] ?? '')
+                : ''),
       ])
     )
   },

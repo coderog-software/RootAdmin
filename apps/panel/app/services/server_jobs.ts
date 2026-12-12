@@ -17,6 +17,8 @@ export const jobKinds = [
   'container.run',
   'container.remove',
   'container.once',
+  'addon.run',
+  'addon.remove',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

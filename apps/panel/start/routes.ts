@@ -14,7 +14,6 @@ import {
   enrollThrottle,
   hookThrottle,
 } from '#start/limiter'
-import { sections, type SectionKey } from '#app/navigation'
 
 router.get('/', ({ response }) => response.redirect().toRoute('overview'))
 
@@ -40,14 +39,6 @@ router
   .group(() => {
     router.on('/overview').renderInertia('overview', {}).as('overview')
 
-    for (const key of Object.keys(sections) as SectionKey[]) {
-      router
-        .get(`/${key}`, ({ inertia }) =>
-          inertia.render('section', { section: key, ...sections[key] })
-        )
-        .as(`section.${key}`)
-    }
-
     // Operations centre (M3). Approving is admin-only and checked again by the engine.
     router.get('/operations', [controllers.Operations, 'index']).as('operations.index')
     router.post('/operations', [controllers.Operations, 'store']).as('operations.store')
@@ -69,6 +60,13 @@ router
 
     // Domains (M6): changes run as domain.* operations.
     router.get('/domains', [controllers.Domains, 'index']).as('domains.index')
+
+    // Databases and storage (M10): changes run as addon.* operations.
+    router.get('/databases', [controllers.Addons, 'index']).as('databases.index')
+    router
+      .get('/databases/:id', [controllers.Addons, 'show'])
+      .as('databases.show')
+      .where('id', router.matchers.uuid())
 
     // Projects and builds (M7): changes run as project.* operations.
     router.get('/projects', [controllers.Projects, 'index']).as('projects.index')
@@ -150,6 +148,11 @@ router
         router
           .delete('/servers/:id', [controllers.Servers, 'destroy'])
           .as('servers.destroy')
+          .where('id', router.matchers.uuid())
+
+        router
+          .post('/databases/:id/reveal', [controllers.Addons, 'reveal'])
+          .as('databases.reveal')
           .where('id', router.matchers.uuid())
 
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')

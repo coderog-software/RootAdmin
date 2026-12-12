@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coderog-software/rootadmin/agent/internal/addon"
 	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
@@ -45,6 +46,8 @@ type Runner struct {
 	Builder *build.Builder
 	// Containers runs container.run and container.remove jobs.
 	Containers *container.Manager
+	// Addons runs addon.run and addon.remove jobs (databases, storage).
+	Addons *addon.Manager
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -87,6 +90,11 @@ func NewRunner(cfg *config.Config) *Runner {
 			Exec:   container.Exec(systemExec),
 			EnvDir: filepath.Join(cfg.DataDir, "env"),
 			Dial:   container.TCPDial,
+		},
+		Addons: &addon.Manager{
+			Exec: container.Exec(systemExec),
+			Dir:  filepath.Join(cfg.DataDir, "addons"),
+			Dial: container.TCPDial,
 		},
 	}
 }
@@ -212,6 +220,41 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		return r.Containers.Remove(ctx, a.Name)
+
+	case "addon.run":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a addon.Args
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		// The first run may pull a large image.
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+		defer cancel()
+		res, err := r.Addons.Run(ctx, a, log)
+		if err != nil {
+			fmt.Fprintf(log, "==> Failed: %v\n", err)
+			return nil, err
+		}
+		return res, nil
+
+	case "addon.remove":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a struct {
+			Name       string `json:"name"`
+			DeleteData bool   `json:"deleteData"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		return r.Addons.Remove(ctx, a.Name, a.DeleteData)
 
 	case "edge.status":
 		if r.Config.Edge == nil {

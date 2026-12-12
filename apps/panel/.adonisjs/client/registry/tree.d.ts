@@ -20,9 +20,6 @@ export interface ApiDefinition {
     accept: typeof routes['invite.accept']
   }
   overview: typeof routes['overview']
-  section: {
-    databases: typeof routes['section.databases']
-  }
   operations: {
     index: typeof routes['operations.index']
     store: typeof routes['operations.store']
@@ -41,6 +38,11 @@ export interface ApiDefinition {
   }
   domains: {
     index: typeof routes['domains.index']
+  }
+  databases: {
+    index: typeof routes['databases.index']
+    show: typeof routes['databases.show']
+    reveal: typeof routes['databases.reveal']
   }
   projects: {
     index: typeof routes['projects.index']

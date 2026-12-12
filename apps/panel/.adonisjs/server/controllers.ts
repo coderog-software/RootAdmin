@@ -4,6 +4,7 @@
  */
 
 export const controllers = {
+  Addons: () => import('#controllers/addons_controller'),
   Agent: () => import('#controllers/agent_controller'),
   Agents: () => import('#controllers/agents_controller'),
   api: {
