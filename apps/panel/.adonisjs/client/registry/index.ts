@@ -74,12 +74,6 @@ const routes = {
     tokens: [[0,"deployments"]],
     types: placeholder as Registry['section.deployments']['types'],
   },
-  'section.servers': {
-    methods: ["GET","HEAD"],
-    pattern: '/servers',
-    tokens: [[0,"servers"]],
-    types: placeholder as Registry['section.servers']['types'],
-  },
   'section.domains': {
     methods: ["GET","HEAD"],
     pattern: '/domains',
@@ -115,6 +109,18 @@ const routes = {
     pattern: '/operations/:id/cancel',
     tokens: [[0,"operations"],[1,"id"],[0,"cancel"]],
     types: placeholder as Registry['operations.cancel']['types'],
+  },
+  'servers.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/servers',
+    tokens: [[0,"servers"]],
+    types: placeholder as Registry['servers.index']['types'],
+  },
+  'servers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/servers/:id',
+    tokens: [[0,"servers"],[1,"id"]],
+    types: placeholder as Registry['servers.show']['types'],
   },
   'settings.profile': {
     methods: ["GET","HEAD"],
@@ -212,6 +218,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"team"],[1,"id"],[0,"toggle"]],
     types: placeholder as Registry['settings.team.toggle']['types'],
   },
+  'servers.store': {
+    methods: ["POST"],
+    pattern: '/servers',
+    tokens: [[0,"servers"]],
+    types: placeholder as Registry['servers.store']['types'],
+  },
+  'servers.reenroll': {
+    methods: ["POST"],
+    pattern: '/servers/:id/reenroll',
+    tokens: [[0,"servers"],[1,"id"],[0,"reenroll"]],
+    types: placeholder as Registry['servers.reenroll']['types'],
+  },
+  'servers.disable': {
+    methods: ["POST"],
+    pattern: '/servers/:id/disable',
+    tokens: [[0,"servers"],[1,"id"],[0,"disable"]],
+    types: placeholder as Registry['servers.disable']['types'],
+  },
+  'servers.destroy': {
+    methods: ["DELETE"],
+    pattern: '/servers/:id',
+    tokens: [[0,"servers"],[1,"id"]],
+    types: placeholder as Registry['servers.destroy']['types'],
+  },
   'audit.index': {
     methods: ["GET","HEAD"],
     pattern: '/audit',
@@ -307,6 +337,30 @@ const routes = {
     pattern: '/api/v1/operations/:id/cancel',
     tokens: [[0,"api"],[0,"v1"],[0,"operations"],[1,"id"],[0,"cancel"]],
     types: placeholder as Registry['api.operations.cancel']['types'],
+  },
+  'agent.enroll': {
+    methods: ["POST"],
+    pattern: '/agent/v1/enroll',
+    tokens: [[0,"agent"],[0,"v1"],[0,"enroll"]],
+    types: placeholder as Registry['agent.enroll']['types'],
+  },
+  'agent.heartbeat': {
+    methods: ["POST"],
+    pattern: '/agent/v1/heartbeat',
+    tokens: [[0,"agent"],[0,"v1"],[0,"heartbeat"]],
+    types: placeholder as Registry['agent.heartbeat']['types'],
+  },
+  'agent.jobs': {
+    methods: ["GET","HEAD"],
+    pattern: '/agent/v1/jobs',
+    tokens: [[0,"agent"],[0,"v1"],[0,"jobs"]],
+    types: placeholder as Registry['agent.jobs']['types'],
+  },
+  'agent.jobs.result': {
+    methods: ["POST"],
+    pattern: '/agent/v1/jobs/:id',
+    tokens: [[0,"agent"],[0,"v1"],[0,"jobs"],[1,"id"]],
+    types: placeholder as Registry['agent.jobs.result']['types'],
   },
 } as const satisfies Record<string, AdonisEndpoint>
 

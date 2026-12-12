@@ -14,7 +14,7 @@ The plan listed BullMQ (Redis) for jobs.
 - The **engine** validates, authorises, applies the approval policy, stores the operation and
   runs it. Policy: low/medium run straight away; high needs a human approver when requested
   by an AI agent; critical always needs a second human admin (a sole admin may self-approve).
-- The **queue is the `operations` table**, worked by an in-process worker (2 at a time).
+- The **queue is the `operations` table**, worked by an in-process worker (4 at a time).
   Claims and decisions are conditional updates, so two workers or two admins cannot both win.
   On boot, interrupted idempotent operations are re-queued and the rest are parked as
   `needs_recovery` for a person. Idempotent operations retry with exponential backoff.

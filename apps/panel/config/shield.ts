@@ -43,8 +43,8 @@ const shieldConfig = defineConfig({
      * Route patterns to exclude from CSRF checks.
      * Useful for external webhooks or API endpoints.
      */
-    // Bearer-token API: no cookies, so CSRF does not apply.
-    exceptRoutes: (ctx) => ctx.request.url().startsWith('/api/'),
+    // Token-authenticated APIs (people, AI agents and server agents) carry no cookies.
+    exceptRoutes: (ctx) => /^\/(api|agent)\//.test(ctx.request.url()),
 
     /**
      * Expose an encrypted XSRF-TOKEN cookie for frontend HTTP clients.

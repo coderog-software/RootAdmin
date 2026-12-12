@@ -6,7 +6,13 @@
 import { middleware } from '#start/kernel'
 import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
-import { authThrottle, appThrottle, apiThrottle } from '#start/limiter'
+import {
+  authThrottle,
+  appThrottle,
+  apiThrottle,
+  agentThrottle,
+  enrollThrottle,
+} from '#start/limiter'
 import { sections, type SectionKey } from '#app/navigation'
 
 router.get('/', ({ response }) => response.redirect().toRoute('overview'))
@@ -51,6 +57,13 @@ router
     router
       .post('/operations/:id/cancel', [controllers.Operations, 'cancel'])
       .as('operations.cancel')
+      .where('id', router.matchers.uuid())
+
+    // Servers (M4): everyone can view; admins add, re-enroll and remove.
+    router.get('/servers', [controllers.Servers, 'index']).as('servers.index')
+    router
+      .get('/servers/:id', [controllers.Servers, 'show'])
+      .as('servers.show')
       .where('id', router.matchers.uuid())
 
     // Settings: available to everyone for their own account.
@@ -105,6 +118,20 @@ router
           .post('/settings/team/:id/toggle', [controllers.settings.Team, 'toggleDisabled'])
           .as('settings.team.toggle')
 
+        router.post('/servers', [controllers.Servers, 'store']).as('servers.store')
+        router
+          .post('/servers/:id/reenroll', [controllers.Servers, 'reenroll'])
+          .as('servers.reenroll')
+          .where('id', router.matchers.uuid())
+        router
+          .post('/servers/:id/disable', [controllers.Servers, 'disable'])
+          .as('servers.disable')
+          .where('id', router.matchers.uuid())
+        router
+          .delete('/servers/:id', [controllers.Servers, 'destroy'])
+          .as('servers.destroy')
+          .where('id', router.matchers.uuid())
+
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')
         router.post('/audit/verify', [controllers.Audit, 'verify']).as('audit.verify')
         router
@@ -158,3 +185,20 @@ router
   })
   .prefix('/api/v1')
   .use([middleware.auth({ guards: ['api'] }), apiThrottle])
+
+// Server agent API (M4). Agents dial out to these; nothing connects into a server.
+router
+  .post('/agent/v1/enroll', [controllers.Agent, 'enroll'])
+  .as('agent.enroll')
+  .use(enrollThrottle)
+router
+  .group(() => {
+    router.post('/heartbeat', [controllers.Agent, 'heartbeat']).as('agent.heartbeat')
+    router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
+    router
+      .post('/jobs/:id', [controllers.Agent, 'result'])
+      .as('agent.jobs.result')
+      .where('id', router.matchers.uuid())
+  })
+  .prefix('/agent/v1')
+  .use([middleware.agentAuth(), agentThrottle])

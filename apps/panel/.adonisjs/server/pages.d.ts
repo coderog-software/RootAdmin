@@ -21,6 +21,8 @@ declare module '@adonisjs/inertia/types' {
     'operations/show': ExtractProps<(typeof import('../../inertia/pages/operations/show.vue'))['default']>
     'overview': ExtractProps<(typeof import('../../inertia/pages/overview.vue'))['default']>
     'section': ExtractProps<(typeof import('../../inertia/pages/section.vue'))['default']>
+    'servers/index': ExtractProps<(typeof import('../../inertia/pages/servers/index.vue'))['default']>
+    'servers/show': ExtractProps<(typeof import('../../inertia/pages/servers/show.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.vue'))['default']>
     'settings/team': ExtractProps<(typeof import('../../inertia/pages/settings/team.vue'))['default']>

@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
 )
 
 // Config is the agent's on-disk configuration (default /etc/rootadmin/agent.json).
@@ -15,9 +18,15 @@ type Config struct {
 	// ControlPlaneURL is where the agent dials out to. The agent never
 	// listens on a network port; all traffic is outbound.
 	ControlPlaneURL string `json:"control_plane_url"`
-	// DataDir holds the agent identity (keys, certificates). Mode 0700.
+	// DataDir holds the agent credential. Mode 0700.
 	DataDir string `json:"data_dir"`
+	// AllowedServices are the systemd units the control plane may restart.
+	// Anything not listed is refused by the agent, whatever the panel asks.
+	AllowedServices []string `json:"allowed_services,omitempty"`
 }
+
+// ServiceName matches systemd unit names: no paths, spaces or leading dashes.
+var ServiceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9@._-]{0,99}$`)
 
 // Load reads and validates a config file. It refuses files that other
 // users can write to, because the agent runs with elevated privileges.
@@ -61,5 +70,103 @@ func (c *Config) Validate() error {
 	if u.User != nil {
 		return errors.New("control_plane_url must not contain credentials")
 	}
+	for _, s := range c.AllowedServices {
+		if !ServiceName.MatchString(s) {
+			return fmt.Errorf("allowed_services: %q is not a valid systemd unit name", s)
+		}
+	}
 	return nil
+}
+
+// AllowsService reports whether the control plane may restart a unit.
+func (c *Config) AllowsService(name string) bool {
+	return slices.Contains(c.AllowedServices, name)
+}
+
+// Save writes the config with mode 0600, creating its directory if needed.
+func (c *Config) Save(path string) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	return writePrivateJSON(path, c)
+}
+
+// Credentials is the agent's identity, issued at enrollment.
+type Credentials struct {
+	ServerID string `json:"server_id"`
+	Token    string `json:"token"`
+}
+
+// CredentialsPath is where the credential lives inside DataDir.
+func (c *Config) CredentialsPath() string {
+	return filepath.Join(c.DataDir, "credentials.json")
+}
+
+// LoadCredentials reads the credential, refusing files other users can read.
+func (c *Config) LoadCredentials() (*Credentials, error) {
+	p := c.CredentialsPath()
+	info, err := os.Stat(p)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, errors.New("not enrolled yet: run rootadmin-agent enroll --url <panel> --code <code>")
+		}
+		return nil, err
+	}
+	if info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("%s must only be readable by its owner; run: chmod 600 %s", p, p)
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil, err
+	}
+	var cr Credentials
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cr); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", p, err)
+	}
+	if cr.ServerID == "" || cr.Token == "" {
+		return nil, fmt.Errorf("%s is incomplete; enroll again", p)
+	}
+	return &cr, nil
+}
+
+// SaveCredentials stores the credential with mode 0600 in a 0700 directory.
+func (c *Config) SaveCredentials(cr *Credentials) error {
+	if err := os.MkdirAll(c.DataDir, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chmod(c.DataDir, 0o700); err != nil {
+		return err
+	}
+	return writePrivateJSON(c.CredentialsPath(), cr)
+}
+
+// writePrivateJSON writes atomically (temp file + rename) with mode 0600.
+func writePrivateJSON(path string, v any) error {
+	raw, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

@@ -141,6 +141,78 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class ServerJobSchema extends BaseModel {
+  static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
+  $columns = ServerJobSchema.$columns
+  @column()
+  declare args: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare result: string | null
+  @column.dateTime()
+  declare sentAt: DateTime | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: string
+}
+
+export class ServerSchema extends BaseModel {
+  static $columns = ['agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
+  $columns = ServerSchema.$columns
+  @column()
+  declare agentVersion: string | null
+  @column()
+  declare arch: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column.dateTime()
+  declare disabledAt: DateTime | null
+  @column()
+  declare enrollCodeHash: string | null
+  @column.dateTime()
+  declare enrollExpiresAt: DateTime | null
+  @column.dateTime()
+  declare enrolledAt: DateTime | null
+  @column()
+  declare facts: string | null
+  @column()
+  declare hostname: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kernel: string | null
+  @column.dateTime()
+  declare lastSeenAt: DateTime | null
+  @column()
+  declare metrics: string | null
+  @column()
+  declare name: string
+  @column()
+  declare os: string | null
+  @column()
+  declare remoteIp: string | null
+  @column()
+  declare tokenHash: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class SettingSchema extends BaseModel {
   static $columns = ['key', 'updatedAt', 'value'] as const
   $columns = SettingSchema.$columns

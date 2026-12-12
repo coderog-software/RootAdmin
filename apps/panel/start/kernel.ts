@@ -34,4 +34,5 @@ export const middleware = router.named({
   auth: () => import('#middleware/auth_middleware'),
   role: () => import('#middleware/role_middleware'),
   scope: () => import('#middleware/scope_middleware'),
+  agentAuth: () => import('#middleware/agent_auth_middleware'),
 })

@@ -9,7 +9,8 @@ export type Risk = (typeof risks)[number]
 export interface FieldSpec {
   name: string
   label: string
-  type: 'boolean' | 'text' | 'select'
+  /** `server` renders a picker of enrolled servers. */
+  type: 'boolean' | 'text' | 'select' | 'server'
   options?: readonly string[]
   help?: string
   sensitive?: boolean
