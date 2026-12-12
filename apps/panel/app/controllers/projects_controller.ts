@@ -1,4 +1,6 @@
 import Build from '#models/build'
+import Deployment from '#models/deployment'
+import EnvVar from '#models/env_var'
 import Project from '#models/project'
 import Server from '#models/server'
 import env from '#start/env'
@@ -41,7 +43,29 @@ function presentProject(p: Project, serverName: string) {
     serverId: p.serverId,
     serverName,
     privateRepo: !!p.gitToken,
+    productionDomain: p.productionDomain,
+    previewDomain: p.previewDomain,
+    containerPort: p.containerPort,
+    autoDeploy: !!p.autoDeploy,
     createdAt: p.createdAt.toISO()!,
+  }
+}
+
+function presentDeployment(d: Deployment, buildNumber: number | null) {
+  return {
+    id: d.id,
+    number: d.number,
+    environment: d.environment,
+    branch: d.branch,
+    status: d.status,
+    buildId: d.buildId,
+    buildNumber,
+    hostname: d.hostname,
+    url: d.hostname ? `https://${d.hostname}` : null,
+    port: d.port,
+    error: d.error,
+    operationId: d.operationId,
+    createdAt: d.createdAt.toISO()!,
   }
 }
 
@@ -83,17 +107,56 @@ export default class ProjectsController {
       .where('project_id', project.id)
       .orderBy('number', 'desc')
       .limit(30)
-    const catalog = catalogFor(ctx, ['project.build', 'project.delete'])
+    const deployments = await Deployment.query()
+      .where('project_id', project.id)
+      .orderBy('number', 'desc')
+      .limit(30)
+    const numbers = new Map(builds.map((b) => [b.id, b.number]))
+    const envVars = await EnvVar.query()
+      .where('project_id', project.id)
+      .orderBy('environment')
+      .orderBy('key')
+    const catalog = catalogFor(ctx, [
+      'project.build',
+      'project.delete',
+      'project.deploy',
+      'project.undeploy',
+      'project.configure',
+      'project.env.set',
+      'project.env.unset',
+    ])
     // Only people who may change the project see the webhook secret.
     const canWrite = catalog.length > 0
     return ctx.inertia.render('projects/show', {
       project: presentProject(project, server?.name ?? 'Unknown'),
       builds: builds.map(presentBuild),
+      deployments: deployments.map((d) => presentDeployment(d, numbers.get(d.buildId) ?? null)),
+      // Names only: values are secrets and never sent to the browser.
+      envVars: envVars.map((v) => ({ environment: v.environment, key: v.key })),
       webhook: {
         url: `${env.get('APP_URL').replace(/\/$/, '')}/hooks/git/${project.id}`,
         secret: canWrite ? project.revealWebhookSecret() : null,
       },
       catalog,
+    })
+  }
+
+  /** Every deployment across projects, newest first. */
+  async deployments({ inertia }: HttpContext) {
+    const rows = await Deployment.query().orderBy('created_at', 'desc').limit(100)
+    const projects = await Project.query().whereIn('id', [...new Set(rows.map((d) => d.projectId))])
+    const names = new Map(projects.map((p) => [p.id, p.name]))
+    const builds = await Build.query().whereIn(
+      'id',
+      rows.map((d) => d.buildId)
+    )
+    const numbers = new Map(builds.map((b) => [b.id, b.number]))
+    return inertia.render('projects/deployments', {
+      deployments: rows.map((d) => ({
+        ...presentDeployment(d, numbers.get(d.buildId) ?? null),
+        projectId: d.projectId,
+        projectName: names.get(d.projectId) ?? 'Deleted project',
+      })),
     })
   }
 

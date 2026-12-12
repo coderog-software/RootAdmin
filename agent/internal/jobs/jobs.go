@@ -13,11 +13,13 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/container"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 )
 
@@ -41,6 +43,8 @@ type Runner struct {
 	Roots *x509.CertPool
 	// Builder runs build.run jobs (one at a time).
 	Builder *build.Builder
+	// Containers runs container.run and container.remove jobs.
+	Containers *container.Manager
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -49,6 +53,15 @@ type Runner struct {
 const BuildTimeout = 30 * time.Minute
 
 var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_admin_url in agent.json")
+
+var errBuildsOff = errors.New("builds and deploys are not enabled on this agent; set builds.enabled in agent.json")
+
+func (r *Runner) openLog(id string) io.WriteCloser {
+	if r.Logs == nil {
+		return nopCloser{io.Discard}
+	}
+	return r.Logs(id)
+}
 
 type nopCloser struct{ io.Writer }
 
@@ -70,6 +83,11 @@ func NewRunner(cfg *config.Config) *Runner {
 		Exec:    systemExec,
 		Now:     time.Now,
 		Builder: &build.Builder{WorkDir: cfg.BuildDir(), Run: build.SystemStream},
+		Containers: &container.Manager{
+			Exec:   container.Exec(systemExec),
+			EnvDir: filepath.Join(cfg.DataDir, "env"),
+			Dial:   container.TCPDial,
+		},
 	}
 }
 
@@ -128,16 +146,13 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 
 	case "build.run":
 		if !r.Config.BuildsEnabled() {
-			return nil, errors.New("builds are not enabled on this agent; set builds.enabled in agent.json")
+			return nil, errBuildsOff
 		}
 		var a build.Args
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
-		var log io.WriteCloser = nopCloser{io.Discard}
-		if r.Logs != nil {
-			log = r.Logs(j.ID)
-		}
+		log := r.openLog(j.ID)
 		defer log.Close()
 		ctx, cancel := context.WithTimeout(ctx, BuildTimeout)
 		defer cancel()
@@ -147,6 +162,39 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, err
 		}
 		return res, nil
+
+	case "container.run":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a container.RunArgs
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		ctx, cancel := context.WithTimeout(ctx, 11*time.Minute)
+		defer cancel()
+		res, err := r.Containers.Run(ctx, a, log)
+		if err != nil {
+			fmt.Fprintf(log, "==> Failed: %v\n", err)
+			return nil, err
+		}
+		return res, nil
+
+	case "container.remove":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a struct {
+			Name string `json:"name"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		return r.Containers.Remove(ctx, a.Name)
 
 	case "edge.status":
 		if r.Config.Edge == nil {

@@ -59,6 +59,7 @@ export async function runBuild(
   opts: {
     operationId: string
     trigger: 'manual' | 'webhook'
+    branch?: string | null
     commit?: string | null
     triggeredById?: number | null
   }
@@ -69,7 +70,7 @@ export async function runBuild(
     number: Number(last?.n ?? 0) + 1,
     status: 'running',
     trigger: opts.trigger,
-    branch: project.branch,
+    branch: opts.branch ?? project.branch,
     commitSha: opts.commit ?? null,
     operationId: opts.operationId,
     triggeredById: opts.triggeredById ?? null,
@@ -83,7 +84,7 @@ export async function runBuild(
       {
         buildId: build.id,
         repoUrl: project.repoUrl,
-        branch: project.branch,
+        branch: build.branch,
         commit: opts.commit ?? '',
         token: project.revealGitToken() ?? '',
         rootDir: project.rootDir,

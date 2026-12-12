@@ -23,7 +23,7 @@ const { toggleTheme } = useTheme()
 const nav = [
   { route: 'overview', href: '/overview', label: 'Overview', icon: 'home' },
   { route: 'projects.index', href: '/projects', label: 'Projects', icon: 'folder' },
-  { route: 'section.deployments', href: '/deployments', label: 'Deployments', icon: 'rocket' },
+  { route: 'deployments.index', href: '/deployments', label: 'Deployments', icon: 'rocket' },
   { route: 'servers.index', href: '/servers', label: 'Servers', icon: 'server' },
   { route: 'domains.index', href: '/domains', label: 'Domains', icon: 'globe' },
   { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },

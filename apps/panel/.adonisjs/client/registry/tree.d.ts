@@ -21,7 +21,6 @@ export interface ApiDefinition {
   }
   overview: typeof routes['overview']
   section: {
-    deployments: typeof routes['section.deployments']
     databases: typeof routes['section.databases']
   }
   operations: {
@@ -46,6 +45,9 @@ export interface ApiDefinition {
   projects: {
     index: typeof routes['projects.index']
     show: typeof routes['projects.show']
+  }
+  deployments: {
+    index: typeof routes['deployments.index']
   }
   builds: {
     show: typeof routes['builds.show']

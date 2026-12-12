@@ -14,6 +14,8 @@ export const jobKinds = [
   'edge.apply',
   'edge.status',
   'build.run',
+  'container.run',
+  'container.remove',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

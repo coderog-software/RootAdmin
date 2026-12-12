@@ -3,11 +3,6 @@
  * Areas whose module is not built yet render a placeholder page.
  */
 export const sections = {
-  deployments: {
-    title: 'Deployments',
-    module: 'M8',
-    description: 'Every build and release, with instant rollback.',
-  },
   databases: {
     title: 'Databases',
     module: 'M10',
