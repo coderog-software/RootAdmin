@@ -34,7 +34,9 @@ tags and other branches return `200`/`202` with `"action": "ignored"`. A bad sig
 unknown project returns `401`. Limited to 60 requests per minute per project and IP.
 
 Project operations (`project.create`, `project.build`, `project.deploy`, `project.undeploy`,
-`project.configure`, `project.env.set`, `project.env.unset`, `project.delete`) are in the
+`project.configure`, `project.env.set`, `project.env.unset`, `project.process.set`,
+`project.process.remove`, `project.cron.set`, `project.cron.remove`, `project.cron.run`,
+`project.delete`) are in the
 catalog like every other operation, so they also work from the CLI and MCP.
 
 A push to the production branch builds and, with auto-deploy on, deploys to production. A

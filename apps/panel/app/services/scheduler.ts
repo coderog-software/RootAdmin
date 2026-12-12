@@ -1,0 +1,74 @@
+import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
+import CronJob from '#models/cron_job'
+import engine from '#services/operation_engine'
+import { systemActor } from '#services/actor'
+import { cronMatches, parseCron } from '#services/cron'
+
+/**
+ * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
+ * project.cron.run operation for each, so every run is in Operations and the
+ * audit trail. Claiming a minute is a conditional UPDATE, so a job never
+ * runs twice for the same minute, even with more than one panel process.
+ */
+class Scheduler {
+  #timer: NodeJS.Timeout | null = null
+
+  start() {
+    if (this.#timer) return
+    const wait = 60_000 - (Date.now() % 60_000) + 500
+    this.#timer = setTimeout(() => {
+      void this.tick()
+      this.#timer = setInterval(() => void this.tick(), 60_000)
+    }, wait)
+  }
+
+  stop() {
+    if (this.#timer) clearTimeout(this.#timer)
+    this.#timer = null
+  }
+
+  /** Request every job due at `now`. Returns how many were started. */
+  async tick(now = new Date()) {
+    const minute = new Date(now)
+    minute.setUTCSeconds(0, 0)
+    const since = DateTime.fromJSDate(minute).toUTC().toSQL({ includeOffset: false })!
+    let started = 0
+    try {
+      const jobs = await CronJob.query().where('enabled', true)
+      for (const job of jobs) {
+        let due = false
+        try {
+          due = cronMatches(parseCron(job.schedule), minute)
+        } catch {
+          continue
+        }
+        if (!due) continue
+        const claimed = await db
+          .from('cron_jobs')
+          .where('id', job.id)
+          .where((q) => q.whereNull('last_run_at').orWhere('last_run_at', '<', since))
+          .update({ last_run_at: since, last_status: 'running' })
+        if (!(Number(Array.isArray(claimed) ? claimed[0] : claimed) > 0)) continue
+        try {
+          const { operation } = await engine.request(
+            'project.cron.run',
+            { cronJobId: job.id },
+            { ...systemActor, name: 'Scheduler' }
+          )
+          await db.from('cron_jobs').where('id', job.id).update({ last_operation_id: operation.id })
+          started++
+        } catch (error) {
+          logger.error({ err: error, cron: job.id }, 'could not start cron job')
+          await db.from('cron_jobs').where('id', job.id).update({ last_status: 'failed' })
+        }
+      }
+    } catch (error) {
+      logger.error({ err: error }, 'scheduler tick failed')
+    }
+    return started
+  }
+}
+
+export default new Scheduler()

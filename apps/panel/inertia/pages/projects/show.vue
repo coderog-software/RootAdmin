@@ -8,7 +8,9 @@ import { urlFor } from '~/client'
 import { type CatalogEntry, when } from '~/operations'
 import {
   type BuildView,
+  type CronJobView,
   type DeploymentView,
+  type ProcessView,
   type ProjectView,
   deployToneOf,
   duration,
@@ -21,6 +23,8 @@ const props = defineProps<{
   builds: BuildView[]
   deployments: DeploymentView[]
   envVars: { environment: string; key: string }[]
+  processes: ProcessView[]
+  cronJobs: CronJobView[]
   webhook: { url: string; secret: string | null }
   catalog: CatalogEntry[]
 }>()
@@ -51,6 +55,9 @@ const settings = reactive({
   previewDomain: props.project.previewDomain ?? '',
   containerPort: props.project.containerPort ? String(props.project.containerPort) : '',
   autoDeploy: props.project.autoDeploy,
+  healthPath: props.project.healthPath ?? '',
+  memoryMb: props.project.memoryMb ? String(props.project.memoryMb) : '',
+  cpus: props.project.cpus ? String(props.project.cpus) : '',
 })
 function saveSettings() {
   op('project.configure', {
@@ -58,8 +65,15 @@ function saveSettings() {
     previewDomain: settings.previewDomain.trim() || null,
     containerPort: settings.containerPort ? Number(settings.containerPort) : null,
     autoDeploy: settings.autoDeploy,
+    healthPath: settings.healthPath.trim() || null,
+    memoryMb: settings.memoryMb ? Number(settings.memoryMb) : null,
+    cpus: settings.cpus ? Number(settings.cpus) : null,
   })
 }
+
+const newProc = reactive({ name: '', command: '' })
+const newCron = reactive({ name: '', schedule: '', command: '' })
+const cronTone = { succeeded: 'success', failed: 'critical', running: 'attention' } as const
 
 const newVar = reactive({ environment: 'production', key: '', value: '' })
 function addVar() {
@@ -262,6 +276,43 @@ function addVar() {
                 :disabled="!can('project.configure')"
               />
             </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="set-health">Health check path</label>
+              <input
+                id="set-health"
+                v-model="settings.healthPath"
+                class="cr-input cr-mono"
+                placeholder="/health (empty: port check)"
+                :disabled="!can('project.configure')"
+              />
+              <div class="cr-field__help">
+                Must answer 2xx or 3xx before a deploy takes traffic.
+              </div>
+            </div>
+            <div class="cr-grid cr-grid--2">
+              <div class="cr-field">
+                <label class="cr-field__label" for="set-mem">Memory (MB)</label>
+                <input
+                  id="set-mem"
+                  v-model="settings.memoryMb"
+                  class="cr-input"
+                  inputmode="numeric"
+                  placeholder="No limit"
+                  :disabled="!can('project.configure')"
+                />
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" for="set-cpus">CPU cores</label>
+                <input
+                  id="set-cpus"
+                  v-model="settings.cpus"
+                  class="cr-input"
+                  inputmode="decimal"
+                  placeholder="No limit"
+                  :disabled="!can('project.configure')"
+                />
+              </div>
+            </div>
             <label class="cr-check">
               <input
                 v-model="settings.autoDeploy"
@@ -274,6 +325,128 @@ function addVar() {
               <CrButton type="submit">Save settings</CrButton>
             </div>
           </form>
+        </CrCard>
+
+        <CrCard title="Workers">
+          <div class="cr-card__section cr-stack">
+            <p v-if="!processes.length" class="cr-text-secondary" style="margin: 0">
+              Long-running processes from the same image, such as a queue worker. They deploy and
+              roll back with production.
+            </p>
+            <div v-for="p in processes" :key="p.id" class="cr-kv">
+              <span class="cr-kv__key"
+                ><span class="cr-text-strong">{{ p.name }}</span>
+                <span class="cr-mono"> {{ p.command }}</span></span
+              >
+              <CrButton
+                v-if="can('project.process.remove')"
+                size="sm"
+                variant="plain"
+                @click="op('project.process.remove', { name: p.name })"
+                >Remove</CrButton
+              >
+            </div>
+            <form
+              v-if="can('project.process.set')"
+              class="cr-stack"
+              @submit.prevent="op('project.process.set', { ...newProc })"
+            >
+              <input
+                v-model="newProc.name"
+                class="cr-input"
+                placeholder="queue"
+                aria-label="Worker name"
+              />
+              <input
+                v-model="newProc.command"
+                class="cr-input cr-mono"
+                placeholder="php artisan queue:work"
+                aria-label="Worker command"
+              />
+              <div><CrButton type="submit">Add worker</CrButton></div>
+            </form>
+          </div>
+        </CrCard>
+
+        <CrCard title="Cron jobs">
+          <div class="cr-card__section cr-stack">
+            <p v-if="!cronJobs.length" class="cr-text-secondary" style="margin: 0">
+              Commands on a schedule (UTC), each in a fresh container from the live production
+              image.
+            </p>
+            <div v-for="c in cronJobs" :key="c.id" class="cr-stack cr-stack--tight">
+              <div class="cr-inline cr-inline--between">
+                <span>
+                  <span class="cr-text-strong">{{ c.name }}</span>
+                  <span class="cr-mono cr-text-muted"> {{ c.schedule }}</span>
+                </span>
+                <CrBadge
+                  v-if="c.lastStatus"
+                  :tone="cronTone[c.lastStatus as keyof typeof cronTone]"
+                  dot
+                  >{{ c.lastStatus }}</CrBadge
+                >
+              </div>
+              <div class="cr-mono cr-text-muted ra-wrap-line">{{ c.command }}</div>
+              <div class="cr-text-muted">
+                <template v-if="c.lastRunAt">Last {{ when(c.lastRunAt) }}. </template>
+                <template v-if="c.nextRunAt">Next {{ when(c.nextRunAt) }}.</template>
+                <template v-if="!c.enabled">Paused.</template>
+              </div>
+              <span class="cr-inline">
+                <CrButton
+                  v-if="can('project.cron.run')"
+                  size="sm"
+                  @click="
+                    router.post(urlFor('operations.store'), {
+                      name: 'project.cron.run',
+                      input: { cronJobId: c.id },
+                    })
+                  "
+                  >Run now</CrButton
+                >
+                <Link
+                  v-if="c.lastOperationId"
+                  route="operations.show"
+                  :params="{ id: c.lastOperationId }"
+                  class="cr-link"
+                  >Last output</Link
+                >
+                <CrButton
+                  v-if="can('project.cron.remove')"
+                  size="sm"
+                  variant="plain"
+                  @click="op('project.cron.remove', { name: c.name })"
+                  >Remove</CrButton
+                >
+              </span>
+            </div>
+            <form
+              v-if="can('project.cron.set')"
+              class="cr-stack"
+              @submit.prevent="op('project.cron.set', { ...newCron })"
+            >
+              <input
+                v-model="newCron.name"
+                class="cr-input"
+                placeholder="nightly-report"
+                aria-label="Cron name"
+              />
+              <input
+                v-model="newCron.schedule"
+                class="cr-input cr-mono"
+                placeholder="*/5 * * * *  or  @daily"
+                aria-label="Cron schedule"
+              />
+              <input
+                v-model="newCron.command"
+                class="cr-input cr-mono"
+                placeholder="php artisan schedule:run"
+                aria-label="Cron command"
+              />
+              <div><CrButton type="submit">Add cron job</CrButton></div>
+            </form>
+          </div>
         </CrCard>
 
         <CrCard title="Environment variables">

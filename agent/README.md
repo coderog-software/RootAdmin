@@ -77,7 +77,7 @@ module M19 (Distribution).
 
 Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
 `edge.apply` and `edge.status` (only when `edge` is configured), `build.run`,
-`container.run` and `container.remove` (only when `builds.enabled`). Build output streams to the panel through `POST /agent/v1/jobs/:id/log`.
+`container.run`, `container.once` and `container.remove` (only when `builds.enabled`). Build output streams to the panel through `POST /agent/v1/jobs/:id/log`.
 
 ## Develop
 
