@@ -4,6 +4,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import {
   CrAppShell,
+  CrBanner,
   CrCommandPalette,
   CrEmptyState,
   CrIcon,
@@ -26,13 +27,17 @@ const nav = [
   { route: 'section.servers', href: '/servers', label: 'Servers', icon: 'server' },
   { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
   { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
-  { route: 'section.operations', href: '/operations', label: 'Operations', icon: 'activity' },
+  { route: 'operations.index', href: '/operations', label: 'Operations', icon: 'activity' },
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
 
 const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
 const navItems = computed(() =>
   isAdmin.value
-    ? [...nav, { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const }]
+    ? [
+        ...nav,
+        { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
+        { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
+      ]
     : nav
 )
 
@@ -107,6 +112,16 @@ const user = computed(() => page.props.user)
       <span class="cr-breadcrumb__current">{{ title }}</span>
     </template>
 
+    <CrBanner
+      v-if="page.props.maintenance?.enabled"
+      tone="warning"
+      title="Maintenance mode is on"
+      style="margin-bottom: 16px"
+    >
+      {{
+        page.props.maintenance.message ?? 'Changes may be paused while maintenance is in progress.'
+      }}
+    </CrBanner>
     <slot />
 
     <template #assistant>

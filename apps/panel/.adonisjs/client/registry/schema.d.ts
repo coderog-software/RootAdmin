@@ -190,7 +190,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<unknown>
     }
   }
-  'section.operations': {
+  'operations.index': {
     methods: ["GET","HEAD"]
     pattern: '/operations'
     types: {
@@ -198,9 +198,48 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['index']>>>
+    }
+  }
+  'operations.store': {
+    methods: ["POST"]
+    pattern: '/operations'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').operationRequestValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').operationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['show']>>>
+    }
+  }
+  'operations.cancel': {
+    methods: ["POST"]
+    pattern: '/operations/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
     }
   }
   'settings.profile': {
@@ -411,6 +450,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/team_controller').default['toggleDisabled']>>>
     }
   }
+  'audit.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/audit'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['index']>>>
+    }
+  }
+  'audit.verify': {
+    methods: ["POST"]
+    pattern: '/audit/verify'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
+    }
+  }
+  'operations.approve': {
+    methods: ["POST"]
+    pattern: '/operations/:id/approve'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'operations.reject': {
+    methods: ["POST"]
+    pattern: '/operations/:id/reject'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'agents.index': {
     methods: ["GET","HEAD"]
     pattern: '/agents'
@@ -500,6 +591,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/me_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/me_controller').default['show']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/me_controller').default['show']>>>
+    }
+  }
+  'api.operations.catalog': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/operations/catalog'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['catalog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['catalog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['catalog']>>>
+    }
+  }
+  'api.operations.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/operations'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['index']>>>
+    }
+  }
+  'api.operations.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/operations'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').operationRequestValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').operationRequestValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'api.operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['show']>>>
+    }
+  }
+  'api.operations.cancel': {
+    methods: ["POST"]
+    pattern: '/api/v1/operations/:id/cancel'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
     }
   }
 }

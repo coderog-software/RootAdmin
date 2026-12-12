@@ -7,8 +7,11 @@ export const controllers = {
   Agents: () => import('#controllers/agents_controller'),
   api: {
     Me: () => import('#controllers/api/me_controller'),
+    Operations: () => import('#controllers/api/operations_controller'),
   },
+  Audit: () => import('#controllers/audit_controller'),
   Invites: () => import('#controllers/invites_controller'),
+  Operations: () => import('#controllers/operations_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {
     Profile: () => import('#controllers/settings/profile_controller'),

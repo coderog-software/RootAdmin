@@ -18,7 +18,7 @@ const staticServerConfig = defineConfig({
    * skips the filesystem and goes to your routes. Add the path of each
    * file or folder that you put in the "public" directory.
    */
-  prefixes: ['/assets', '/favicon.ico', '/robots.txt'],
+  prefixes: ['/assets', '/favicon.ico', '/favicon.svg', '/robots.txt'],
 
   /**
    * Generate ETag headers for client/proxy caching.

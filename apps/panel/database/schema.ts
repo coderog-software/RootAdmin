@@ -7,6 +7,37 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AuditEventSchema extends BaseModel {
+  static $columns = ['action', 'actorId', 'actorKind', 'actorName', 'at', 'hash', 'id', 'ip', 'meta', 'outcome', 'prevHash', 'target', 'via'] as const
+  $columns = AuditEventSchema.$columns
+  @column()
+  declare action: string
+  @column()
+  declare actorId: number | null
+  @column()
+  declare actorKind: string
+  @column()
+  declare actorName: string | null
+  @column()
+  declare at: bigint | number
+  @column()
+  declare hash: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare ip: string | null
+  @column()
+  declare meta: string | null
+  @column()
+  declare outcome: string
+  @column()
+  declare prevHash: string
+  @column()
+  declare target: string | null
+  @column()
+  declare via: string
+}
+
 export class AuthAccessTokenSchema extends BaseModel {
   static $columns = ['abilities', 'createdAt', 'expiresAt', 'hash', 'id', 'lastUsedAt', 'name', 'tokenableId', 'type', 'updatedAt'] as const
   $columns = AuthAccessTokenSchema.$columns
@@ -53,6 +84,72 @@ export class InviteSchema extends BaseModel {
   declare tokenHash: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class OperationSchema extends BaseModel {
+  static $columns = ['actorId', 'actorKind', 'actorName', 'attempts', 'createdAt', 'decidedAt', 'decidedById', 'decisionNote', 'error', 'finishedAt', 'id', 'idempotencyKey', 'input', 'inputHash', 'maxAttempts', 'name', 'requiresApproval', 'result', 'risk', 'runAfter', 'startedAt', 'status', 'updatedAt', 'version', 'via'] as const
+  $columns = OperationSchema.$columns
+  @column()
+  declare actorId: number | null
+  @column()
+  declare actorKind: string
+  @column()
+  declare actorName: string | null
+  @column()
+  declare attempts: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare decidedAt: DateTime | null
+  @column()
+  declare decidedById: number | null
+  @column()
+  declare decisionNote: string | null
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare idempotencyKey: string | null
+  @column()
+  declare input: string
+  @column()
+  declare inputHash: string
+  @column()
+  declare maxAttempts: number
+  @column()
+  declare name: string
+  @column()
+  declare requiresApproval: boolean
+  @column()
+  declare result: string | null
+  @column()
+  declare risk: string
+  @column.dateTime()
+  declare runAfter: DateTime | null
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare version: number
+  @column()
+  declare via: string
+}
+
+export class SettingSchema extends BaseModel {
+  static $columns = ['key', 'updatedAt', 'value'] as const
+  $columns = SettingSchema.$columns
+  @column({ isPrimary: true })
+  declare key: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare value: string
 }
 
 export class UserSchema extends BaseModel {

@@ -5,6 +5,7 @@ import { grantableScopes, scopes } from '#app/access'
 import { agentValidator, tokenValidator } from '#validators/user'
 import { presentToken } from '#controllers/settings/tokens_controller'
 import type { HttpContext } from '@adonisjs/core/http'
+import { audit } from '#services/audit_log'
 
 /**
  * AI agents are principals of their own: they never sign in to the UI,
@@ -12,7 +13,8 @@ import type { HttpContext } from '@adonisjs/core/http'
  * Budgets and approval rules attach here in M14.
  */
 export default class AgentsController {
-  async index({ inertia, auth }: HttpContext) {
+  async index(ctx: HttpContext) {
+    const { inertia, auth } = ctx
     const me = auth.getUserOrFail()
     const agents = await User.query().where('kind', 'agent').orderBy('id', 'desc')
     return inertia.render('agents/index', {
@@ -35,9 +37,10 @@ export default class AgentsController {
     })
   }
 
-  async store({ request, response, session }: HttpContext) {
+  async store(ctx: HttpContext) {
+    const { request, response, session } = ctx
     const { name, description, role } = await request.validateUsing(agentValidator)
-    await User.create({
+    const agent = await User.create({
       kind: 'agent',
       role,
       fullName: name,
@@ -46,11 +49,13 @@ export default class AgentsController {
       email: `agent-${randomBytes(8).toString('hex')}@agents.rootadmin.invalid`,
       password: randomBytes(32).toString('base64url'),
     })
+    await audit(ctx, 'agent.created', { target: `user:${agent.id}`, meta: { name, role } })
     session.flash('success', `Agent "${name}" created. Give it a token to connect.`)
     return response.redirect().back()
   }
 
-  async issueToken({ auth, params, request, response, session }: HttpContext) {
+  async issueToken(ctx: HttpContext) {
+    const { auth, params, request, response, session } = ctx
     const me = auth.getUserOrFail()
     const agent = await User.query()
       .where('id', params.id)
@@ -64,19 +69,29 @@ export default class AgentsController {
       name,
       expiresIn: `${expiresInDays} days`,
     })
+    await audit(ctx, 'agent.token_created', {
+      target: `user:${agent.id}`,
+      meta: { name, scopes: wanted, expiresInDays },
+    })
     session.flash('newToken', token.value!.release())
     session.flash('success', 'Agent token created. Copy it now: it will not be shown again.')
     return response.redirect().back()
   }
 
-  async revokeToken({ params, response, session }: HttpContext) {
+  async revokeToken(ctx: HttpContext) {
+    const { params, response, session } = ctx
     const agent = await User.query().where('id', params.id).where('kind', 'agent').firstOrFail()
     await User.accessTokens.delete(agent, params.tokenId)
+    await audit(ctx, 'agent.token_revoked', {
+      target: `token:${params.tokenId}`,
+      meta: { agent: agent.id },
+    })
     session.flash('success', 'Token revoked')
     return response.redirect().back()
   }
 
-  async toggleDisabled({ params, response, session }: HttpContext) {
+  async toggleDisabled(ctx: HttpContext) {
+    const { params, response, session } = ctx
     const agent = await User.query().where('id', params.id).where('kind', 'agent').firstOrFail()
     agent.disabledAt = agent.disabledAt ? null : DateTime.now()
     await agent.save()
@@ -84,6 +99,9 @@ export default class AgentsController {
       for (const t of await User.accessTokens.all(agent))
         await User.accessTokens.delete(agent, t.identifier)
     }
+    await audit(ctx, agent.disabledAt ? 'agent.disabled' : 'agent.enabled', {
+      target: `user:${agent.id}`,
+    })
     session.flash(
       'success',
       agent.disabledAt ? 'Agent disabled and its tokens revoked' : 'Agent enabled'

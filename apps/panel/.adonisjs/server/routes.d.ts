@@ -18,7 +18,10 @@ export type ScannedRoutes = {
     'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
-    'section.operations': { paramsTuple?: []; params?: {} }
+    'operations.index': { paramsTuple?: []; params?: {} }
+    'operations.store': { paramsTuple?: []; params?: {} }
+    'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.profile.update': { paramsTuple?: []; params?: {} }
     'settings.password': { paramsTuple?: []; params?: {} }
@@ -35,6 +38,10 @@ export type ScannedRoutes = {
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.role': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'audit.index': { paramsTuple?: []; params?: {} }
+    'audit.verify': { paramsTuple?: []; params?: {} }
+    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -42,6 +49,11 @@ export type ScannedRoutes = {
     'agents.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
+    'api.operations.catalog': { paramsTuple?: []; params?: {} }
+    'api.operations.index': { paramsTuple?: []; params?: {} }
+    'api.operations.store': { paramsTuple?: []; params?: {} }
+    'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -54,13 +66,18 @@ export type ScannedRoutes = {
     'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
-    'section.operations': { paramsTuple?: []; params?: {} }
+    'operations.index': { paramsTuple?: []; params?: {} }
+    'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
     'settings.team': { paramsTuple?: []; params?: {} }
+    'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
+    'api.operations.catalog': { paramsTuple?: []; params?: {} }
+    'api.operations.index': { paramsTuple?: []; params?: {} }
+    'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'session.create': { paramsTuple?: []; params?: {} }
@@ -73,29 +90,41 @@ export type ScannedRoutes = {
     'section.servers': { paramsTuple?: []; params?: {} }
     'section.domains': { paramsTuple?: []; params?: {} }
     'section.databases': { paramsTuple?: []; params?: {} }
-    'section.operations': { paramsTuple?: []; params?: {} }
+    'operations.index': { paramsTuple?: []; params?: {} }
+    'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
     'settings.team': { paramsTuple?: []; params?: {} }
+    'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
+    'api.operations.catalog': { paramsTuple?: []; params?: {} }
+    'api.operations.index': { paramsTuple?: []; params?: {} }
+    'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'session.store': { paramsTuple?: []; params?: {} }
     'mfa.verify': { paramsTuple?: []; params?: {} }
     'setup.store': { paramsTuple?: []; params?: {} }
     'invite.accept': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'operations.store': { paramsTuple?: []; params?: {} }
+    'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.mfa.start': { paramsTuple?: []; params?: {} }
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
     'settings.team.invite': { paramsTuple?: []; params?: {} }
     'settings.team.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'audit.verify': { paramsTuple?: []; params?: {} }
+    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
+    'api.operations.store': { paramsTuple?: []; params?: {} }
+    'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'settings.profile.update': { paramsTuple?: []; params?: {} }

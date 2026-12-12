@@ -41,6 +41,18 @@ router
         .as(`section.${key}`)
     }
 
+    // Operations centre (M3). Approving is admin-only and checked again by the engine.
+    router.get('/operations', [controllers.Operations, 'index']).as('operations.index')
+    router.post('/operations', [controllers.Operations, 'store']).as('operations.store')
+    router
+      .get('/operations/:id', [controllers.Operations, 'show'])
+      .as('operations.show')
+      .where('id', router.matchers.uuid())
+    router
+      .post('/operations/:id/cancel', [controllers.Operations, 'cancel'])
+      .as('operations.cancel')
+      .where('id', router.matchers.uuid())
+
     // Settings: available to everyone for their own account.
     router.get('/settings', [controllers.settings.Profile, 'show']).as('settings.profile')
     router
@@ -93,6 +105,17 @@ router
           .post('/settings/team/:id/toggle', [controllers.settings.Team, 'toggleDisabled'])
           .as('settings.team.toggle')
 
+        router.get('/audit', [controllers.Audit, 'index']).as('audit.index')
+        router.post('/audit/verify', [controllers.Audit, 'verify']).as('audit.verify')
+        router
+          .post('/operations/:id/approve', [controllers.Operations, 'approve'])
+          .as('operations.approve')
+          .where('id', router.matchers.uuid())
+        router
+          .post('/operations/:id/reject', [controllers.Operations, 'reject'])
+          .as('operations.reject')
+          .where('id', router.matchers.uuid())
+
         router.get('/agents', [controllers.Agents, 'index']).as('agents.index')
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
@@ -111,10 +134,27 @@ router
   })
   .use([middleware.auth(), appThrottle])
 
-// REST API (M5 grows this). Bearer tokens only; scopes checked per route.
+// REST API (M5 grows this). Bearer tokens only; scopes checked per route,
+// and each operation's own scope is checked by the engine.
 router
   .group(() => {
     router.get('/me', [controllers.api.Me, 'show']).as('api.me')
+    router
+      .get('/operations/catalog', [controllers.api.Operations, 'catalog'])
+      .as('api.operations.catalog')
+    router
+      .get('/operations', [controllers.api.Operations, 'index'])
+      .as('api.operations.index')
+      .use(middleware.scope({ scope: 'operations:read' }))
+    router.post('/operations', [controllers.api.Operations, 'store']).as('api.operations.store')
+    router
+      .get('/operations/:id', [controllers.api.Operations, 'show'])
+      .as('api.operations.show')
+      .where('id', router.matchers.uuid())
+    router
+      .post('/operations/:id/cancel', [controllers.api.Operations, 'cancel'])
+      .as('api.operations.cancel')
+      .where('id', router.matchers.uuid())
   })
   .prefix('/api/v1')
   .use([middleware.auth({ guards: ['api'] }), apiThrottle])

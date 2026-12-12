@@ -28,11 +28,6 @@ export const sections = {
     module: 'M10',
     description: 'Postgres, MySQL, Redis and object storage add-ons.',
   },
-  operations: {
-    title: 'Operations',
-    module: 'M3',
-    description: 'Audit trail of every action by people, API tokens and AI agents.',
-  },
 } as const
 
 export type SectionKey = keyof typeof sections
