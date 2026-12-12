@@ -411,3 +411,175 @@ test.group('Deployments', (group) => {
     }
   })
 })
+
+test.group('Runtimes: cron, workers, limits', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test('cron schedules and command lines parse like cron and a shell, without a shell', async ({
+    assert,
+  }) => {
+    const { parseCron, cronMatches, nextRun, splitCommand, validCron } =
+      await import('#services/cron')
+    const at = (s: string) => new Date(`${s}Z`)
+    const every5 = parseCron('*/5 * * * *')
+    assert.isTrue(cronMatches(every5, at('2026-12-12T10:15:00')))
+    assert.isFalse(cronMatches(every5, at('2026-12-12T10:16:00')))
+    const weekdays = parseCron('30 9 * * 1-5')
+    assert.isTrue(cronMatches(weekdays, at('2026-12-14T09:30:00'))) // Monday
+    assert.isFalse(cronMatches(weekdays, at('2026-12-13T09:30:00'))) // Sunday
+    assert.isTrue(cronMatches(parseCron('@daily'), at('2026-12-13T00:00:00')))
+    assert.isTrue(cronMatches(parseCron('0 0 * * 7'), at('2026-12-13T00:00:00')))
+    assert.equal(
+      nextRun('0 * * * *', at('2026-12-12T10:15:00'))!.toISOString(),
+      '2026-12-12T11:00:00.000Z'
+    )
+    for (const bad of ['* * * *', '61 * * * *', '*/0 * * * *', 'a b c d e', '5-1 * * * *']) {
+      assert.isFalse(validCron(bad), bad)
+    }
+    assert.deepEqual(splitCommand(`php artisan report --to="ops team" 'a b' c\\ d`), [
+      'php',
+      'artisan',
+      'report',
+      '--to=ops team',
+      'a b',
+      'c d',
+    ])
+    assert.deepEqual(splitCommand('echo $HOME; rm -rf /'), ['echo', '$HOME;', 'rm', '-rf', '/'])
+    assert.throws(() => splitCommand('echo "oops'))
+  })
+
+  test('a deploy starts workers with limits and the health path; a broken worker fails it', async ({
+    assert,
+  }) => {
+    const { serverId, token } = await enrolled()
+    const { project, user } = await createProject(serverId)
+    const actor = actorFromUser(user, 'ui')
+    await engine.request(
+      'project.configure',
+      { projectId: project.id, healthPath: '/health', memoryMb: 256, cpus: 0.5 },
+      actor
+    )
+    await engine.request(
+      'project.process.set',
+      { projectId: project.id, name: 'queue', command: 'php artisan queue:work --tries=3' },
+      actor
+    )
+    await engine.drain()
+    const build = await Build.create({
+      projectId: project.id,
+      number: 1,
+      status: 'succeeded',
+      trigger: 'manual',
+      branch: 'main',
+      framework: 'laravel',
+      image: 'rootadmin/marketing-site:1',
+    })
+    const ok = (id: string) =>
+      agentApi(`/jobs/${id}`, token, {
+        method: 'POST',
+        body: JSON.stringify({ ok: true, output: {} }),
+      })
+
+    const { operation } = await engine.request(
+      'project.deploy',
+      { projectId: project.id, buildId: build.id, environment: 'production' },
+      actor
+    )
+    const running = engine.drain()
+    const web = await nextJob(token)
+    const webArgs = web.args as unknown as Record<string, unknown>
+    assert.equal(webArgs.healthPath, '/health')
+    assert.equal(webArgs.containerPort, 8080) // laravel
+    assert.deepEqual(webArgs.limits, { memoryMb: 256, cpus: 0.5 })
+    await ok(web.id)
+    const worker = await nextJob(token)
+    const workerArgs = worker.args as unknown as Record<string, unknown>
+    assert.equal(workerArgs.name, 'ra-marketing-site-prod-1-w-queue')
+    assert.isTrue(workerArgs.worker)
+    assert.deepEqual(workerArgs.command, ['php', 'artisan', 'queue:work', '--tries=3'])
+    await ok(worker.id)
+    await running
+    await operation.refresh()
+    assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    const first = await Deployment.findByOrFail('project_id', project.id)
+    assert.deepEqual(JSON.parse(first.workers!), ['ra-marketing-site-prod-1-w-queue'])
+
+    // Second deploy: the worker fails, so the new containers go and the live one stays.
+    const again = await engine.request(
+      'project.deploy',
+      { projectId: project.id, buildId: build.id, environment: 'production' },
+      actor
+    )
+    const running2 = engine.drain()
+    const web2 = await nextJob(token)
+    await ok(web2.id)
+    const badWorker = await nextJob(token)
+    await agentApi(`/jobs/${badWorker.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: false, error: 'the worker exited during start-up' }),
+    })
+    const rm = await nextJob(token)
+    const removed = [rm.args.name]
+    await ok(rm.id)
+    await running2
+    await again.operation.refresh()
+    assert.equal(again.operation.status, 'failed')
+    assert.include(again.operation.error!, 'Worker "queue"')
+    assert.deepEqual(removed, ['ra-marketing-site-prod-2'])
+    await first.refresh()
+    assert.equal(first.status, 'active')
+  })
+
+  test('the scheduler runs due cron jobs once per minute in the live image', async ({ assert }) => {
+    const { default: scheduler } = await import('#services/scheduler')
+    const { serverId, token } = await enrolled()
+    const { project, user } = await createProject(serverId)
+    const build = await Build.create({
+      projectId: project.id,
+      number: 1,
+      status: 'succeeded',
+      trigger: 'manual',
+      branch: 'main',
+      framework: 'node',
+      image: 'rootadmin/marketing-site:1',
+    })
+    await Deployment.create({
+      projectId: project.id,
+      buildId: build.id,
+      serverId,
+      number: 1,
+      environment: 'production',
+      branch: 'main',
+      status: 'active',
+      container: 'ra-marketing-site-prod-1',
+      port: 20000,
+    })
+    await engine.request(
+      'project.cron.set',
+      { projectId: project.id, name: 'report', schedule: '*/5 * * * *', command: 'node report.js' },
+      actorFromUser(user, 'ui')
+    )
+    await engine.drain()
+    const at = new Date('2026-12-12T10:15:20Z')
+    assert.equal(await scheduler.tick(new Date('2026-12-12T10:16:00Z')), 0)
+    assert.equal(await scheduler.tick(at), 1)
+    assert.equal(await scheduler.tick(at), 0, 'same minute must not run twice')
+
+    const running = engine.drain()
+    const job = await nextJob(token)
+    assert.equal(job.kind, 'container.once')
+    const args = job.args as unknown as Record<string, unknown>
+    assert.equal(args.image, 'rootadmin/marketing-site:1')
+    assert.deepEqual(args.command, ['node', 'report.js'])
+    await agentApi(`/jobs/${job.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: true, output: { exitCode: 0, output: 'sent' } }),
+    })
+    await running
+    const { default: CronJob } = await import('#models/cron_job')
+    const cron = await CronJob.findByOrFail('name', 'report')
+    assert.equal(cron.lastStatus, 'succeeded')
+    const op = await Operation.findOrFail(cron.lastOperationId!)
+    assert.equal(op.actorName, 'Scheduler')
+  })
+})

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -43,6 +44,55 @@ type RunArgs struct {
 	Labels        map[string]string `json:"labels"`
 	// HealthSeconds to wait for the app to accept connections. Default 60.
 	HealthSeconds int `json:"healthSeconds"`
+	// HealthPath, when set, must answer HTTP 2xx or 3xx (not just accept TCP).
+	HealthPath string `json:"healthPath"`
+	// Command overrides the image's CMD (workers, cron). Argv, no shell.
+	Command []string `json:"command"`
+	// Worker containers publish no port; healthy means still running.
+	Worker bool   `json:"worker"`
+	Limits Limits `json:"limits"`
+}
+
+// Limits caps a container's resources. Zero means no limit.
+type Limits struct {
+	MemoryMB int     `json:"memoryMb"`
+	CPUs     float64 `json:"cpus"`
+}
+
+var healthPath = regexp.MustCompile(`^/[A-Za-z0-9._~/%-]{0,200}$`)
+
+func (l Limits) validate() error {
+	if l.MemoryMB != 0 && (l.MemoryMB < 32 || l.MemoryMB > 1024*1024) {
+		return errors.New("memory limit must be 32 MB or more")
+	}
+	if l.CPUs < 0 || l.CPUs > 256 {
+		return errors.New("invalid CPU limit")
+	}
+	return nil
+}
+
+// dockerArgs turns limits into docker run flags. A pids limit is always set.
+func (l Limits) dockerArgs() []string {
+	args := []string{"--pids-limit", "512"}
+	if l.MemoryMB > 0 {
+		args = append(args, "--memory", fmt.Sprintf("%dm", l.MemoryMB))
+	}
+	if l.CPUs > 0 {
+		args = append(args, "--cpus", strconv.FormatFloat(l.CPUs, 'f', 2, 64))
+	}
+	return args
+}
+
+func validCommand(cmd []string) error {
+	if len(cmd) > 64 {
+		return errors.New("command has too many arguments")
+	}
+	for _, a := range cmd {
+		if len(a) > 4096 || strings.ContainsRune(a, 0) {
+			return errors.New("invalid command argument")
+		}
+	}
+	return nil
 }
 
 // Validate re-checks everything before docker is called.
@@ -53,11 +103,26 @@ func (a *RunArgs) Validate() error {
 	if !image.MatchString(a.Image) {
 		return fmt.Errorf("invalid image %q", a.Image)
 	}
-	if a.Port < MinPort || a.Port > MaxPort {
-		return fmt.Errorf("host port %d is outside %d-%d", a.Port, MinPort, MaxPort)
+	if a.Worker {
+		if a.Port != 0 || a.HealthPath != "" {
+			return errors.New("workers publish no port and have no health path")
+		}
+	} else {
+		if a.Port < MinPort || a.Port > MaxPort {
+			return fmt.Errorf("host port %d is outside %d-%d", a.Port, MinPort, MaxPort)
+		}
+		if a.ContainerPort < 1 || a.ContainerPort > 65535 {
+			return fmt.Errorf("invalid container port %d", a.ContainerPort)
+		}
 	}
-	if a.ContainerPort < 1 || a.ContainerPort > 65535 {
-		return fmt.Errorf("invalid container port %d", a.ContainerPort)
+	if a.HealthPath != "" && !healthPath.MatchString(a.HealthPath) {
+		return fmt.Errorf("invalid health path %q", a.HealthPath)
+	}
+	if err := validCommand(a.Command); err != nil {
+		return err
+	}
+	if err := a.Limits.validate(); err != nil {
+		return err
 	}
 	if len(a.Env) > maxEnv {
 		return fmt.Errorf("too many environment variables (max %d)", maxEnv)
@@ -92,6 +157,53 @@ type Manager struct {
 	EnvDir string
 	// Dial checks the app is up. Replaceable in tests.
 	Dial func(ctx context.Context, addr string) error
+	// HTTPGet checks a health URL and returns the status code. Replaceable in tests.
+	HTTPGet func(ctx context.Context, url string) (int, error)
+	// WorkerGrace is how long a worker must stay up. Default 5s.
+	WorkerGrace time.Duration
+}
+
+func (m *Manager) workerGrace() time.Duration {
+	if m.WorkerGrace > 0 {
+		return m.WorkerGrace
+	}
+	return 5 * time.Second
+}
+
+func (m *Manager) httpCheck(ctx context.Context, url string) error {
+	get := m.HTTPGet
+	if get == nil {
+		get = HTTPGet
+	}
+	code, err := get(ctx, url)
+	if err != nil {
+		return err
+	}
+	if code < 200 || code >= 400 {
+		return fmt.Errorf("HTTP %d", code)
+	}
+	return nil
+}
+
+// HTTPGet does a plain GET without following redirects or using a proxy.
+func HTTPGet(ctx context.Context, url string) (int, error) {
+	client := &http.Client{
+		Timeout:       3 * time.Second,
+		Transport:     &http.Transport{Proxy: nil, DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("User-Agent", "rootadmin-health")
+	res, err := client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64*1024))
+	res.Body.Close()
+	return res.StatusCode, nil
 }
 
 // Run starts a container and waits until its port accepts connections.
@@ -115,10 +227,13 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	args := []string{"run", "--detach", "--name", a.Name,
 		"--restart", "unless-stopped",
 		"--env-file", envFile,
-		"--publish", fmt.Sprintf("127.0.0.1:%d:%d", a.Port, a.ContainerPort),
 		"--security-opt", "no-new-privileges",
 		"--label", "rootadmin.managed=true",
 	}
+	if !a.Worker {
+		args = append(args, "--publish", fmt.Sprintf("127.0.0.1:%d:%d", a.Port, a.ContainerPort))
+	}
+	args = append(args, a.Limits.dockerArgs()...)
 	keys := make([]string, 0, len(a.Labels))
 	for k := range a.Labels {
 		keys = append(keys, k)
@@ -128,14 +243,26 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 		args = append(args, "--label", k+"="+a.Labels[k])
 	}
 	args = append(args, "--", a.Image)
-	fmt.Fprintf(log, "==> Starting %s from %s on 127.0.0.1:%d\n", a.Name, a.Image, a.Port)
+	args = append(args, a.Command...)
+	if a.Worker {
+		fmt.Fprintf(log, "==> Starting worker %s from %s\n", a.Name, a.Image)
+	} else {
+		fmt.Fprintf(log, "==> Starting %s from %s on 127.0.0.1:%d\n", a.Name, a.Image, a.Port)
+	}
 	out, code, err := m.Exec(ctx, "docker", args...)
 	if err != nil || code != 0 {
 		return nil, fmt.Errorf("docker run failed (exit %d): %s", code, clip(out))
 	}
 	id := strings.TrimSpace(out)
 
-	fmt.Fprintf(log, "==> Waiting up to %ds for port %d\n", a.HealthSeconds, a.ContainerPort)
+	switch {
+	case a.Worker:
+		fmt.Fprintf(log, "==> Checking the worker stays up\n")
+	case a.HealthPath != "":
+		fmt.Fprintf(log, "==> Waiting up to %ds for GET %s to answer\n", a.HealthSeconds, a.HealthPath)
+	default:
+		fmt.Fprintf(log, "==> Waiting up to %ds for port %d\n", a.HealthSeconds, a.ContainerPort)
+	}
 	if err := m.waitHealthy(ctx, a); err != nil {
 		logs, _, _ := m.Exec(ctx, "docker", "logs", "--tail", "40", "--", a.Name)
 		_, _, _ = m.Exec(ctx, "docker", "rm", "--force", "--", a.Name)
@@ -147,17 +274,40 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 }
 
 func (m *Manager) waitHealthy(ctx context.Context, a RunArgs) error {
+	running := func() bool {
+		state, _, _ := m.Exec(ctx, "docker", "inspect", "--format", "{{.State.Running}}", "--", a.Name)
+		return strings.TrimSpace(state) != "false"
+	}
+	if a.Worker {
+		// A worker has no port: it is healthy if it is still running after a few seconds.
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(m.workerGrace()):
+		}
+		if !running() {
+			return errors.New("the worker exited during start-up")
+		}
+		return nil
+	}
 	deadline := time.Now().Add(time.Duration(a.HealthSeconds) * time.Second)
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(a.Port))
+	check := func() error { return m.Dial(ctx, addr) }
+	if a.HealthPath != "" {
+		check = func() error { return m.httpCheck(ctx, "http://"+addr+a.HealthPath) }
+	}
+	var last error
 	for {
-		state, _, _ := m.Exec(ctx, "docker", "inspect", "--format", "{{.State.Running}}", "--", a.Name)
-		if strings.TrimSpace(state) == "false" {
+		if !running() {
 			return errors.New("the app exited during start-up")
 		}
-		if err := m.Dial(ctx, addr); err == nil {
+		if last = check(); last == nil {
 			return nil
 		}
 		if time.Now().After(deadline) {
+			if a.HealthPath != "" {
+				return fmt.Errorf("health check GET %s failed for %ds: %v", a.HealthPath, a.HealthSeconds, last)
+			}
 			return fmt.Errorf("the app did not accept connections on port %d within %ds", a.ContainerPort, a.HealthSeconds)
 		}
 		select {
@@ -226,4 +376,74 @@ func short(id string) string {
 		return id[:12]
 	}
 	return id
+}
+
+// OnceArgs is what the panel sends for container.once (cron jobs, one-off tasks).
+type OnceArgs struct {
+	Name           string            `json:"name"`
+	Image          string            `json:"image"`
+	Command        []string          `json:"command"`
+	Env            map[string]string `json:"env"`
+	Limits         Limits            `json:"limits"`
+	TimeoutSeconds int               `json:"timeoutSeconds"`
+}
+
+// Validate re-checks a one-off run.
+func (a *OnceArgs) Validate() error {
+	r := RunArgs{Name: a.Name, Image: a.Image, Env: a.Env, Command: a.Command, Limits: a.Limits, Worker: true}
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	if len(a.Command) == 0 {
+		return errors.New("a command is required")
+	}
+	if a.TimeoutSeconds < 1 || a.TimeoutSeconds > 3600 {
+		return errors.New("timeoutSeconds must be 1-3600")
+	}
+	return nil
+}
+
+// RunOnce runs a command in a fresh container from the image, waits for it,
+// and removes it. A non-zero exit is an error carrying the output tail.
+func (m *Manager) RunOnce(ctx context.Context, a OnceArgs, log io.Writer) (map[string]any, error) {
+	if err := a.Validate(); err != nil {
+		return nil, err
+	}
+	envFile, err := m.writeEnv(RunArgs{Name: a.Name, Env: a.Env})
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(envFile)
+	_, _, _ = m.Exec(ctx, "docker", "rm", "--force", "--", a.Name)
+
+	args := []string{"run", "--rm", "--name", a.Name,
+		"--env-file", envFile,
+		"--security-opt", "no-new-privileges",
+		"--label", "rootadmin.managed=true",
+		"--label", "rootadmin.once=true",
+	}
+	args = append(args, a.Limits.dockerArgs()...)
+	args = append(args, "--", a.Image)
+	args = append(args, a.Command...)
+	fmt.Fprintf(log, "==> Running %q in %s\n", strings.Join(a.Command, " "), a.Image)
+
+	runCtx, cancel := context.WithTimeout(ctx, time.Duration(a.TimeoutSeconds)*time.Second)
+	defer cancel()
+	start := time.Now()
+	out, code, err := m.Exec(runCtx, "docker", args...)
+	took := time.Since(start).Round(time.Millisecond)
+	fmt.Fprintf(log, "%s\n", strings.TrimRight(out, "\n"))
+	if runCtx.Err() != nil {
+		// The docker CLI was killed; make sure the container goes too.
+		_, _, _ = m.Exec(context.Background(), "docker", "rm", "--force", "--", a.Name)
+		return nil, fmt.Errorf("timed out after %ds", a.TimeoutSeconds)
+	}
+	if err != nil && code < 0 {
+		return nil, fmt.Errorf("docker run failed: %w", err)
+	}
+	fmt.Fprintf(log, "==> Exit code %d after %s\n", code, took)
+	if code != 0 {
+		return nil, fmt.Errorf("exit code %d: %s", code, clip(out))
+	}
+	return map[string]any{"exitCode": code, "durationMs": took.Milliseconds(), "output": clip(out)}, nil
 }

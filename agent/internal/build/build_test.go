@@ -71,6 +71,8 @@ func TestDetect(t *testing.T) {
 		{map[string]string{"package.json": `{"devDependencies":{"vite":"7"},"scripts":{"build":"vite build"}}`}, "static-build"},
 		{map[string]string{"package.json": `{"scripts":{"start":"node server.js"}}`}, "node"},
 		{map[string]string{"index.html": "<h1>hi</h1>"}, "static"},
+		{map[string]string{"composer.json": "{}", "artisan": "", "public/index.php": "", "package.json": `{"scripts":{"build":"vite build"}}`}, "laravel"},
+		{map[string]string{"index.php": "<?php echo 1;"}, "php"},
 	}
 	for _, tc := range cases {
 		dir := t.TempDir()
@@ -176,6 +178,23 @@ func TestBuildMissingRootDir(t *testing.T) {
 	for _, c := range calls {
 		if c.name == "docker" {
 			t.Fatal("docker must not run")
+		}
+	}
+}
+
+func TestLaravelDockerfile(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "composer.json", "{}")
+	write(t, dir, "artisan", "")
+	write(t, dir, "public/index.php", "")
+	write(t, dir, "package.json", `{"scripts":{"build":"vite build"}}`)
+	p, err := Detect(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"FROM composer:2 AS vendor", "FROM node:24-alpine AS assets", "SERVER_ROOT=/app/public", "COPY --from=vendor /app /app", "chown -R www-data:www-data storage"} {
+		if !strings.Contains(p.Dockerfile, want) {
+			t.Errorf("Dockerfile missing %q:\n%s", want, p.Dockerfile)
 		}
 	}
 }

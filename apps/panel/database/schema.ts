@@ -102,8 +102,37 @@ export class BuildSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CronJobSchema extends BaseModel {
+  static $columns = ['command', 'createdAt', 'enabled', 'id', 'lastOperationId', 'lastRunAt', 'lastStatus', 'name', 'projectId', 'schedule', 'timeoutSeconds', 'updatedAt'] as const
+  $columns = CronJobSchema.$columns
+  @column()
+  declare command: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lastOperationId: string | null
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare lastStatus: string | null
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string
+  @column()
+  declare schedule: string
+  @column()
+  declare timeoutSeconds: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DeploymentSchema extends BaseModel {
-  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'serverId', 'startedAt', 'status', 'updatedAt'] as const
+  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'serverId', 'startedAt', 'status', 'updatedAt', 'workers'] as const
   $columns = DeploymentSchema.$columns
   @column()
   declare branch: string
@@ -141,6 +170,8 @@ export class DeploymentSchema extends BaseModel {
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+  @column()
+  declare workers: string | null
 }
 
 export class DomainSchema extends BaseModel {
@@ -271,8 +302,25 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class ProcessSchema extends BaseModel {
+  static $columns = ['command', 'createdAt', 'id', 'name', 'projectId', 'updatedAt'] as const
+  $columns = ProcessSchema.$columns
+  @column()
+  declare command: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'createdAt', 'createdById', 'gitToken', 'id', 'name', 'previewDomain', 'productionDomain', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'previewDomain', 'productionDomain', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare autoDeploy: boolean
@@ -280,14 +328,20 @@ export class ProjectSchema extends BaseModel {
   declare branch: string
   @column()
   declare containerPort: number | null
+  @column()
+  declare cpus: number | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
   declare createdById: number | null
   @column()
   declare gitToken: string | null
+  @column()
+  declare healthPath: string | null
   @column({ isPrimary: true })
   declare id: string
+  @column()
+  declare memoryMb: number | null
   @column()
   declare name: string
   @column()

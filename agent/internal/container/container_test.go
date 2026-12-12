@@ -126,3 +126,86 @@ func TestRemoveOnlyManagedNames(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWorkerLimitsAndCommand(t *testing.T) {
+	f := &fake{running: "true"}
+	m := &Manager{Exec: f.exec, EnvDir: t.TempDir(), WorkerGrace: 1, Dial: func(context.Context, string) error { return errors.New("no port") }}
+	a := good()
+	a.Name = "ra-site-prod-3-w-queue"
+	a.Worker, a.Port, a.ContainerPort = true, 0, 0
+	a.Command = []string{"php", "artisan", "queue:work"}
+	a.Limits = Limits{MemoryMB: 256, CPUs: 0.5}
+	if _, err := m.Run(context.Background(), a, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var run string
+	for _, c := range f.calls {
+		if c[1] == "run" {
+			run = strings.Join(c, " ")
+		}
+	}
+	if strings.Contains(run, "--publish") {
+		t.Error("workers must not publish ports")
+	}
+	for _, want := range []string{"--memory 256m", "--cpus 0.50", "--pids-limit 512", "-- rootadmin/site:3 php artisan queue:work"} {
+		if !strings.Contains(run, want) {
+			t.Errorf("run missing %q: %s", want, run)
+		}
+	}
+	bad := good()
+	bad.Limits = Limits{MemoryMB: 4}
+	if err := bad.Validate(); err == nil {
+		t.Error("tiny memory limits must be refused")
+	}
+}
+
+func TestHealthPathNeedsSuccess(t *testing.T) {
+	f := &fake{running: "true"}
+	codes := []int{502, 503, 200}
+	m := &Manager{Exec: f.exec, EnvDir: t.TempDir(),
+		HTTPGet: func(_ context.Context, url string) (int, error) {
+			if url != "http://127.0.0.1:20001/health" {
+				t.Errorf("url = %s", url)
+			}
+			c := codes[0]
+			codes = codes[1:]
+			return c, nil
+		}}
+	a := good()
+	a.HealthPath = "/health"
+	a.HealthSeconds = 10
+	if _, err := m.Run(context.Background(), a, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if len(codes) != 0 {
+		t.Error("expected retries until 200")
+	}
+	a.HealthPath = "http://evil/"
+	if err := a.Validate(); err == nil {
+		t.Error("health path must be a path")
+	}
+}
+
+func TestRunOnce(t *testing.T) {
+	calls := [][]string{}
+	m := &Manager{EnvDir: t.TempDir(), Exec: func(_ context.Context, name string, args ...string) (string, int, error) {
+		calls = append(calls, args)
+		if args[0] == "run" {
+			return "migrated 3 tables\n", 0, nil
+		}
+		return "", 0, nil
+	}}
+	a := OnceArgs{Name: "ra-site-cron-7", Image: "rootadmin/site:3", Command: []string{"php", "artisan", "schedule:run"}, TimeoutSeconds: 60}
+	out, err := m.RunOnce(context.Background(), a, io.Discard)
+	if err != nil || out["exitCode"] != 0 {
+		t.Fatalf("out=%v err=%v", out, err)
+	}
+	run := strings.Join(calls[1], " ")
+	if !strings.Contains(run, "run --rm --name ra-site-cron-7") || strings.Contains(run, "--publish") {
+		t.Errorf("run = %s", run)
+	}
+	a.Command = nil
+	if _, err := m.RunOnce(context.Background(), a, io.Discard); err == nil {
+		t.Error("a command is required")
+	}
+}

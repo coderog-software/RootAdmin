@@ -1,6 +1,9 @@
 import Build from '#models/build'
 import Deployment from '#models/deployment'
 import EnvVar from '#models/env_var'
+import CronJob from '#models/cron_job'
+import Process from '#models/process'
+import { nextRun } from '#services/cron'
 import Project from '#models/project'
 import Server from '#models/server'
 import env from '#start/env'
@@ -47,6 +50,9 @@ function presentProject(p: Project, serverName: string) {
     previewDomain: p.previewDomain,
     containerPort: p.containerPort,
     autoDeploy: !!p.autoDeploy,
+    healthPath: p.healthPath,
+    memoryMb: p.memoryMb,
+    cpus: p.cpus === null ? null : Number(p.cpus),
     createdAt: p.createdAt.toISO()!,
   }
 }
@@ -124,7 +130,21 @@ export default class ProjectsController {
       'project.configure',
       'project.env.set',
       'project.env.unset',
+      'project.process.set',
+      'project.process.remove',
+      'project.cron.set',
+      'project.cron.remove',
+      'project.cron.run',
     ])
+    const processes = await Process.query().where('project_id', project.id).orderBy('name')
+    const cronJobs = await CronJob.query().where('project_id', project.id).orderBy('name')
+    const next = (schedule: string) => {
+      try {
+        return nextRun(schedule)?.toISOString() ?? null
+      } catch {
+        return null
+      }
+    }
     // Only people who may change the project see the webhook secret.
     const canWrite = catalog.length > 0
     return ctx.inertia.render('projects/show', {
@@ -133,6 +153,19 @@ export default class ProjectsController {
       deployments: deployments.map((d) => presentDeployment(d, numbers.get(d.buildId) ?? null)),
       // Names only: values are secrets and never sent to the browser.
       envVars: envVars.map((v) => ({ environment: v.environment, key: v.key })),
+      processes: processes.map((p) => ({ id: p.id, name: p.name, command: p.argv.join(' ') })),
+      cronJobs: cronJobs.map((c) => ({
+        id: c.id,
+        name: c.name,
+        schedule: c.schedule,
+        command: c.argv.join(' '),
+        enabled: !!c.enabled,
+        timeoutSeconds: c.timeoutSeconds,
+        lastRunAt: c.lastRunAt?.toISO() ?? null,
+        lastStatus: c.lastStatus,
+        lastOperationId: c.lastOperationId,
+        nextRunAt: c.enabled ? next(c.schedule) : null,
+      })),
       webhook: {
         url: `${env.get('APP_URL').replace(/\/$/, '')}/hooks/git/${project.id}`,
         secret: canWrite ? project.revealWebhookSecret() : null,

@@ -69,3 +69,7 @@ reports within 3 working days.
   variables are encrypted at rest, reach Docker through a short-lived mode-0600 env file
   (not the command line), and their values are never sent to the browser. Containers run
   with `no-new-privileges`, and the agent only manages containers it created (`ra-*`).
+- Runtimes (module M9): every app container gets a pids limit and optional memory and CPU
+  limits. Worker and cron commands are argv lists split without a shell (no globbing,
+  pipes or variable expansion). Health checks only call loopback, follow no redirects and
+  use no proxy. Cron runs are operations, recorded in the audit trail.

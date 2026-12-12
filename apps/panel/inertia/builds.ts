@@ -30,7 +30,25 @@ export type ProjectView = {
   previewDomain: string | null
   containerPort: number | null
   autoDeploy: boolean
+  healthPath: string | null
+  memoryMb: number | null
+  cpus: number | null
   createdAt: string
+}
+
+export type ProcessView = { id: number; name: string; command: string }
+
+export type CronJobView = {
+  id: number
+  name: string
+  schedule: string
+  command: string
+  enabled: boolean
+  timeoutSeconds: number
+  lastRunAt: string | null
+  lastStatus: string | null
+  lastOperationId: string | null
+  nextRunAt: string | null
 }
 
 export type DeploymentView = {

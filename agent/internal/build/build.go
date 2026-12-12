@@ -260,6 +260,10 @@ func Detect(dir string) (*Plan, error) {
 	if fileExists(filepath.Join(dir, "Dockerfile")) {
 		return &Plan{Framework: "dockerfile"}, nil
 	}
+	// PHP before Node: Laravel apps usually have a package.json for assets too.
+	if fileExists(filepath.Join(dir, "composer.json")) || fileExists(filepath.Join(dir, "index.php")) {
+		return phpPlan(dir), nil
+	}
 	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
 		return nodePlan(dir, raw)
 	}
@@ -315,9 +319,68 @@ func nodePlan(dir string, raw []byte) (*Plan, error) {
 
 // Images are pinned to major versions; updates arrive with RootAdmin releases.
 const (
-	nodeImage  = "node:24-alpine"
-	caddyImage = "caddy:2-alpine"
+	nodeImage     = "node:24-alpine"
+	caddyImage    = "caddy:2-alpine"
+	composerImage = "composer:2"
+	// FrankenPHP: PHP inside Caddy, one small container, no separate nginx or FPM.
+	phpImage = "dunglas/frankenphp:1-php8.4-alpine"
 )
+
+// phpPlan serves PHP and Laravel apps with FrankenPHP on port 8080.
+func phpPlan(dir string) *Plan {
+	laravel := fileExists(filepath.Join(dir, "artisan"))
+	composer := fileExists(filepath.Join(dir, "composer.json"))
+	root := "/app"
+	if fileExists(filepath.Join(dir, "public", "index.php")) {
+		root = "/app/public"
+	}
+	assets := false
+	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+		var p pkgJSON
+		if json.Unmarshal(raw, &p) == nil {
+			_, assets = p.Scripts["build"]
+		}
+	}
+	install := "npm install --no-audit --no-fund"
+	if fileExists(filepath.Join(dir, "package-lock.json")) {
+		install = "npm ci --no-audit --no-fund"
+	}
+
+	var b strings.Builder
+	src := "."
+	if composer {
+		b.WriteString("FROM " + composerImage + " AS vendor\nWORKDIR /app\n" +
+			"COPY composer.json composer.lock* ./\n" +
+			"RUN composer install --no-dev --no-interaction --no-scripts --prefer-dist --no-autoloader --ignore-platform-reqs\n" +
+			"COPY . .\n" +
+			"RUN composer dump-autoload --optimize --no-dev --no-scripts\n\n")
+	}
+	if assets {
+		b.WriteString("FROM " + nodeImage + " AS assets\nWORKDIR /app\n" +
+			"COPY package*.json ./\nRUN " + install + "\nCOPY . .\nRUN npm run build\n\n")
+	}
+	b.WriteString("FROM " + phpImage + "\n" +
+		"ENV SERVER_NAME=:8080 SERVER_ROOT=" + root + "\n" +
+		"WORKDIR /app\n")
+	if composer {
+		b.WriteString("COPY --from=vendor /app /app\n")
+	} else {
+		b.WriteString("COPY " + src + " /app\n")
+	}
+	if assets {
+		b.WriteString("COPY --from=assets /app/public /app/public\n")
+	}
+	if laravel {
+		b.WriteString("RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \\\n" +
+			"  && chown -R www-data:www-data storage bootstrap/cache\n")
+	}
+	b.WriteString("EXPOSE 8080\n")
+	fw := "php"
+	if laravel {
+		fw = "laravel"
+	}
+	return &Plan{Framework: fw, Dockerfile: b.String()}
+}
 
 func nodeDockerfile(install, build, cmd string) string {
 	return `FROM ` + nodeImage + `

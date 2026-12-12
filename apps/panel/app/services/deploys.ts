@@ -5,6 +5,7 @@ import type Build from '#models/build'
 import Deployment from '#models/deployment'
 import Domain from '#models/domain'
 import EnvVar from '#models/env_var'
+import Process from '#models/process'
 import type Project from '#models/project'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
@@ -44,7 +45,18 @@ export function hostnameFor(project: Project, environment: Environment, branch: 
 
 export function containerPortFor(project: Project, build: Build) {
   if (project.containerPort) return project.containerPort
-  return build.framework?.startsWith('static') ? 8080 : 3000
+  const fw = build.framework ?? ''
+  return fw.startsWith('static') || fw === 'php' || fw === 'laravel' ? 8080 : 3000
+}
+
+/** Resource limits sent to the agent for every container of a project (M9). */
+export function limitsFor(project: Project) {
+  return { memoryMb: project.memoryMb ?? 0, cpus: Number(project.cpus ?? 0) }
+}
+
+/** Names of all containers of a deployment: the web container and its workers. */
+export function containersOf(d: Deployment): string[] {
+  return [d.container, ...(d.workers ? (JSON.parse(d.workers) as string[]) : [])]
 }
 
 /** Lowest host port on the server not used by a live deployment. */
@@ -59,11 +71,11 @@ async function allocatePort(serverId: string) {
   throw new Error('No free ports left on this server for new deployments')
 }
 
-async function envFor(project: Project, environment: Environment, containerPort: number) {
+export async function envFor(project: Project, environment: Environment, containerPort: number) {
   const vars = await EnvVar.query()
     .where('project_id', project.id)
     .where('environment', environment)
-  const env: Record<string, string> = { PORT: String(containerPort) }
+  const env: Record<string, string> = containerPort ? { PORT: String(containerPort) } : {}
   for (const v of vars) env[v.key] = v.revealValue()
   return env
 }
@@ -161,6 +173,12 @@ export async function deploy(
     return error
   }
 
+  const env = await envFor(project, environment, containerPort)
+  const labels = {
+    'rootadmin.project': project.id,
+    'rootadmin.deployment': deployment.id,
+    'rootadmin.environment': environment,
+  }
   try {
     await runOnServer(
       project.serverId,
@@ -170,12 +188,10 @@ export async function deploy(
         image: build.image,
         port: deployment.port,
         containerPort,
-        env: await envFor(project, environment, containerPort),
-        labels: {
-          'rootadmin.project': project.id,
-          'rootadmin.deployment': deployment.id,
-          'rootadmin.environment': environment,
-        },
+        env,
+        labels,
+        healthPath: project.healthPath ?? '',
+        limits: limitsFor(project),
       },
       operationId,
       DEPLOY_TIMEOUT_MS
@@ -184,11 +200,50 @@ export async function deploy(
     throw await fail(error)
   }
 
+  // Workers (production only) start before traffic moves, so a broken
+  // worker fails the deploy and the live version keeps running.
+  const workers: string[] = []
+  if (environment === 'production') {
+    const processes = await Process.query().where('project_id', project.id).orderBy('name')
+    for (const proc of processes) {
+      const name = `${deployment.container}-w-${proc.name}`
+      try {
+        await runOnServer(
+          project.serverId,
+          'container.run',
+          {
+            name,
+            image: build.image,
+            port: 0,
+            containerPort: 0,
+            worker: true,
+            command: proc.argv,
+            env,
+            labels: { ...labels, 'rootadmin.process': proc.name },
+            limits: limitsFor(project),
+          },
+          operationId,
+          DEPLOY_TIMEOUT_MS
+        )
+        workers.push(name)
+      } catch (error) {
+        for (const n of [deployment.container, ...workers]) {
+          await removeContainer(project.serverId, n, operationId)
+        }
+        throw await fail(new Error(`Worker "${proc.name}": ${(error as Error).message}`))
+      }
+    }
+    deployment.workers = JSON.stringify(workers)
+    await deployment.save()
+  }
+
   if (hostname) {
     try {
       await route(project, hostname, deployment.port, operationId)
     } catch (error) {
-      await removeContainer(project.serverId, deployment.container, operationId)
+      for (const n of containersOf(deployment)) {
+        await removeContainer(project.serverId, n, operationId)
+      }
       throw await fail(error)
     }
   }
@@ -201,7 +256,7 @@ export async function deploy(
     .where('status', 'active')
     .whereNot('id', deployment.id)
   for (const old of previous) {
-    await removeContainer(old.serverId, old.container, operationId)
+    for (const n of containersOf(old)) await removeContainer(old.serverId, n, operationId)
     old.merge({ status: 'superseded', finishedAt: DateTime.now() })
     await old.save()
   }
@@ -231,7 +286,7 @@ export async function undeploy(
     await applyEdge(project.serverId, operationId)
   }
   for (const d of live) {
-    await removeContainer(d.serverId, d.container, operationId)
+    for (const n of containersOf(d)) await removeContainer(d.serverId, n, operationId)
     d.merge({ status: 'stopped', finishedAt: DateTime.now() })
     await d.save()
   }

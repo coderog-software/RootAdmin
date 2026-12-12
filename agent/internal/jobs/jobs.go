@@ -182,6 +182,23 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		}
 		return res, nil
 
+	case "container.once":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a container.OnceArgs
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		res, err := r.Containers.RunOnce(ctx, a, log)
+		if err != nil {
+			fmt.Fprintf(log, "==> Failed: %v\n", err)
+			return nil, err
+		}
+		return res, nil
+
 	case "container.remove":
 		if !r.Config.BuildsEnabled() {
 			return nil, errBuildsOff

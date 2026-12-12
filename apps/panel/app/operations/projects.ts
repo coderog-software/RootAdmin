@@ -289,6 +289,14 @@ defineOperation({
     previewDomain: vineHostname().nullable().optional(),
     containerPort: vine.number().withoutDecimals().min(1).max(65535).nullable().optional(),
     autoDeploy: vine.boolean().optional(),
+    healthPath: vine
+      .string()
+      .trim()
+      .regex(/^\/[A-Za-z0-9._~/%-]{0,200}$/)
+      .nullable()
+      .optional(),
+    memoryMb: vine.number().withoutDecimals().min(32).max(1048576).nullable().optional(),
+    cpus: vine.number().min(0.05).max(256).nullable().optional(),
   }),
   fields: [
     { name: 'projectId', label: 'Project id', type: 'text' },
@@ -296,6 +304,9 @@ defineOperation({
     { name: 'previewDomain', label: 'Preview domain', type: 'text', optional: true },
     { name: 'containerPort', label: 'Container port', type: 'text', optional: true },
     { name: 'autoDeploy', label: 'Deploy on push', type: 'boolean', optional: true },
+    { name: 'healthPath', label: 'Health check path', type: 'text', optional: true },
+    { name: 'memoryMb', label: 'Memory limit (MB)', type: 'text', optional: true },
+    { name: 'cpus', label: 'CPU limit (cores)', type: 'text', optional: true },
   ],
   idempotent: true,
   async run(
@@ -305,6 +316,9 @@ defineOperation({
       previewDomain?: string | null
       containerPort?: number | null
       autoDeploy?: boolean
+      healthPath?: string | null
+      memoryMb?: number | null
+      cpus?: number | null
     },
     _ctx
   ) {
@@ -314,8 +328,14 @@ defineOperation({
     if (input.previewDomain !== undefined) project.previewDomain = input.previewDomain
     if (input.containerPort !== undefined) project.containerPort = input.containerPort
     if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy
+    if (input.healthPath !== undefined) project.healthPath = input.healthPath
+    if (input.memoryMb !== undefined) project.memoryMb = input.memoryMb
+    if (input.cpus !== undefined) project.cpus = input.cpus
     await project.save()
     return {
+      healthPath: project.healthPath,
+      memoryMb: project.memoryMb,
+      cpus: project.cpus,
       productionDomain: project.productionDomain,
       previewDomain: project.previewDomain,
       containerPort: project.containerPort,
