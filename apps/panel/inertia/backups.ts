@@ -26,7 +26,7 @@ export type TargetView = {
 
 export type ScheduleView = {
   id: string
-  addonId: string
+  addonId: string | null
   addonName: string
   targetId: string
   targetName: string

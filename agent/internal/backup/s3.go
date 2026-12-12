@@ -227,16 +227,34 @@ func (s *S3) ok(res *http.Response, err error) error {
 
 // Put uploads everything read from r as one object, in parts.
 func (s *S3) Put(ctx context.Context, key string, r io.Reader) error {
+	return s.PutObject(ctx, key, r, "")
+}
+
+func typeHeader(contentType string) map[string]string {
+	if contentType == "" {
+		return nil
+	}
+	return map[string]string{"content-type": contentType}
+}
+
+// PutBytes uploads a small object in one request.
+func (s *S3) PutBytes(ctx context.Context, key string, body []byte, contentType string) error {
+	return s.ok(s.do(ctx, http.MethodPut, key, nil, body, typeHeader(contentType)))
+}
+
+// PutObject uploads everything read from r as one object, in parts when it
+// is larger than the part size.
+func (s *S3) PutObject(ctx context.Context, key string, r io.Reader, contentType string) error {
 	size := s.partSize()
 	first := make([]byte, size)
 	n, err := io.ReadFull(r, first)
 	if err == io.EOF || err == io.ErrUnexpectedEOF {
-		return s.ok(s.do(ctx, http.MethodPut, key, nil, first[:n], nil))
+		return s.PutBytes(ctx, key, first[:n], contentType)
 	}
 	if err != nil {
 		return err
 	}
-	res, err := s.do(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, nil, nil)
+	res, err := s.do(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, nil, typeHeader(contentType))
 	if err != nil {
 		return err
 	}
@@ -306,6 +324,55 @@ func (s *S3) Put(ctx context.Context, key string, r io.Reader) error {
 		return abort(fmt.Errorf("S3 could not complete the upload (HTTP %d)", res.StatusCode))
 	}
 	return nil
+}
+
+// Object is one entry of a bucket listing.
+type Object struct {
+	Key  string `xml:"Key"`
+	Size int64  `xml:"Size"`
+}
+
+// List calls fn for every object in the bucket, in key order.
+func (s *S3) List(ctx context.Context, fn func(Object) error) error {
+	token := ""
+	for page := 0; ; page++ {
+		if page > 100000 {
+			return errors.New("bucket listing did not end")
+		}
+		q := url.Values{"list-type": {"2"}, "max-keys": {"1000"}}
+		if token != "" {
+			q.Set("continuation-token", token)
+		}
+		res, err := s.do(ctx, http.MethodGet, "", q, nil, nil)
+		if err != nil {
+			return err
+		}
+		if res.StatusCode != http.StatusOK {
+			return s3Error(res)
+		}
+		var out struct {
+			Contents    []Object `xml:"Contents"`
+			IsTruncated bool     `xml:"IsTruncated"`
+			Next        string   `xml:"NextContinuationToken"`
+		}
+		err = xml.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&out)
+		res.Body.Close()
+		if err != nil {
+			return fmt.Errorf("could not read the bucket listing: %w", err)
+		}
+		for _, o := range out.Contents {
+			if err := fn(o); err != nil {
+				return err
+			}
+		}
+		if !out.IsTruncated {
+			return nil
+		}
+		if out.Next == "" || out.Next == token {
+			return errors.New("bucket listing has no continuation token")
+		}
+		token = out.Next
+	}
 }
 
 // Get opens an object for reading.

@@ -211,7 +211,7 @@ export class BackupScheduleSchema extends BaseModel {
   static $columns = ['addonId', 'createdAt', 'createdById', 'enabled', 'id', 'keep', 'lastOperationId', 'lastRunAt', 'schedule', 'targetId', 'updatedAt'] as const
   $columns = BackupScheduleSchema.$columns
   @column()
-  declare addonId: string
+  declare addonId: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
@@ -295,7 +295,7 @@ export class BackupSchema extends BaseModel {
   @column()
   declare scheduleId: string | null
   @column()
-  declare serverId: string
+  declare serverId: string | null
   @column({ columnName: 'sha256' })
   declare sha256: string | null
   @column()

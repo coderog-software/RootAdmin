@@ -209,10 +209,12 @@ test.group('Backups', (group) => {
       .firstOrFail()
     assert.include(last.error!, 'connection refused')
 
-    // S3 storage add-ons cannot be backed up yet.
-    const s3 = await addon(serverId, 's3', 'files')
-    const refused = await run('backup.run', { addonId: s3.id, targetId: target.id }, member)
-    assert.include(refused.operation.error!, 'not supported')
+    // A stopped add-on cannot be backed up.
+    const stopped = await addon(serverId, 'postgres', 'old-db')
+    stopped.status = 'stopped'
+    await stopped.save()
+    const refused = await run('backup.run', { addonId: stopped.id, targetId: target.id }, member)
+    assert.include(refused.operation.error!, 'not running')
   })
 
   test('schedules run once per minute and keep only the newest backups', async ({ assert }) => {
@@ -327,5 +329,36 @@ test.group('Backups', (group) => {
     assert.equal(del.jobs[0].kind, 'backup.delete')
     const gone = await Backup.findOrFail(backupId)
     assert.equal(gone.status, 'deleted')
+  })
+})
+
+test.group('Backups of storage add-ons', (group) => {
+  group.each.setup(() => testUtils.db().withGlobalTransaction())
+
+  test("send the bucket's own keys so the agent can read it", async ({ assert }) => {
+    const admin = await user('admin')
+    const { serverId, token } = await enrolled('st-1')
+    const media = await addon(serverId, 's3', 'media')
+    media.merge({ database: 'media', port: 3900 })
+    media.setSecrets({ accessKey: 'GKmedia123', secretKey: 'media-secret-xyz' })
+    await media.save()
+    const target = await s3Target(admin)
+    const { operation, jobs } = await run(
+      'backup.run',
+      { addonId: media.id, targetId: target.id },
+      admin,
+      token,
+      [created()]
+    )
+    assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    assert.equal(jobs[0].args.kind, 's3')
+    assert.deepEqual(jobs[0].args.source, {
+      region: 'garage',
+      bucket: 'media',
+      accessKey: 'GKmedia123',
+      secretKey: 'media-secret-xyz',
+    })
+    const stored = await db.from('server_jobs').where('id', jobs[0].id).first()
+    assert.notInclude(stored.args, 'media-secret-xyz')
   })
 })

@@ -6,6 +6,7 @@ import Server from '#models/server'
 import { actorFrom } from '#services/actor'
 import { audit } from '#services/audit_log'
 import { canBackUp, describeTarget } from '#services/backups'
+import { PANEL_NAME } from '#services/panel_backup'
 import { nextRun } from '#services/cron'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
@@ -54,7 +55,7 @@ export function presentSchedule(
   return {
     id: s.id,
     addonId: s.addonId,
-    addonName: addonNames.get(s.addonId) ?? 'Unknown',
+    addonName: s.addonId ? (addonNames.get(s.addonId) ?? 'Unknown') : PANEL_NAME,
     targetId: s.targetId,
     targetName: names.get(s.targetId) ?? 'Unknown',
     schedule: s.schedule,

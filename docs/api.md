@@ -109,11 +109,17 @@ pageviews, visitors, paths, referrers, samples}]}`, at most 100 buckets per call
 
 Operations with the `backups:write` scope: `backup.target.set`, `backup.target.remove`
 (admin), `backup.target.test`, `backup.run`, `backup.schedule.set`,
-`backup.schedule.remove`, `backup.restore` and `backup.delete` (admin). Targets are
-`s3` (any S3-compatible endpoint) or `local` (the add-on's server disk). Supported add-on
-kinds: postgres, mysql, mariadb, redis, valkey. The alert event `backup.failed` fires when
-a backup fails.
+`backup.schedule.remove`, `backup.restore` and `backup.delete` (admin), plus
+`backup.panel.run`, `backup.panel.schedule.set` and `backup.panel.schedule.remove` (admin)
+for the panel's own database. Targets are `s3` (any S3-compatible endpoint) or `local`
+(the add-on's server disk, or the panel host for panel backups). Supported add-on kinds:
+postgres, mysql, mariadb, redis, valkey and s3 (every object in the bucket). The alert
+event `backup.failed` fires when a backup fails.
 
 Backups are files in the RootAdmin backup format (see ADR 0015). To open one without the
 panel, reveal the target's key on the Backups page and run
-`rootadmin-agent decrypt-backup --key-file key.txt < backup.rab | gunzip > dump`.
+`rootadmin-agent decrypt-backup --key-file key.txt < backup.rab | gunzip > dump`, or on the
+panel host `node ace backup:decrypt --in backup.rab --out dump --key-file key.txt`.
+
+To restore the panel itself: stop it, decrypt the panel backup to `tmp/db.sqlite3`
+(keep the old file aside), and start it again with the same `APP_KEY`.
