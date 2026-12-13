@@ -163,6 +163,21 @@ function background(work: Promise<unknown>) {
   pending.add(p)
 }
 
+/**
+ * Runbooks listening to a rule (M14). Imported lazily: runbooks start
+ * operations, and operations import this module.
+ */
+async function startRunbooks(
+  ruleId: string,
+  event: string,
+  subject: string,
+  serverId: string | null,
+  message: string
+) {
+  const { contextFromAlert, onAlert } = await import('#services/runbooks')
+  await onAlert(ruleId, contextFromAlert(event, subject, serverId, message))
+}
+
 /** Rules for an event that apply to a server (rules without a server apply to all). */
 async function rulesFor(event: AlertEventName, serverId: string | null) {
   const rules = await AlertRule.query().where('event', event).where('enabled', true)
@@ -196,6 +211,7 @@ export async function report(
     } else {
       await AlertState.create({ ruleId: rule.id, subject, firing: true, changedAt: DateTime.now() })
     }
+    if (verdict.firing) await startRunbooks(rule.id, event, subject, serverId, verdict.message)
     const channel = await AlertChannel.find(rule.channelId)
     if (!channel?.enabled) continue
     const notice: Notice = {
@@ -217,6 +233,7 @@ export async function emit(
 ) {
   try {
     for (const rule of await rulesFor(event, serverId)) {
+      await startRunbooks(rule.id, event, subject, serverId, message)
       const channel = await AlertChannel.find(rule.channelId)
       if (!channel?.enabled) continue
       background(send(rule, channel, { event, subject, state: 'firing', message }))

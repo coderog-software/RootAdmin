@@ -386,6 +386,12 @@ const routes = {
     tokens: [[0,"approvals"]],
     types: placeholder as Registry['approvals.index']['types'],
   },
+  'runbooks.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/runbooks',
+    tokens: [[0,"runbooks"]],
+    types: placeholder as Registry['runbooks.index']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',

@@ -145,3 +145,13 @@ the allow-list, or past the daily limit, is refused with `403`/a tool error; one
 `autoRunMaxRisk` (and every critical one) is created as `awaiting_approval`. MCP
 `tools/list` only lists what the policy allows. Admins approve or reject waiting requests
 on the Approvals page or with `POST /operations/:id/approve|reject` in the web UI.
+
+## Runbooks (M14)
+
+`runbook.set` (admin, `team:admin`, high risk) takes `{runbookId?, name, description?,
+runAsId, steps: [{operation, input}], trigger: "manual" | "schedule" | "alert",
+schedule?, alertRuleId?, cooldownMinutes?, enabled}`. `runbook.remove` takes `{runbookId}`
+and `runbook.run` takes `{runbookId}` and returns `{runId, status, error}`. Each step is
+requested as the runs-as account, so its role, scopes and agent policy apply; inputs may
+use `{{serverId}}`, `{{projectId}}`, `{{addonId}}`, `{{checkId}}`, `{{event}}`,
+`{{subject}}` and `{{message}}`, filled from the alert that started the run.

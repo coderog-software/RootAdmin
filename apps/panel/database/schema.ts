@@ -791,6 +791,64 @@ export class RequestTopSchema extends BaseModel {
   declare value: string
 }
 
+export class RunbookRunSchema extends BaseModel {
+  static $columns = ['context', 'error', 'finishedAt', 'id', 'operationIds', 'runbookId', 'startedAt', 'status', 'step', 'trigger'] as const
+  $columns = RunbookRunSchema.$columns
+  @column()
+  declare context: string | null
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare operationIds: string
+  @column()
+  declare runbookId: string
+  @column.dateTime()
+  declare startedAt: DateTime
+  @column()
+  declare status: string
+  @column()
+  declare step: number
+  @column()
+  declare trigger: string
+}
+
+export class RunbookSchema extends BaseModel {
+  static $columns = ['alertRuleId', 'cooldownMinutes', 'createdAt', 'createdById', 'description', 'enabled', 'id', 'lastRunAt', 'name', 'runAsId', 'schedule', 'steps', 'trigger', 'updatedAt'] as const
+  $columns = RunbookSchema.$columns
+  @column()
+  declare alertRuleId: string | null
+  @column()
+  declare cooldownMinutes: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare description: string | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare runAsId: number
+  @column()
+  declare schedule: string | null
+  @column()
+  declare steps: string
+  @column()
+  declare trigger: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class ServerJobSchema extends BaseModel {
   static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'log', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
   $columns = ServerJobSchema.$columns

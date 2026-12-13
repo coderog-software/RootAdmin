@@ -23,6 +23,7 @@ export const controllers = {
   Monitoring: () => import('#controllers/monitoring_controller'),
   Operations: () => import('#controllers/operations_controller'),
   Projects: () => import('#controllers/projects_controller'),
+  Runbooks: () => import('#controllers/runbooks_controller'),
   Servers: () => import('#controllers/servers_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {

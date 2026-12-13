@@ -8,6 +8,7 @@ import { systemActor } from '#services/actor'
 import { cronMatches, parseCron } from '#services/cron'
 import { checkOffline, prune } from '#services/metrics'
 import { runDue } from '#services/uptime'
+import { runScheduled, sweep } from '#services/runbooks'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -71,8 +72,21 @@ class Scheduler {
       logger.error({ err: error }, 'scheduler tick failed')
     }
     started += await this.backups(minute, since)
+    started += await this.runbooks(minute)
     await this.monitor(now)
     return started
+  }
+
+  /** Runbooks (M14): start the ones due now, and catch up on runs in progress. */
+  async runbooks(minute: Date) {
+    try {
+      const started = await runScheduled(minute)
+      await sweep()
+      return started
+    } catch (error) {
+      logger.error({ err: error }, 'runbook scheduling failed')
+      return 0
+    }
   }
 
   /** Scheduled backups (M12): one backup.run operation per due schedule. */

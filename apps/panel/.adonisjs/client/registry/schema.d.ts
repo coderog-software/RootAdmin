@@ -827,6 +827,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/approvals_controller').default['index']>>>
     }
   }
+  'runbooks.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/runbooks'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'

@@ -116,6 +116,9 @@ export interface ApiDefinition {
   approvals: {
     index: typeof routes['approvals.index']
   }
+  runbooks: {
+    index: typeof routes['runbooks.index']
+  }
   api: {
     me: typeof routes['api.me']
     operations: {

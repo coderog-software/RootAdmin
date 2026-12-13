@@ -9,5 +9,6 @@ import '#app/operations/monitoring'
 import '#app/operations/backups'
 import '#app/operations/copilot'
 import '#app/operations/agents'
+import '#app/operations/runbooks'
 
 export { operations, describe } from '#app/operations/registry'

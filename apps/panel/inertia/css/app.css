@@ -133,3 +133,12 @@
 .ra-allow-group legend { padding: 0; margin-bottom: 4px; text-transform: capitalize; }
 .ra-allow-item { display: flex; align-items: center; }
 .ra-allow-item .ra-truncate { flex: 1; }
+.ra-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ra-step-edit { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--cr-r-md); background: var(--cr-bg-muted); }
+.ra-step-input { height: auto; min-height: 84px; padding: 8px 10px; font-size: var(--cr-fs-sm); resize: vertical; }
+.ra-add-step { flex-wrap: nowrap; }
+.ra-add-step .cr-select { flex: 1; min-width: 0; }
+
+.ra-step-op {
+  margin-left: 0.5rem;
+}
