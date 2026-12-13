@@ -392,6 +392,12 @@ const routes = {
     tokens: [[0,"runbooks"]],
     types: placeholder as Registry['runbooks.index']['types'],
   },
+  'mcp_servers.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/mcp-tools',
+    tokens: [[0,"mcp-tools"]],
+    types: placeholder as Registry['mcp_servers.index']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',

@@ -20,6 +20,7 @@ export const controllers = {
   GitHooks: () => import('#controllers/git_hooks_controller'),
   Invites: () => import('#controllers/invites_controller'),
   Mcp: () => import('#controllers/mcp_controller'),
+  McpServers: () => import('#controllers/mcp_servers_controller'),
   Monitoring: () => import('#controllers/monitoring_controller'),
   Operations: () => import('#controllers/operations_controller'),
   Projects: () => import('#controllers/projects_controller'),

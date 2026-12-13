@@ -213,6 +213,7 @@ router
           .where('id', router.matchers.number())
         router.get('/approvals', [controllers.Approvals, 'index']).as('approvals.index')
         router.get('/runbooks', [controllers.Runbooks, 'index']).as('runbooks.index')
+        router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
           .post('/agents/:id/tokens', [controllers.Agents, 'issueToken'])

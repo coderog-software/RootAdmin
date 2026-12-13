@@ -56,10 +56,11 @@ const ruleName = (id: string | null) =>
 /** A starting input for an operation: its non-secret fields, empty. */
 function template(name: string) {
   const def = byName.value.get(name)
-  const out: Record<string, string | boolean> = {}
+  const out: Record<string, string | boolean | Record<string, never>> = {}
   for (const f of def?.fields ?? []) {
     if (f.sensitive) continue
     if (f.type === 'boolean') out[f.name] = false
+    else if (f.type === 'json') out[f.name] = {}
     else if (f.name === 'serverId' || f.type === 'server') out[f.name] = '{{serverId}}'
     else if (f.name === 'projectId') out[f.name] = '{{projectId}}'
     else if (f.name === 'addonId') out[f.name] = '{{addonId}}'

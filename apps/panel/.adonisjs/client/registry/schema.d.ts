@@ -840,6 +840,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
     }
   }
+  'mcp_servers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/mcp-tools'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'

@@ -155,3 +155,14 @@ and `runbook.run` takes `{runbookId}` and returns `{runId, status, error}`. Each
 requested as the runs-as account, so its role, scopes and agent policy apply; inputs may
 use `{{serverId}}`, `{{projectId}}`, `{{addonId}}`, `{{checkId}}`, `{{event}}`,
 `{{subject}}` and `{{message}}`, filled from the alert that started the run.
+
+## Outside tools over MCP (M14)
+
+Admins connect outside MCP servers with `mcp.server.set` (`{serverId?, name, url,
+token?, clearToken?, enabled}`), list their tools again with `mcp.server.refresh` and
+remove them with `mcp.server.remove`. `mcp.tool.set` (`{serverId, tool, enabled}`)
+turns one tool on, approving it exactly as it is described now. `mcp.tool.call`
+(`{serverId, tool, arguments?}`, scope `tools:call`, high risk) calls it and returns
+`{server, tool, text, structured?}`. A tool whose description or input changed since it
+was turned on is refused until an admin approves it again. Over MCP, `list_outside_tools`
+lists what may be called.

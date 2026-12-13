@@ -9,8 +9,8 @@ export type Risk = (typeof risks)[number]
 export interface FieldSpec {
   name: string
   label: string
-  /** `server` renders a picker of enrolled servers. */
-  type: 'boolean' | 'text' | 'select' | 'server'
+  /** `server` renders a picker of enrolled servers; `json` takes a JSON object. */
+  type: 'boolean' | 'text' | 'select' | 'server' | 'json'
   options?: readonly string[]
   help?: string
   sensitive?: boolean
@@ -90,6 +90,7 @@ export function inputSchema(def: OperationDefinition) {
   for (const f of def.fields) {
     const p: Record<string, string | string[]> = { description: f.help ?? f.label }
     if (f.type === 'boolean') p.type = 'boolean'
+    else if (f.type === 'json') p.type = 'object'
     else if (f.type === 'server') {
       p.type = 'string'
       p.format = 'uuid'

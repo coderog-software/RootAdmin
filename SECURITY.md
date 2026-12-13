@@ -117,3 +117,8 @@ reports within 3 working days.
   account (the admin who saved it or an AI agent, never another person), so roles,
   scopes, agent policies and approvals all apply. They cannot hold secrets or start other
   runbooks, and every step is checked when saved. See ADR 0018.
+- Outside MCP tools (module M14) are reached only through the SSRF-guarded HTTP client
+  (https, public addresses, no redirects, capped replies). Bearer tokens are encrypted.
+  Tools start off; an admin approves each one, and a tool that changes afterwards is
+  blocked until approved again. Every call is a high-risk operation, so agents wait for
+  approval by default. Tool output is treated as untrusted data. See ADR 0019.

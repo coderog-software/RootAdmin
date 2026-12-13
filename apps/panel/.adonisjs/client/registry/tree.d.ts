@@ -119,6 +119,9 @@ export interface ApiDefinition {
   runbooks: {
     index: typeof routes['runbooks.index']
   }
+  mcpServers: {
+    index: typeof routes['mcp_servers.index']
+  }
   api: {
     me: typeof routes['api.me']
     operations: {

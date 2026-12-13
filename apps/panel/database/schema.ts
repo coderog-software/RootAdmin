@@ -572,6 +572,37 @@ export class InviteSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class McpServerSchema extends BaseModel {
+  static $columns = ['approved', 'createdAt', 'createdById', 'enabled', 'id', 'lastError', 'lastSyncedAt', 'name', 'serverName', 'token', 'tools', 'updatedAt', 'url'] as const
+  $columns = McpServerSchema.$columns
+  @column()
+  declare approved: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastSyncedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare serverName: string | null
+  @column()
+  declare token: string | null
+  @column()
+  declare tools: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+}
+
 export class MetricSampleSchema extends BaseModel {
   static $columns = ['at', 'containers', 'cpu', 'diskPct', 'id', 'load1', 'memPct', 'serverId'] as const
   $columns = MetricSampleSchema.$columns
