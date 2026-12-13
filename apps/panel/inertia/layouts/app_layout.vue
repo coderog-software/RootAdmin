@@ -43,6 +43,12 @@ const navItems = computed(() =>
           label: 'Approvals',
           icon: 'inbox' as const,
         },
+        {
+          route: 'security.index',
+          href: '/security',
+          label: 'Security',
+          icon: 'lock' as const,
+        },
         { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
         {
           route: 'mcp_servers.index',

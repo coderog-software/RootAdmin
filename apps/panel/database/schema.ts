@@ -911,6 +911,27 @@ export class ServerJobSchema extends BaseModel {
   declare status: string
 }
 
+export class ServerSecuritySchema extends BaseModel {
+  static $columns = ['findings', 'firewallAppliedAt', 'firewallRules', 'report', 'scannedAt', 'score', 'serverId', 'updatedAt'] as const
+  $columns = ServerSecuritySchema.$columns
+  @column()
+  declare findings: string
+  @column.dateTime()
+  declare firewallAppliedAt: DateTime | null
+  @column()
+  declare firewallRules: string
+  @column()
+  declare report: string | null
+  @column.dateTime()
+  declare scannedAt: DateTime | null
+  @column()
+  declare score: number | null
+  @column({ isPrimary: true })
+  declare serverId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class ServerSchema extends BaseModel {
   static $columns = ['agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
   $columns = ServerSchema.$columns

@@ -25,6 +25,7 @@ export const controllers = {
   Operations: () => import('#controllers/operations_controller'),
   Projects: () => import('#controllers/projects_controller'),
   Runbooks: () => import('#controllers/runbooks_controller'),
+  Security: () => import('#controllers/security_controller'),
   Servers: () => import('#controllers/servers_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {

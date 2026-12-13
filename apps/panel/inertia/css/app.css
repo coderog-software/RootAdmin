@@ -165,3 +165,33 @@
 .ra-mcp-call {
   margin-top: 0.5rem;
 }
+
+.ra-finding {
+  border-top: 1px solid var(--cr-border);
+  padding-top: 0.75rem;
+}
+.ra-finding__text {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+.ra-fw-rule {
+  display: grid;
+  grid-template-columns: 6.5rem 6.5rem 5.5rem minmax(8rem, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+.ra-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+}
+.ra-kv dt {
+  color: var(--cr-text-secondary);
+}
+.ra-kv dd {
+  margin: 0;
+}
+.ra-row-selected td {
+  background: var(--cr-bg-hover);
+}

@@ -23,6 +23,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
+	"github.com/coderog-software/rootadmin/agent/internal/security"
 )
 
 // Job is one unit of work from the control plane.
@@ -51,6 +52,8 @@ type Runner struct {
 	Addons *addon.Manager
 	// Backups runs backup.* jobs (module M12).
 	Backups *backup.Manager
+	// Security reads the security posture and applies firewall rules (M15).
+	Security *security.Scanner
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -62,6 +65,8 @@ const BackupTimeout = 6 * time.Hour
 const BuildTimeout = 30 * time.Minute
 
 var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_admin_url in agent.json")
+
+var errFirewallOff = errors.New("firewall management is not enabled on this agent; set firewall.enabled in agent.json")
 
 var errBuildsOff = errors.New("builds and deploys are not enabled on this agent; set builds.enabled in agent.json")
 
@@ -102,6 +107,7 @@ func NewRunner(cfg *config.Config) *Runner {
 			Dir:  filepath.Join(cfg.DataDir, "addons"),
 			Dial: container.TCPDial,
 		},
+		Security: &security.Scanner{Exec: security.Exec(systemExec), Exists: security.FileExists},
 		Backups: &backup.Manager{
 			Pipe: backup.SystemPipe,
 			Exec: container.Exec(systemExec),
@@ -314,6 +320,23 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return r.Backups.Delete(ctx, a)
 		}
 		return r.Backups.Test(ctx, a)
+
+	case "security.scan":
+		return r.Security.Scan(ctx, r.Now()), nil
+
+	case "firewall.apply":
+		if !r.Config.FirewallEnabled() {
+			return nil, errFirewallOff
+		}
+		var a struct {
+			Rules []security.Rule `json:"rules"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		return r.Security.Apply(ctx, a.Rules)
 
 	case "edge.status":
 		if r.Config.Edge == nil {

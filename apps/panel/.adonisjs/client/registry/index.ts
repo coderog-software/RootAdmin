@@ -398,6 +398,12 @@ const routes = {
     tokens: [[0,"mcp-tools"]],
     types: placeholder as Registry['mcp_servers.index']['types'],
   },
+  'security.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/security',
+    tokens: [[0,"security"]],
+    types: placeholder as Registry['security.index']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',

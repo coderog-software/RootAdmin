@@ -103,3 +103,24 @@ func TestBuildNeedsBuildsEnabled(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestFirewallNeedsOptIn(t *testing.T) {
+	r, _ := runner()
+	called := false
+	r.Security.Exec = func(_ context.Context, name string, args ...string) (string, int, error) {
+		called = true
+		return "", 0, nil
+	}
+	args, _ := json.Marshal(map[string]any{"rules": []any{}})
+	if _, err := r.Run(context.Background(), Job{Kind: "firewall.apply", Args: args}); err == nil {
+		t.Fatal("firewall.apply must be refused unless firewall.enabled is set")
+	}
+	if called {
+		t.Error("no command may run when the firewall is not enabled")
+	}
+	r.Config.Firewall = &config.Firewall{Enabled: true}
+	bad, _ := json.Marshal(map[string]any{"rules": []any{}, "extra": 1})
+	if _, err := r.Run(context.Background(), Job{Kind: "firewall.apply", Args: bad}); err == nil {
+		t.Fatal("unknown arguments must be refused")
+	}
+}
