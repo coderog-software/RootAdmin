@@ -112,7 +112,9 @@ export async function runPanelBackup(target: BackupTarget, opts: RunOptions) {
     db.connection().dialect.name !== 'better-sqlite3' &&
     db.connection().dialect.name !== 'sqlite3'
   ) {
-    throw new Error('Panel backups support the built-in SQLite database only')
+    throw new Error(
+      "Panel backups cover the built-in SQLite database. On Postgres, back up with pg_dump or your provider's backups"
+    )
   }
   const backup = new Backup()
   backup.merge({

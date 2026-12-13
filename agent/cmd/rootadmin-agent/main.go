@@ -83,7 +83,7 @@ func run(log *slog.Logger, args []string) error {
 	log.Info("agent started", "version", version, "panel", cfg.ControlPlaneURL,
 		"server", creds.ServerID, "allowed_services", cfg.AllowedServices)
 	runner := jobs.NewRunner(cfg)
-	c := client.New(cfg.ControlPlaneURL, creds.Token, version)
+	c := client.New(cfg.ControlPlaneURL, creds.Token, version).WithFallbacks(cfg.FallbackURLs)
 	tlsm := &mtls.Manager{Config: cfg, Creds: creds, Client: c, Log: log}
 	if err := tlsm.Start(); err != nil {
 		return err
@@ -183,7 +183,7 @@ func enroll(log *slog.Logger, args []string) error {
 		if err := mtls.Save(cfg.DataDir, certPEM, keyPEM); err != nil {
 			return fmt.Errorf("save client certificate: %w", err)
 		}
-		creds.MTLSURL, creds.PanelPin = res.MTLS.URL, res.MTLS.Pin
+		creds.MTLSURL, creds.PanelPin = res.MTLS.Addr(), res.MTLS.Pin
 	}
 	if err := cfg.SaveCredentials(creds); err != nil {
 		return fmt.Errorf("save credentials: %w", err)

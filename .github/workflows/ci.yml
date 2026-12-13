@@ -27,6 +27,35 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  panel-postgres:
+    # Several panels share one Postgres (ADR 0029): run the whole suite on it too.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ra
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: rootadmin
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ra" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_CONNECTION: pg
+      DATABASE_URL: postgres://ra:test@127.0.0.1:5432/rootadmin
+      LIMITER_STORE: database
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: cp apps/panel/.env.example apps/panel/.env && cd apps/panel && node ace generate:key
+      - run: npm test
+
   agent:
     runs-on: ubuntu-24.04
     defaults:

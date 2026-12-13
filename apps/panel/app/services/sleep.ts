@@ -54,7 +54,13 @@ export async function idleDeployments(now = DateTime.now()) {
       .whereNotNull('hostname')
     for (const d of live) {
       const row = await db.from('request_stats').where('host', d.hostname!).max('at as at').first()
-      const last = row?.at ? DateTime.fromSQL(String(row.at), { zone: 'utc' }) : null
+      // SQLite returns text, Postgres a Date.
+      const at = row?.at
+      const last = at
+        ? at instanceof Date
+          ? DateTime.fromJSDate(at)
+          : DateTime.fromSQL(String(at), { zone: 'utc' })
+        : null
       const since = [
         last?.plus({ minutes: 1 + INGEST_GRACE_MINUTES }),
         d.finishedAt,

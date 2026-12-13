@@ -19,6 +19,9 @@ type Config struct {
 	// ControlPlaneURL is where the agent dials out to. The agent never
 	// listens on a network port; all traffic is outbound.
 	ControlPlaneURL string `json:"control_plane_url"`
+	// FallbackURLs are other panels sharing the same database (M16). When the
+	// current panel cannot be reached, the agent tries the next one.
+	FallbackURLs []string `json:"fallback_urls,omitempty"`
 	// DataDir holds the agent credential. Mode 0700.
 	DataDir string `json:"data_dir"`
 	// AllowedServices are the systemd units the control plane may restart.
@@ -144,16 +147,25 @@ func (c *Config) Validate() error {
 	if c.ControlPlaneURL == "" {
 		return errors.New("control_plane_url is required")
 	}
-	u, err := url.Parse(c.ControlPlaneURL)
-	if err != nil || u.Host == "" {
-		return fmt.Errorf("control_plane_url %q is not a valid URL", c.ControlPlaneURL)
+	if len(c.FallbackURLs) > 9 {
+		return errors.New("fallback_urls: at most 9")
 	}
-	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return fmt.Errorf("control_plane_url must use https (got %q)", u.Scheme)
-	}
-	if u.User != nil {
-		return errors.New("control_plane_url must not contain credentials")
+	for i, raw := range append([]string{c.ControlPlaneURL}, c.FallbackURLs...) {
+		name := "control_plane_url"
+		if i > 0 {
+			name = "fallback_urls"
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("%s %q is not a valid URL", name, raw)
+		}
+		local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
+		if u.Scheme != "https" && !(u.Scheme == "http" && local) {
+			return fmt.Errorf("%s must use https (got %q)", name, u.Scheme)
+		}
+		if u.User != nil {
+			return fmt.Errorf("%s must not contain credentials", name)
+		}
 	}
 	if c.Edge != nil {
 		if err := c.Edge.validate(); err != nil {

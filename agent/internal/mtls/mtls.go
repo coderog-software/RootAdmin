@@ -169,6 +169,14 @@ func (m *Manager) AfterHeartbeat(ctx context.Context, res client.HeartbeatResult
 		why = "switching to mutual TLS"
 	case m.Client.MutualTLS() && now.Add(RenewBefore).After(m.notAfter):
 		why = "renewing the client certificate"
+	case m.Client.MutualTLS() && res.MTLS != nil && res.MTLS.Pin == m.Creds.PanelPin && res.MTLS.Addr() != m.Creds.MTLSURL:
+		// The panels' addresses changed (one added or removed, M16): same key, new list.
+		if err := m.readdress(res.MTLS.Addr()); err != nil {
+			m.Log.Warn("updating the panel addresses failed", "err", err)
+		} else {
+			m.Log.Info("panel addresses updated", "panels", m.Creds.MTLSURL)
+		}
+		return
 	default:
 		return
 	}
@@ -178,6 +186,24 @@ func (m *Manager) AfterHeartbeat(ctx context.Context, res client.HeartbeatResult
 		return
 	}
 	m.Log.Info(why+": done", "panel", m.Creds.MTLSURL, "expires", m.notAfter.Format(time.DateOnly))
+}
+
+// readdress keeps the pinned identity and switches to a new address list.
+func (m *Manager) readdress(addr string) error {
+	cert, err := Load(m.Config.DataDir)
+	if err != nil {
+		return err
+	}
+	next := *m.Creds
+	next.MTLSURL = addr
+	if err := m.Client.UseMutualTLS(addr, cert, next.PanelPin); err != nil {
+		return err
+	}
+	if err := m.Config.SaveCredentials(&next); err != nil {
+		return err
+	}
+	*m.Creds = next
+	return nil
 }
 
 // rotate makes a new identity, has the panel pin it (over the current
@@ -195,7 +221,7 @@ func (m *Manager) rotate(ctx context.Context, now time.Time) error {
 		return err
 	}
 	next := *m.Creds
-	next.MTLSURL, next.PanelPin = offer.URL, offer.Pin
+	next.MTLSURL, next.PanelPin = offer.Addr(), offer.Pin
 	if err := m.Config.SaveCredentials(&next); err != nil {
 		return err
 	}
@@ -207,7 +233,7 @@ func (m *Manager) rotate(ctx context.Context, now time.Time) error {
 	if cert.Leaf, err = x509.ParseCertificate(cert.Certificate[0]); err != nil {
 		return err
 	}
-	if err := m.Client.UseMutualTLS(offer.URL, cert, offer.Pin); err != nil {
+	if err := m.Client.UseMutualTLS(offer.Addr(), cert, offer.Pin); err != nil {
 		return err
 	}
 	m.notAfter = cert.Leaf.NotAfter

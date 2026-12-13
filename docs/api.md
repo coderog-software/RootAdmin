@@ -236,3 +236,8 @@ or `project.scale`.
 deployments sleep after that many minutes without requests (5 to 10080; 0 turns it off and
 wakes what sleeps). `project.sleep` and `project.wake` (`{projectId, deploymentId?}`) do it
 now. Agents report a request on a sleeping hostname with `POST /agent/v1/wake` (`{host}`).
+
+Several panels (ADR 0029): set `DB_CONNECTION=pg`, `DATABASE_URL`, the same `APP_KEY` and
+`LIMITER_STORE=database` on every process. Only one process runs the scheduler at a time
+(lease in `panel_leases`). Agents list the other panels in `fallback_urls`. The built-in
+panel backup covers SQLite only; on Postgres, use `pg_dump`.

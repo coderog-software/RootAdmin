@@ -32,12 +32,27 @@ interface Identity {
 
 /** Where agents dial for mutual TLS, or null when the listener is off. */
 export function mtlsUrl(): string | null {
+  return mtlsUrls()[0] ?? null
+}
+
+/**
+ * Every panel's mutual TLS address. AGENT_MTLS_URL may list several, comma
+ * separated, when panels on several servers share one database (M16); agents
+ * try them in order.
+ */
+export function mtlsUrls(): string[] {
   const port = env.get('AGENT_MTLS_PORT')
-  if (!port) return null
+  if (!port) return []
   const explicit = env.get('AGENT_MTLS_URL')
-  if (explicit) return explicit.replace(/\/+$/, '')
+  if (explicit) {
+    return explicit
+      .split(',')
+      .map((u) => u.trim().replace(/\/+$/, ''))
+      .filter((u) => u.startsWith('https://'))
+      .slice(0, 10)
+  }
   const app = new URL(env.get('APP_URL'))
-  return `https://${app.hostname}:${port}`
+  return [`https://${app.hostname}:${port}`]
 }
 
 let cached: { cert: string; keyPem: string; pin: string } | null = null
@@ -55,8 +70,7 @@ export async function panelIdentity() {
       days: PANEL_CERT_DAYS,
     })
     const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string
-    id = { cert, key: encryption.encrypt(pem) }
-    await settings.set(IDENTITY_KEY, id)
+    id = await settings.add<Identity>(IDENTITY_KEY, { cert, key: encryption.encrypt(pem) })
   }
   const pem = encryption.decrypt<string>(id.key)
   if (!pem) throw new Error('The agent TLS key cannot be read with this APP_KEY')
@@ -70,7 +84,8 @@ export async function mtlsOffer() {
   const url = mtlsUrl()
   if (!url) return null
   const id = await panelIdentity()
-  return { url, pin: id.pin }
+  const urls = mtlsUrls()
+  return { url, pin: id.pin, ...(urls.length > 1 ? { urls } : {}) }
 }
 
 /**
