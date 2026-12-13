@@ -126,3 +126,7 @@ reports within 3 working days.
   the agent's own config turns it on; the agent then only changes rules it tagged, always
   keeps every SSH port open (added before anything is removed) and refuses rules that
   would deny SSH from everywhere. See ADR 0020.
+- Edge protection (module M15) uses only standard Caddy handlers: no plugins. Rate
+  limits are counted from the access log in the agent's memory; client addresses stay
+  on the server, and blocks expire on their own and are cleared when the agent
+  restarts. See ADR 0021.

@@ -52,6 +52,8 @@ type Runner struct {
 	Addons *addon.Manager
 	// Backups runs backup.* jobs (module M12).
 	Backups *backup.Manager
+	// Shield keeps the edge routes and rate-limit blocks (M15).
+	Shield *edge.Shield
 	// Security reads the security posture and applies firewall rules (M15).
 	Security *security.Scanner
 	// Logs opens a live log for a job; nil discards output.
@@ -107,6 +109,7 @@ func NewRunner(cfg *config.Config) *Runner {
 			Dir:  filepath.Join(cfg.DataDir, "addons"),
 			Dial: container.TCPDial,
 		},
+		Shield:   edge.NewShield(),
 		Security: &security.Scanner{Exec: security.Exec(systemExec), Exists: security.FileExists},
 		Backups: &backup.Manager{
 			Pipe: backup.SystemPipe,
@@ -169,7 +172,13 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		caddy := edge.NewCaddy(r.Config.Edge.CaddyAdminURL)
 		caddy.AccessLogAddr = r.Config.Edge.AccessLog()
-		return caddy.Apply(ctx, a.Routes)
+		return r.Shield.Apply(ctx, caddy, a.Routes)
+
+	case "edge.bans":
+		if r.Config.Edge == nil {
+			return nil, errEdgeOff
+		}
+		return map[string]any{"bans": r.Shield.Bans()}, nil
 
 	case "build.run":
 		if !r.Config.BuildsEnabled() {

@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import Domain from '#models/domain'
 import Server from '#models/server'
 import { runOnServer } from '#services/server_jobs'
+import { parseProtection, toAgent } from '#services/edge_protection'
 
 /**
  * Domains and TLS (M6). The panel keeps the desired routes; the agent on
@@ -42,7 +43,10 @@ export function normalizeUpstream(raw: string): string | null {
 /** Push every domain of a server to its agent. */
 export async function applyEdge(serverId: string, operationId: string) {
   const domains = await Domain.query().where('server_id', serverId).orderBy('hostname')
-  const routes = domains.map((d) => ({ host: d.hostname, upstream: d.upstream }))
+  const routes = domains.map((d) => {
+    const protect = toAgent(parseProtection(d.protection))
+    return { host: d.hostname, upstream: d.upstream, ...(protect ? { protect } : {}) }
+  })
   try {
     const out = await runOnServer(serverId, 'edge.apply', { routes }, operationId, 60_000)
     await Domain.query()

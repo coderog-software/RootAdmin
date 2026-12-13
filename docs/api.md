@@ -175,3 +175,10 @@ settings and logins, waiting package updates and the firewall state, and returns
 `security.issue`. `server.firewall.set` (`{serverId, rules: [{port, proto: "tcp" | "udp",
 from: "any" | IP | CIDR, action: "allow" | "deny"}]}`, admin, `servers:write`, high risk)
 replaces the ufw rules RootAdmin manages and turns the firewall on; SSH always stays open.
+
+`domain.protect.set` (`{hostname, allowIps, denyIps, blockPaths, maxBodyMb,
+securityHeaders, rateLimit, banMinutes}`, admin, `servers:write`, high risk) filters
+requests to a domain in Caddy: allow and deny lists (403), blocked paths (404), a body
+size limit (413), security headers, and a per-address rate limit in requests a minute
+that blocks the address (429) for `banMinutes`. `server.edge.bans` (`{serverId}`) lists
+the addresses blocked now.

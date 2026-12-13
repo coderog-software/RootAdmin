@@ -92,6 +92,9 @@ type entry struct {
 // Collector aggregates access log lines into buckets.
 type Collector struct {
 	Now func() time.Time
+	// OnRequest sees each request's host and client address, for rate
+	// limiting (module M15). Addresses go no further than this call.
+	OnRequest func(host, ip string)
 
 	mu       sync.Mutex
 	buckets  map[string]*Bucket // host|minute
@@ -230,6 +233,9 @@ func (c *Collector) Add(line []byte) {
 	}
 	ua := header(e.Request.Headers, "User-Agent")
 	ms := int(e.Duration * 1000)
+	if c.OnRequest != nil {
+		c.OnRequest(host, ip)
+	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()

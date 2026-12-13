@@ -5,6 +5,7 @@ import env from '#start/env'
 import User from '#models/user'
 import Server from '#models/server'
 import ServerSecurity from '#models/server_security'
+import Domain from '#models/domain'
 import AlertChannel from '#models/alert_channel'
 import AlertRule from '#models/alert_rule'
 import engine from '#services/operation_engine'
@@ -197,5 +198,77 @@ test.group('Security operations', (group) => {
 
     const member = await user('member')
     await assert.rejects(() => run('server.firewall.set', { serverId, rules: [] }, member))
+  })
+
+  test('domain protection is checked, sent to Caddy through the agent, and undone on failure', async ({
+    assert,
+  }) => {
+    const owner = await user()
+    const { serverId, token } = await enrolled()
+    await Domain.create({
+      hostname: 'app.example.com',
+      serverId,
+      upstream: '127.0.0.1:3000',
+      status: 'active',
+    })
+    await Domain.create({
+      hostname: 'docs.example.com',
+      serverId,
+      upstream: '127.0.0.1:4000',
+      status: 'active',
+    })
+    const wanted = {
+      hostname: 'app.example.com',
+      allowIps: [],
+      denyIps: ['203.0.113.5', '203.0.113.5'],
+      blockPaths: ['/.env', '/.git/*'],
+      maxBodyMb: 10,
+      securityHeaders: true,
+      rateLimit: 300,
+      banMinutes: 10,
+    }
+
+    const bad = await run('domain.protect.set', { ...wanted, blockPaths: ['/a b'] }, owner)
+    assert.equal(bad.operation.status, 'failed')
+    assert.include(bad.operation.error ?? '', 'must start with /')
+
+    const { operation, job } = await run('domain.protect.set', wanted, owner, token, {
+      ok: true,
+      output: { routes: 2 },
+    })
+    assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    assert.equal(job!.kind, 'edge.apply')
+    const app = job!.args.routes.find((r: any) => r.host === 'app.example.com')
+    const docs = job!.args.routes.find((r: any) => r.host === 'docs.example.com')
+    assert.deepEqual(app.protect, {
+      denyIps: ['203.0.113.5'],
+      blockPaths: ['/.env', '/.git/*'],
+      maxBodyMb: 10,
+      securityHeaders: true,
+      rateLimit: 300,
+      banMinutes: 10,
+    })
+    assert.notProperty(docs, 'protect')
+
+    // When the agent refuses, the saved protection is put back.
+    const failed = await run('domain.protect.set', { ...wanted, denyIps: [] }, owner, token, {
+      ok: false,
+      error: 'rate limits need the access log',
+    })
+    assert.equal(failed.operation.status, 'failed')
+    const domain = await Domain.findByOrFail('hostname', 'app.example.com')
+    assert.deepEqual(JSON.parse(domain.protection!).denyIps, ['203.0.113.5'])
+
+    const bans = await run('server.edge.bans', { serverId }, owner, token, {
+      ok: true,
+      output: {
+        bans: [{ host: 'app.example.com', ip: '203.0.113.9', until: '2026-12-13T10:10:00Z' }],
+      },
+    })
+    assert.equal(bans.job!.kind, 'edge.bans')
+    assert.equal(JSON.parse(bans.operation.result!).bans[0].ip, '203.0.113.9')
+
+    const member = await user('member')
+    await assert.rejects(() => run('domain.protect.set', wanted, member))
   })
 })

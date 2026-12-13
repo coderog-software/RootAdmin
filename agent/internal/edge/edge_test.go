@@ -32,7 +32,7 @@ func TestValidation(t *testing.T) {
 			t.Errorf("ValidUpstream(%q) want %v", u, ok)
 		}
 	}
-	if err := Validate([]Route{{"a.example.com", "127.0.0.1:1"}, {"a.example.com", "127.0.0.1:2"}}); err == nil {
+	if err := Validate([]Route{{Host: "a.example.com", Upstream: "127.0.0.1:1"}, {Host: "a.example.com", Upstream: "127.0.0.1:2"}}); err == nil {
 		t.Error("duplicate hosts must be rejected")
 	}
 }
@@ -71,7 +71,7 @@ func TestApplyKeepsOtherConfig(t *testing.T) {
 	defer srv.Close()
 	c := NewCaddy(srv.URL)
 
-	out, err := c.Apply(context.Background(), []Route{{"b.example.com", "127.0.0.1:4000"}, {"a.example.com", "127.0.0.1:3000"}})
+	out, err := c.Apply(context.Background(), []Route{{Host: "b.example.com", Upstream: "127.0.0.1:4000"}, {Host: "a.example.com", Upstream: "127.0.0.1:3000"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestApplyFromEmptyCaddy(t *testing.T) {
 	f := &fakeCaddy{config: "null\n"}
 	srv := f.server(t)
 	defer srv.Close()
-	if _, err := NewCaddy(srv.URL).Apply(context.Background(), []Route{{"a.localhost", "localhost:3000"}}); err != nil {
+	if _, err := NewCaddy(srv.URL).Apply(context.Background(), []Route{{Host: "a.localhost", Upstream: "localhost:3000"}}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(mustJSON(f.loaded[0]), `"listen":[":443"]`) {
@@ -127,10 +127,10 @@ func TestApplyRefusesPortConflictAndBadRoutes(t *testing.T) {
 	srv := f.server(t)
 	defer srv.Close()
 	c := NewCaddy(srv.URL)
-	if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "127.0.0.1:3000"}}); err == nil || !strings.Contains(err.Error(), "srv0") {
+	if _, err := c.Apply(context.Background(), []Route{{Host: "a.example.com", Upstream: "127.0.0.1:3000"}}); err == nil || !strings.Contains(err.Error(), "srv0") {
 		t.Fatalf("expected port conflict, got %v", err)
 	}
-	if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "1.1.1.1:80"}}); err == nil {
+	if _, err := c.Apply(context.Background(), []Route{{Host: "a.example.com", Upstream: "1.1.1.1:80"}}); err == nil {
 		t.Fatal("public upstream must be refused")
 	}
 	if len(f.loaded) != 0 {
@@ -180,7 +180,7 @@ func TestApplyStreamsAccessLog(t *testing.T) {
 	c := NewCaddy(srv.URL)
 	c.AccessLogAddr = "127.0.0.1:2021"
 	for range 2 { // applying twice must not add the exclusion twice
-		if _, err := c.Apply(context.Background(), []Route{{"a.example.com", "127.0.0.1:3000"}}); err != nil {
+		if _, err := c.Apply(context.Background(), []Route{{Host: "a.example.com", Upstream: "127.0.0.1:3000"}}); err != nil {
 			t.Fatal(err)
 		}
 	}

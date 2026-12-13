@@ -1,6 +1,9 @@
 import vine from '@vinejs/vine'
 import { DateTime } from 'luxon'
+import Domain from '#models/domain'
 import ServerSecurity from '#models/server_security'
+import { applyEdge } from '#services/edge'
+import { type Protection, isActive, protectionError } from '#services/edge_protection'
 import { defineOperation } from '#app/operations/registry'
 import { runOnServer } from '#services/server_jobs'
 import {
@@ -119,4 +122,76 @@ defineOperation({
     await row.save()
     return out
   },
+})
+
+const ipList = () => vine.array(vine.string().trim().maxLength(50)).maxLength(200)
+
+defineOperation({
+  name: 'domain.protect.set',
+  version: 1,
+  title: 'Protect a domain',
+  description:
+    'Filters requests to a domain at the edge before they reach the app: allow or deny lists of addresses, blocked paths (such as /.env), a request size limit, security headers, and a rate limit that blocks an address for a while when it sends too many requests a minute. Plain Caddy, applied by the agent.',
+  scope: 'servers:write',
+  minRole: 'admin',
+  risk: 'high',
+  input: vine.create({
+    hostname: vine.string().trim().toLowerCase().maxLength(253),
+    allowIps: ipList(),
+    denyIps: ipList(),
+    blockPaths: vine.array(vine.string().trim().maxLength(201)).maxLength(50),
+    maxBodyMb: vine.number().withoutDecimals().min(0).max(1024),
+    securityHeaders: vine.boolean(),
+    rateLimit: vine.number().withoutDecimals().min(0).max(100000),
+    banMinutes: vine.number().withoutDecimals().min(1).max(1440),
+  }),
+  fields: [
+    { name: 'hostname', label: 'Domain', type: 'text' },
+    { name: 'securityHeaders', label: 'Security headers', type: 'boolean' },
+  ],
+  idempotent: true,
+  maxAttempts: 1,
+  timeoutMs: 90_000,
+  async run(input: Protection & { hostname: string }, ctx) {
+    const { hostname, ...protection } = input
+    const domain = await Domain.findBy('hostname', hostname)
+    if (!domain) throw new Error(`No domain ${hostname}`)
+    const unique = (xs: string[]) => [...new Set(xs.filter(Boolean))]
+    const next: Protection = {
+      ...protection,
+      allowIps: unique(protection.allowIps),
+      denyIps: unique(protection.denyIps),
+      blockPaths: unique(protection.blockPaths),
+    }
+    const problem = protectionError(next)
+    if (problem) throw new Error(problem)
+    const before = domain.protection
+    domain.protection = isActive(next) ? JSON.stringify(next) : null
+    await domain.save()
+    try {
+      await applyEdge(domain.serverId, ctx.operationId)
+    } catch (error) {
+      domain.protection = before
+      await domain.save()
+      throw error
+    }
+    return { hostname: domain.hostname, protected: isActive(next) }
+  },
+})
+
+defineOperation({
+  name: 'server.edge.bans',
+  version: 1,
+  title: 'List blocked addresses',
+  description:
+    'Addresses the edge on a server is blocking right now because they went over a domain rate limit, and until when.',
+  scope: 'servers:read',
+  minRole: 'member',
+  risk: 'low',
+  input: vine.create({ serverId: vine.string().uuid() }),
+  fields: [serverField],
+  idempotent: true,
+  maxAttempts: 1,
+  run: (input: { serverId: string }, ctx) =>
+    runOnServer(input.serverId, 'edge.bans', {}, ctx.operationId),
 })

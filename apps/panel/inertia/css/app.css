@@ -195,3 +195,13 @@
 .ra-row-selected td {
   background: var(--cr-bg-hover);
 }
+
+.ra-protect-form {
+  border-top: 1px solid var(--cr-border);
+  padding-top: 0.75rem;
+}
+.ra-protect-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
