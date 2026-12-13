@@ -110,7 +110,9 @@ export default class MonitoringController {
       serverId = d.serverId
       // Several copies (M16): ?replica=2 reads the second one.
       const n = Number(ctx.request.qs().replica ?? 1)
-      container = replicasOf(d)[Number.isInteger(n) ? n - 1 : 0]?.name ?? d.container
+      const r = replicasOf(d)[Number.isInteger(n) ? n - 1 : 0]
+      container = r?.name ?? d.container
+      serverId = r?.serverId ?? d.serverId
       projectId = d.projectId
     } else if (params.kind === 'addon') {
       const a = await Addon.findOrFail(params.id)

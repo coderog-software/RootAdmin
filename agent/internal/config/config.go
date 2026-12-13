@@ -31,7 +31,18 @@ type Config struct {
 	// Firewall lets the panel manage ufw rules here (module M15). Off when absent.
 	// SSH stays open whatever the panel asks.
 	Firewall *Firewall `json:"firewall,omitempty"`
+	// Fleet lets the panel join this server to the WireGuard mesh and the
+	// private image registry (module M16). Off when absent.
+	Fleet *Fleet `json:"fleet,omitempty"`
 }
+
+// Fleet configures multi-server projects.
+type Fleet struct {
+	Enabled bool `json:"enabled"`
+}
+
+// FleetEnabled reports whether this server may join the mesh.
+func (c *Config) FleetEnabled() bool { return c.Fleet != nil && c.Fleet.Enabled }
 
 // Firewall configures panel-managed ufw rules.
 type Firewall struct {

@@ -209,3 +209,43 @@ func TestRunOnce(t *testing.T) {
 		t.Error("a command is required")
 	}
 }
+
+func TestMeshBindAndRegistryImages(t *testing.T) {
+	f := &fake{running: "true"}
+	var dialed string
+	m := &Manager{Exec: f.exec, EnvDir: t.TempDir(),
+		Dial:        func(_ context.Context, addr string) error { dialed = addr; return nil },
+		MeshAddress: func() string { return "10.88.0.2" }}
+	a := good()
+	a.Image = "10.88.0.1:5443/rootadmin/site:3"
+	a.BindIP = "10.88.0.2"
+	if _, err := m.Run(context.Background(), a, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var run string
+	for _, c := range f.calls {
+		if c[1] == "run" {
+			run = strings.Join(c, " ")
+		}
+	}
+	if !strings.Contains(run, "--publish 10.88.0.2:20001:8080") || dialed != "10.88.0.2:20001" {
+		t.Fatalf("run = %s, dialed %s", run, dialed)
+	}
+	for _, bad := range []func(*RunArgs){
+		func(a *RunArgs) { a.BindIP = "10.88.0.9" }, // not this server's mesh address
+		func(a *RunArgs) { a.BindIP = "0.0.0.0" },   // never every interface
+		func(a *RunArgs) { a.Image = "203.0.113.7:5000/rootadmin/site:3" },
+	} {
+		b := good()
+		bad(&b)
+		if _, err := m.Run(context.Background(), b, io.Discard); err == nil {
+			t.Fatalf("expected %+v to be refused", b)
+		}
+	}
+	noMesh := &Manager{Exec: f.exec, EnvDir: t.TempDir(), Dial: m.Dial}
+	b := good()
+	b.BindIP = "10.88.0.2"
+	if _, err := noMesh.Run(context.Background(), b, io.Discard); err == nil {
+		t.Fatal("without a mesh address nothing may publish beyond loopback")
+	}
+}

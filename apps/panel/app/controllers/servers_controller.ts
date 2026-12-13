@@ -9,6 +9,7 @@ import { actorFrom } from '#services/actor'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
 import { serverValidator } from '#validators/server'
+import { registryState } from '#services/fleet'
 import type { Json } from '#app/operations/present'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -26,6 +27,8 @@ function present(s: Server) {
     agentVersion: s.agentVersion,
     remoteIp: s.remoteIp,
     mtls: Boolean(s.agentCertPin),
+    meshIp: s.meshJoinedAt ? s.meshIp : null,
+    meshEndpoint: s.meshJoinedAt ? s.meshEndpoint : null,
     metrics: parse(s.metrics),
     lastSeenAt: s.lastSeenAt?.toISO() ?? null,
     enrolledAt: s.enrolledAt?.toISO() ?? null,
@@ -38,9 +41,12 @@ function present(s: Server) {
 export default class ServersController {
   async index({ inertia, auth }: HttpContext) {
     const servers = await Server.query().orderBy('name')
+    const registry = await registryState()
     return inertia.render('servers/index', {
       servers: servers.map(present),
       canManage: auth.getUserOrFail().can('admin'),
+      // The WireGuard mesh and private registry (M16).
+      registry: registry?.host ? { host: registry.host, serverId: registry.serverId } : null,
     })
   }
 

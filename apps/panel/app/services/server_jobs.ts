@@ -27,6 +27,14 @@ export const jobKinds = [
   'security.scan',
   'firewall.apply',
   'edge.bans',
+  'mesh.init',
+  'mesh.apply',
+  'mesh.status',
+  'fleet.key',
+  'registry.trust',
+  'registry.run',
+  'image.push',
+  'image.pull',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

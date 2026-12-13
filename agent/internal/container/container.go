@@ -31,7 +31,7 @@ const (
 
 var (
 	name   = regexp.MustCompile(`^ra-[a-z0-9][a-z0-9-]{0,62}$`)
-	image  = regexp.MustCompile(`^rootadmin/[a-z0-9][a-z0-9-]{0,39}:[A-Za-z0-9_.-]{1,64}$`)
+	image  = regexp.MustCompile(`^(?:\d{1,3}(?:\.\d{1,3}){3}:\d{2,5}/)?rootadmin/[a-z0-9][a-z0-9-]{0,39}:[A-Za-z0-9_.-]{1,64}$`)
 	envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 	label  = regexp.MustCompile(`^[A-Za-z0-9_.:/-]{0,200}$`)
 )
@@ -56,6 +56,22 @@ type RunArgs struct {
 	// Network is "" (docker's default bridge) or "rootadmin", the private
 	// network shared with add-on services such as databases (M10).
 	Network string `json:"network"`
+	// BindIP publishes the port on this server's mesh address instead of
+	// loopback, so the edge on another server can reach it (M16). It must be
+	// the address this server joined the mesh with.
+	BindIP string `json:"bindIp,omitempty"`
+}
+
+// privateRegistry reports whether an image name's registry prefix, if any,
+// is a private address.
+func privateRegistry(img string) bool {
+	i := strings.Index(img, "/rootadmin/")
+	if i < 0 {
+		return true
+	}
+	host, _, err := net.SplitHostPort(img[:i])
+	ip := net.ParseIP(host)
+	return err == nil && ip != nil && ip.IsPrivate()
 }
 
 // Network is the private docker network apps and add-ons share. Nothing on
@@ -139,7 +155,7 @@ func (a *RunArgs) Validate() error {
 	if !name.MatchString(a.Name) {
 		return fmt.Errorf("invalid container name %q", a.Name)
 	}
-	if !image.MatchString(a.Image) {
+	if !image.MatchString(a.Image) || !privateRegistry(a.Image) {
 		return fmt.Errorf("invalid image %q", a.Image)
 	}
 	if a.Worker {
@@ -203,6 +219,19 @@ type Manager struct {
 	HTTPGet func(ctx context.Context, url string) (int, error)
 	// WorkerGrace is how long a worker must stay up. Default 5s.
 	WorkerGrace time.Duration
+	// MeshAddress is this server's mesh address, or "" (M16).
+	MeshAddress func() string
+}
+
+// bindIP is where a web container's port is published.
+func (m *Manager) bindIP(a RunArgs) (string, error) {
+	if a.BindIP == "" {
+		return "127.0.0.1", nil
+	}
+	if m.MeshAddress == nil || m.MeshAddress() == "" || a.BindIP != m.MeshAddress() {
+		return "", fmt.Errorf("can only publish on this server's mesh address, not %q", a.BindIP)
+	}
+	return a.BindIP, nil
 }
 
 func (m *Manager) workerGrace() time.Duration {
@@ -254,6 +283,10 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	if err := a.Validate(); err != nil {
 		return nil, err
 	}
+	bind, err := m.bindIP(a)
+	if err != nil {
+		return nil, err
+	}
 	if a.HealthSeconds == 0 {
 		a.HealthSeconds = 60
 	}
@@ -273,7 +306,7 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 		"--label", "rootadmin.managed=true",
 	}
 	if !a.Worker {
-		args = append(args, "--publish", fmt.Sprintf("127.0.0.1:%d:%d", a.Port, a.ContainerPort))
+		args = append(args, "--publish", fmt.Sprintf("%s:%d:%d", bind, a.Port, a.ContainerPort))
 	}
 	netArgs, err := m.networkArgs(ctx, a.Network)
 	if err != nil {
@@ -294,7 +327,7 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	if a.Worker {
 		fmt.Fprintf(log, "==> Starting worker %s from %s\n", a.Name, a.Image)
 	} else {
-		fmt.Fprintf(log, "==> Starting %s from %s on 127.0.0.1:%d\n", a.Name, a.Image, a.Port)
+		fmt.Fprintf(log, "==> Starting %s from %s on %s:%d\n", a.Name, a.Image, bind, a.Port)
 	}
 	out, code, err := m.Exec(ctx, "docker", args...)
 	if err != nil || code != 0 {
@@ -310,7 +343,7 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	default:
 		fmt.Fprintf(log, "==> Waiting up to %ds for port %d\n", a.HealthSeconds, a.ContainerPort)
 	}
-	if err := m.waitHealthy(ctx, a); err != nil {
+	if err := m.waitHealthy(ctx, a, bind); err != nil {
 		logs, _, _ := m.Exec(ctx, "docker", "logs", "--tail", "40", "--", a.Name)
 		_, _, _ = m.Exec(ctx, "docker", "rm", "--force", "--", a.Name)
 		fmt.Fprintf(log, "==> Container logs:\n%s\n", logs)
@@ -320,7 +353,7 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	return map[string]any{"name": a.Name, "id": short(id), "port": a.Port, "healthy": true}, nil
 }
 
-func (m *Manager) waitHealthy(ctx context.Context, a RunArgs) error {
+func (m *Manager) waitHealthy(ctx context.Context, a RunArgs, bind string) error {
 	running := func() bool {
 		state, _, _ := m.Exec(ctx, "docker", "inspect", "--format", "{{.State.Running}}", "--", a.Name)
 		return strings.TrimSpace(state) != "false"
@@ -338,7 +371,7 @@ func (m *Manager) waitHealthy(ctx context.Context, a RunArgs) error {
 		return nil
 	}
 	deadline := time.Now().Add(time.Duration(a.HealthSeconds) * time.Second)
-	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(a.Port))
+	addr := net.JoinHostPort(bind, strconv.Itoa(a.Port))
 	check := func() error { return m.Dial(ctx, addr) }
 	if a.HealthPath != "" {
 		check = func() error { return m.httpCheck(ctx, "http://"+addr+a.HealthPath) }

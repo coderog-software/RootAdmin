@@ -73,6 +73,13 @@ reports within 3 working days.
   limits. Worker and cron commands are argv lists split without a shell (no globbing,
   pipes or variable expansion). Health checks only call loopback, follow no redirects and
   use no proxy. Cron runs are operations, recorded in the audit trail.
+- Fleet (module M16): servers reach each other over a WireGuard mesh run by the agent;
+  WireGuard private keys are made on each server and never leave it, and each peer may only
+  use its own /32. The private image registry listens only on its mesh address, with TLS 1.3
+  and a client certificate from the panel's CA required for every request; agents make their
+  own keys and the panel only signs public keys. The CA key is encrypted with APP_KEY.
+  Copies on other servers publish only on that server's mesh address. All fleet jobs need
+  `"fleet": {"enabled": true}` in the agent config.
 - Databases and storage (module M10) run on a private Docker network shared only with apps
   on the same server, and publish no host port at all. Images, ports and data paths come
   from a fixed table in the agent, not from the panel. Credentials are random, encrypted at
