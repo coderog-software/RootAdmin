@@ -38,6 +38,7 @@ export const scopes = {
   'servers:read': 'View servers and their health',
   'servers:write': 'Change servers and services',
   'operations:read': 'Read the audit trail',
+  'tools:call': 'Call outside tools that an admin connected over MCP',
   'team:admin': 'Manage people, tokens and agents',
 } as const
 export type Scope = keyof typeof scopes

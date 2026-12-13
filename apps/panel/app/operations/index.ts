@@ -10,5 +10,6 @@ import '#app/operations/backups'
 import '#app/operations/copilot'
 import '#app/operations/agents'
 import '#app/operations/runbooks'
+import '#app/operations/outside_tools'
 
 export { operations, describe } from '#app/operations/registry'

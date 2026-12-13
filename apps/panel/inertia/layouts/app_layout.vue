@@ -44,6 +44,12 @@ const navItems = computed(() =>
           icon: 'inbox' as const,
         },
         { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
+        {
+          route: 'mcp_servers.index',
+          href: '/mcp-tools',
+          label: 'MCP tools',
+          icon: 'puzzle' as const,
+        },
         { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
         { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
       ]

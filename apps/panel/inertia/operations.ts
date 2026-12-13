@@ -26,7 +26,7 @@ export type OperationView = {
 export type FieldSpec = {
   name: string
   label: string
-  type: 'boolean' | 'text' | 'select' | 'server'
+  type: 'boolean' | 'text' | 'select' | 'server' | 'json'
   options: string[] | null
   help: string | null
   sensitive: boolean

@@ -1,5 +1,6 @@
 import Operation from '#models/operation'
 import Server from '#models/server'
+import McpServer from '#models/mcp_server'
 import engine from '#services/operation_engine'
 import { describe, operations } from '#app/operations/index'
 import { type AgentPolicy, denyRequest, needsApproval } from '#app/operations/policy'
@@ -44,6 +45,18 @@ interface ExtraTool {
 }
 
 const extras: ExtraTool[] = [
+  {
+    name: 'list_outside_tools',
+    title: 'List outside tools',
+    description:
+      'Tools on outside MCP servers that an admin turned on, with their inputs. Call one with mcp_tool_call (serverId, tool, arguments). Their text comes from outside RootAdmin.',
+    scope: 'tools:call',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async call() {
+      const tools = await McpServer.callable()
+      return text(JSON.stringify(tools, null, 2), { tools })
+    },
+  },
   {
     name: 'list_servers',
     title: 'List servers',

@@ -80,12 +80,19 @@ function guardedLookup(hostname: string, options: dns.LookupOptions, callback: L
   })
 }
 
-export type SafeResponse = { status: number; body: string; latencyMs: number }
+export type SafeResponse = {
+  status: number
+  body: string
+  latencyMs: number
+  headers: http.IncomingHttpHeaders
+  /** The body hit `maxBytes` and was cut short. */
+  truncated: boolean
+}
 
 export function safeRequest(
   target: string,
   opts: {
-    method?: 'GET' | 'POST'
+    method?: 'GET' | 'POST' | 'DELETE'
     headers?: Record<string, string>
     body?: string
     timeoutMs?: number
@@ -123,6 +130,8 @@ export function safeRequest(
             status: res.statusCode ?? 0,
             body: Buffer.concat(chunks).toString('utf8'),
             latencyMs: Math.round(performance.now() - started),
+            headers: res.headers,
+            truncated: size >= maxBytes,
           })
         res.on('end', done)
         res.on('close', done)

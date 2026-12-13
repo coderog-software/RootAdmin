@@ -4,7 +4,7 @@ import { useForm } from '@inertiajs/vue3'
 import { CrButton } from '@rootadmin/ui'
 import { urlFor } from '~/client'
 import RiskBadge from '~/components/risk_badge.vue'
-import type { CatalogEntry } from '~/operations'
+import type { CatalogEntry, Json } from '~/operations'
 
 const props = defineProps<{
   catalog: CatalogEntry[]
@@ -39,13 +39,36 @@ watch(
   { immediate: true }
 )
 
+const jsonError = ref('')
+
+/** JSON fields are typed as text and sent as objects. */
+function parsedInput() {
+  const out: Record<string, Json> = {}
+  for (const [k, v] of Object.entries(values.value)) {
+    // Empty text fields are left out so optional inputs stay optional.
+    if (v === '') continue
+    const field = def.value?.fields.find((f) => f.name === k)
+    if (field?.type === 'json' && typeof v === 'string') {
+      const parsed: unknown = JSON.parse(v)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('object')
+      out[k] = parsed as Record<string, Json>
+    } else out[k] = v
+  }
+  return out
+}
+
 function submit() {
+  let input: ReturnType<typeof parsedInput>
+  try {
+    input = parsedInput()
+  } catch {
+    jsonError.value = 'Enter a JSON object, such as {"key": "value"}'
+    return
+  }
+  jsonError.value = ''
+  // JSON fields hold objects; the form type only knows text and switches.
   form
-    .transform(() => ({
-      name: selected.value,
-      // Empty text fields are left out so optional inputs stay optional.
-      input: Object.fromEntries(Object.entries(values.value).filter(([, v]) => v !== '')),
-    }))
+    .transform(() => ({ name: selected.value, input: input as Record<string, InputValue> }))
     .post(urlFor('operations.store'))
 }
 </script>
@@ -82,6 +105,15 @@ function submit() {
         >
           <option v-for="sv in servers ?? []" :key="sv.id" :value="sv.id">{{ sv.name }}</option>
         </select>
+        <textarea
+          v-else-if="f.type === 'json'"
+          :id="`op-${f.name}`"
+          v-model="values[f.name] as string"
+          class="cr-input cr-mono"
+          rows="4"
+          spellcheck="false"
+          placeholder="{}"
+        />
         <select
           v-else-if="f.type === 'select'"
           :id="`op-${f.name}`"
@@ -102,6 +134,7 @@ function submit() {
         <div v-if="f.help" class="cr-field__help">{{ f.help }}</div>
       </div>
     </template>
+    <div v-if="jsonError" class="cr-field__error" role="alert">{{ jsonError }}</div>
     <div v-if="Object.keys(form.errors).length" class="cr-field__error" role="alert">
       {{ Object.values(form.errors)[0] }}
     </div>

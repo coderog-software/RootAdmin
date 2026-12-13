@@ -142,3 +142,26 @@
 .ra-step-op {
   margin-left: 0.5rem;
 }
+
+.ra-mcp-tool {
+  border-top: 1px solid var(--cr-border);
+  padding-top: 0.75rem;
+}
+.ra-mcp-tool__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.ra-mcp-desc {
+  margin: 0.25rem 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+.ra-mcp-schema {
+  max-height: 16rem;
+  overflow: auto;
+}
+.ra-mcp-call {
+  margin-top: 0.5rem;
+}
