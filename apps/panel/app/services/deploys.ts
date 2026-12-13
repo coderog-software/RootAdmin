@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
-import type Build from '#models/build'
+import Build from '#models/build'
 import Deployment from '#models/deployment'
 import Domain from '#models/domain'
 import EnvVar from '#models/env_var'
@@ -60,22 +60,47 @@ export function limitsFor(project: Project) {
   return { memoryMb: project.memoryMb ?? 0, cpus: Number(project.cpus ?? 0) }
 }
 
-/** Names of all containers of a deployment: the web container and its workers. */
-export function containersOf(d: Deployment): string[] {
-  return [d.container, ...(d.workers ? (JSON.parse(d.workers) as string[]) : [])]
+/** Most copies of a web container one project may run (M16). */
+export const MAX_REPLICAS = 10
+
+export interface Replica {
+  name: string
+  port: number
 }
 
-/** Lowest host port on the server not used by a live deployment. */
-async function allocatePort(serverId: string) {
-  const rows = await db
-    .from('deployments')
+/** The web containers of a deployment: the first copy, then the others (M16). */
+export function replicasOf(d: Deployment): Replica[] {
+  const more = d.replicas ? (JSON.parse(d.replicas) as Replica[]) : []
+  return [{ name: d.container, port: d.port }, ...more]
+}
+
+/** Names of all containers of a deployment: its web copies and its workers. */
+export function containersOf(d: Deployment): string[] {
+  return [
+    ...replicasOf(d).map((r) => r.name),
+    ...(d.workers ? (JSON.parse(d.workers) as string[]) : []),
+  ]
+}
+
+/** The dial addresses Caddy balances over, space separated in domains.upstream. */
+export const upstreamOf = (replicas: Replica[]) =>
+  replicas.map((r) => `127.0.0.1:${r.port}`).join(' ')
+
+/** Lowest free host ports on the server, not used by any live deployment's copies. */
+async function allocatePorts(serverId: string, count: number, also: number[] = []) {
+  const rows = await Deployment.query()
     .where('server_id', serverId)
     .whereIn('status', ['deploying', 'active'])
-    .select('port')
-  const used = new Set(rows.map((r) => Number(r.port)))
-  for (let p = MIN_PORT; p <= MAX_PORT; p++) if (!used.has(p)) return p
-  throw new Error('No free ports left on this server for new deployments')
+  const used = new Set([...also, ...rows.flatMap((d) => replicasOf(d).map((r) => r.port))])
+  const out: number[] = []
+  for (let p = MIN_PORT; p <= MAX_PORT && out.length < count; p++) if (!used.has(p)) out.push(p)
+  if (out.length < count) throw new Error('No free ports left on this server for new deployments')
+  return out
 }
+
+/** How many web copies an environment runs. Previews always run one. */
+export const replicaCount = (project: Project, environment: Environment) =>
+  environment === 'production' ? Math.min(Math.max(project.replicas ?? 1, 1), MAX_REPLICAS) : 1
 
 export async function envFor(project: Project, environment: Environment, containerPort: number) {
   const vars = await EnvVar.query()
@@ -103,8 +128,8 @@ async function removeContainer(serverId: string, name: string, operationId: stri
   }
 }
 
-/** Point a hostname at a deployment and push the routes to Caddy. */
-async function route(project: Project, hostname: string, port: number, operationId: string) {
+/** Point a hostname at a deployment's copies and push the routes to Caddy. */
+async function route(project: Project, hostname: string, upstream: string, operationId: string) {
   const existing = await Domain.findBy('hostname', hostname)
   if (existing && existing.projectId !== project.id) {
     throw new Error(`${hostname} is already attached elsewhere; detach it first`)
@@ -114,7 +139,7 @@ async function route(project: Project, hostname: string, port: number, operation
   domain.merge({
     hostname,
     serverId: project.serverId,
-    upstream: `127.0.0.1:${port}`,
+    upstream,
     projectId: project.id,
     status: 'pending',
   })
@@ -130,6 +155,37 @@ async function route(project: Project, hostname: string, port: number, operation
     }
     throw error
   }
+}
+
+/** Start one web copy of a build; the agent waits for its health check. */
+function runWeb(
+  project: Project,
+  build: Build,
+  replica: Replica,
+  opts: {
+    env: Record<string, string>
+    labels: Record<string, string>
+    containerPort: number
+    operationId: string
+  }
+) {
+  return runOnServer(
+    project.serverId,
+    'container.run',
+    {
+      name: replica.name,
+      image: build.image,
+      port: replica.port,
+      containerPort: opts.containerPort,
+      env: opts.env,
+      labels: opts.labels,
+      healthPath: project.healthPath ?? '',
+      limits: limitsFor(project),
+      network: NETWORK,
+    },
+    opts.operationId,
+    DEPLOY_TIMEOUT_MS
+  )
 }
 
 /** Run a build on its project's server and send the environment's traffic to it. */
@@ -160,6 +216,9 @@ export async function deploy(
   const number = Number(last?.n ?? 0) + 1
   const containerPort = containerPortFor(project, build)
   const tag = environment === 'production' ? 'prod' : `pv-${branchSlug(branch).slice(0, 20)}`
+  const count = replicaCount(project, environment)
+  const ports = await allocatePorts(project.serverId, count)
+  const container = `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-')
   const deployment = await Deployment.create({
     projectId: project.id,
     buildId: build.id,
@@ -168,8 +227,14 @@ export async function deploy(
     environment,
     branch,
     status: 'deploying',
-    container: `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-'),
-    port: await allocatePort(project.serverId),
+    container,
+    port: ports[0],
+    replicas:
+      count > 1
+        ? JSON.stringify(
+            ports.slice(1).map((port, i) => ({ name: `${container}-r${i + 2}`, port }))
+          )
+        : null,
     hostname,
     operationId,
     createdById: opts.actorId,
@@ -198,26 +263,16 @@ export async function deploy(
     'rootadmin.deployment': deployment.id,
     'rootadmin.environment': environment,
   }
-  try {
-    await runOnServer(
-      project.serverId,
-      'container.run',
-      {
-        name: deployment.container,
-        image: build.image,
-        port: deployment.port,
-        containerPort,
-        env,
-        labels,
-        healthPath: project.healthPath ?? '',
-        limits: limitsFor(project),
-        network: NETWORK,
-      },
-      operationId,
-      DEPLOY_TIMEOUT_MS
-    )
-  } catch (error) {
-    throw await fail(error)
+  // Every copy must start and pass its health check before traffic moves.
+  const started: string[] = []
+  for (const r of replicasOf(deployment)) {
+    try {
+      await runWeb(project, build, r, { env, labels, containerPort, operationId })
+      started.push(r.name)
+    } catch (error) {
+      for (const n of started) await removeContainer(project.serverId, n, operationId)
+      throw await fail(count > 1 ? new Error(`Copy ${r.name}: ${(error as Error).message}`) : error)
+    }
   }
 
   // Workers (production only) start before traffic moves, so a broken
@@ -248,7 +303,7 @@ export async function deploy(
         )
         workers.push(name)
       } catch (error) {
-        for (const n of [deployment.container, ...workers]) {
+        for (const n of [...started, ...workers]) {
           await removeContainer(project.serverId, n, operationId)
         }
         throw await fail(new Error(`Worker "${proc.name}": ${(error as Error).message}`))
@@ -260,7 +315,7 @@ export async function deploy(
 
   if (hostname) {
     try {
-      await route(project, hostname, deployment.port, operationId)
+      await route(project, hostname, upstreamOf(replicasOf(deployment)), operationId)
     } catch (error) {
       for (const n of containersOf(deployment)) {
         await removeContainer(project.serverId, n, operationId)
@@ -312,4 +367,72 @@ export async function undeploy(
     await d.save()
   }
   return { stopped: live.length }
+}
+
+/**
+ * Change how many web copies production runs, without a redeploy (M16).
+ * New copies start and pass their health check before they get traffic;
+ * removed copies stop getting traffic before they are stopped.
+ */
+export async function scaleProduction(project: Project, replicas: number, operationId: string) {
+  if (replicas < 1 || replicas > MAX_REPLICAS) {
+    throw new Error(`Replicas must be between 1 and ${MAX_REPLICAS}`)
+  }
+  const before = project.replicas
+  project.replicas = replicas
+  await project.save()
+  const live = await Deployment.query()
+    .where('project_id', project.id)
+    .where('environment', 'production')
+    .where('status', 'active')
+    .orderBy('number', 'desc')
+    .first()
+  if (!live) return { replicas, before, live: false, started: 0, stopped: 0 }
+
+  const current = replicasOf(live)
+  const save = async (list: Replica[]) => {
+    live.replicas = list.length > 1 ? JSON.stringify(list.slice(1)) : null
+    await live.save()
+    if (live.hostname) await route(project, live.hostname, upstreamOf(list), operationId)
+  }
+
+  if (replicas > current.length) {
+    const build = await Build.findOrFail(live.buildId)
+    const containerPort = containerPortFor(project, build)
+    const env = await envFor(project, 'production', containerPort)
+    const labels = {
+      'rootadmin.project': project.id,
+      'rootadmin.deployment': live.id,
+      'rootadmin.environment': 'production',
+    }
+    const ports = await allocatePorts(project.serverId, replicas - current.length)
+    const taken = new Set(current.map((r) => r.name))
+    const added: Replica[] = []
+    let n = 2
+    for (const port of ports) {
+      while (taken.has(`${live.container}-r${n}`)) n++
+      const r = { name: `${live.container}-r${n}`, port }
+      taken.add(r.name)
+      try {
+        await runWeb(project, build, r, { env, labels, containerPort, operationId })
+      } catch (error) {
+        for (const a of added) await removeContainer(project.serverId, a.name, operationId)
+        project.replicas = current.length
+        await project.save()
+        throw new Error(`Copy ${r.name} did not start: ${(error as Error).message}`)
+      }
+      added.push(r)
+    }
+    await save([...current, ...added])
+    return { replicas, before, live: true, started: added.length, stopped: 0 }
+  }
+
+  if (replicas < current.length) {
+    const keep = current.slice(0, replicas)
+    const drop = current.slice(replicas)
+    await save(keep) // traffic first, then the containers
+    for (const r of drop) await removeContainer(project.serverId, r.name, operationId)
+    return { replicas, before, live: true, started: 0, stopped: drop.length }
+  }
+  return { replicas, before, live: true, started: 0, stopped: 0 }
 }

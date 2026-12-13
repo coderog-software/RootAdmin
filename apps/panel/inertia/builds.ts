@@ -33,6 +33,7 @@ export type ProjectView = {
   healthPath: string | null
   memoryMb: number | null
   cpus: number | null
+  replicas: number
   createdAt: string
 }
 
@@ -62,6 +63,7 @@ export type DeploymentView = {
   hostname: string | null
   url: string | null
   port: number
+  replicas: number
   error: string | null
   operationId: string | null
   createdAt: string

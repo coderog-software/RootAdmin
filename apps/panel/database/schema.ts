@@ -463,7 +463,7 @@ export class CronJobSchema extends BaseModel {
 }
 
 export class DeploymentSchema extends BaseModel {
-  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'serverId', 'startedAt', 'status', 'updatedAt', 'workers'] as const
+  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'replicas', 'serverId', 'startedAt', 'status', 'updatedAt', 'workers'] as const
   $columns = DeploymentSchema.$columns
   @column()
   declare branch: string
@@ -493,6 +493,8 @@ export class DeploymentSchema extends BaseModel {
   declare port: number
   @column()
   declare projectId: string
+  @column()
+  declare replicas: string | null
   @column()
   declare serverId: string
   @column.dateTime()
@@ -705,7 +707,7 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'previewDomain', 'productionDomain', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare autoDeploy: boolean
@@ -733,6 +735,8 @@ export class ProjectSchema extends BaseModel {
   declare previewDomain: string | null
   @column()
   declare productionDomain: string | null
+  @column()
+  declare replicas: number
   @column()
   declare repoUrl: string
   @column()

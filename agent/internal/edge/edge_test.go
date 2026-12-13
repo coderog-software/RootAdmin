@@ -197,3 +197,32 @@ func TestApplyStreamsAccessLog(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadBalancedRoutes(t *testing.T) {
+	ok := Route{Host: "app.example.com", Upstream: "127.0.0.1:20000",
+		Upstreams: []string{"127.0.0.1:20000", "127.0.0.1:20001"}, HealthPath: "/health"}
+	if err := Validate([]Route{ok}); err != nil {
+		t.Fatal(err)
+	}
+	bad := []Route{
+		{Host: "a.example.com", Upstream: "127.0.0.1:1", Upstreams: []string{"127.0.0.1:1", "8.8.8.8:80"}},
+		{Host: "b.example.com", Upstream: "127.0.0.1:1", Upstreams: []string{"127.0.0.1:2", "127.0.0.1:1"}},
+		{Host: "c.example.com", Upstream: "127.0.0.1:1", Upstreams: []string{"127.0.0.1:1", "127.0.0.1:2"}, HealthPath: "health"},
+	}
+	for _, r := range bad {
+		if err := Validate([]Route{r}); err == nil {
+			t.Fatalf("expected %+v to be refused", r)
+		}
+	}
+	p := proxy(ok)
+	if len(p["upstreams"].([]any)) != 2 {
+		t.Fatalf("want 2 upstreams: %v", p)
+	}
+	hc := p["health_checks"].(map[string]any)
+	if hc["active"].(map[string]any)["uri"] != "/health" {
+		t.Fatalf("active health check missing: %v", hc)
+	}
+	if _, ok := proxy(Route{Host: "x.example.com", Upstream: "127.0.0.1:1"})["load_balancing"]; ok {
+		t.Fatal("a single upstream needs no load balancing")
+	}
+}

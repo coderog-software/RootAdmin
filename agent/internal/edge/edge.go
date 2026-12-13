@@ -28,12 +28,23 @@ const ServerName = "rootadmin"
 // MaxRoutes bounds one apply, to keep the config and the request small.
 const MaxRoutes = 1000
 
+// MaxUpstreams bounds the copies one route balances over.
+const MaxUpstreams = 10
+
+var healthPath = regexp.MustCompile(`^/[A-Za-z0-9._~/%-]{0,200}$`)
+
 const maxBody = 8 << 20
 
-// Route sends one hostname to one upstream.
+// Route sends one hostname to one upstream, or balances over several.
 type Route struct {
 	Host     string `json:"host"`
 	Upstream string `json:"upstream"`
+	// Upstreams, when set, are copies of the same app (module M16). Caddy
+	// spreads requests over them and skips copies that fail health checks.
+	// Upstream is then the first of them.
+	Upstreams []string `json:"upstreams,omitempty"`
+	// HealthPath is checked on each copy every 10 seconds when set.
+	HealthPath string `json:"health_path,omitempty"`
 	// Protect adds request filtering in front of the upstream (module M15).
 	Protect *Protection `json:"protect,omitempty"`
 }
@@ -83,6 +94,20 @@ func Validate(routes []Route) error {
 		}
 		if !ValidUpstream(r.Upstream) {
 			return fmt.Errorf("upstream %q for %s must be loopback or a private IPv4 address with a port", r.Upstream, r.Host)
+		}
+		if len(r.Upstreams) > MaxUpstreams {
+			return fmt.Errorf("%s: too many upstreams (%d, max %d)", r.Host, len(r.Upstreams), MaxUpstreams)
+		}
+		for _, u := range r.Upstreams {
+			if !ValidUpstream(u) {
+				return fmt.Errorf("upstream %q for %s must be loopback or a private IPv4 address with a port", u, r.Host)
+			}
+		}
+		if len(r.Upstreams) > 0 && r.Upstreams[0] != r.Upstream {
+			return fmt.Errorf("%s: upstream must be the first of upstreams", r.Host)
+		}
+		if r.HealthPath != "" && !healthPath.MatchString(r.HealthPath) {
+			return fmt.Errorf("%s: invalid health check path %q", r.Host, r.HealthPath)
 		}
 		if r.Protect != nil {
 			if err := r.Protect.validate(); err != nil {
@@ -209,9 +234,33 @@ func buildServer(routes []Route, bans map[string][]string) map[string]any {
 }
 
 func proxy(r Route) map[string]any {
+	if len(r.Upstreams) < 2 {
+		return map[string]any{
+			"handler":   "reverse_proxy",
+			"upstreams": []any{map[string]any{"dial": r.Upstream}},
+		}
+	}
+	ups := make([]any, 0, len(r.Upstreams))
+	for _, u := range r.Upstreams {
+		ups = append(ups, map[string]any{"dial": u})
+	}
+	health := map[string]any{
+		// A copy that fails a request is skipped for 30 seconds.
+		"passive": map[string]any{"fail_duration": "30s", "max_fails": 1},
+	}
+	if r.HealthPath != "" {
+		health["active"] = map[string]any{"uri": r.HealthPath, "interval": "10s", "timeout": "5s"}
+	}
 	return map[string]any{
 		"handler":   "reverse_proxy",
-		"upstreams": []any{map[string]any{"dial": r.Upstream}},
+		"upstreams": ups,
+		"load_balancing": map[string]any{
+			"selection_policy": map[string]any{"policy": "least_conn"},
+			// Retry on another copy when one is down or being replaced.
+			"retries":      2,
+			"try_duration": "5s",
+		},
+		"health_checks": health,
 	}
 }
 

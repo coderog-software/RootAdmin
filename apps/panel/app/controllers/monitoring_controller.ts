@@ -3,6 +3,7 @@ import AlertEvent from '#models/alert_event'
 import AlertRule from '#models/alert_rule'
 import Addon from '#models/addon'
 import Deployment from '#models/deployment'
+import { replicasOf } from '#services/deploys'
 import Server from '#models/server'
 import UptimeCheck from '#models/uptime_check'
 import { actorFrom } from '#services/actor'
@@ -107,7 +108,9 @@ export default class MonitoringController {
     if (params.kind === 'deployment') {
       const d = await Deployment.findOrFail(params.id)
       serverId = d.serverId
-      container = d.container
+      // Several copies (M16): ?replica=2 reads the second one.
+      const n = Number(ctx.request.qs().replica ?? 1)
+      container = replicasOf(d)[Number.isInteger(n) ? n - 1 : 0]?.name ?? d.container
       projectId = d.projectId
     } else if (params.kind === 'addon') {
       const a = await Addon.findOrFail(params.id)

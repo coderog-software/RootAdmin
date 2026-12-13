@@ -3,6 +3,7 @@ import AddonLink from '#models/addon_link'
 import Build from '#models/build'
 import { connectionEnv } from '#services/addons'
 import Deployment from '#models/deployment'
+import { replicasOf } from '#services/deploys'
 import EnvVar from '#models/env_var'
 import { referencesIn } from '#services/vault'
 import { buildToScan, scanOf } from '#services/vuln_scan'
@@ -59,6 +60,7 @@ function presentProject(p: Project, serverName: string) {
     autoDeploy: !!p.autoDeploy,
     healthPath: p.healthPath,
     memoryMb: p.memoryMb,
+    replicas: p.replicas,
     cpus: p.cpus === null ? null : Number(p.cpus),
     createdAt: p.createdAt.toISO()!,
   }
@@ -76,6 +78,7 @@ function presentDeployment(d: Deployment, buildNumber: number | null) {
     hostname: d.hostname,
     url: d.hostname ? `https://${d.hostname}` : null,
     port: d.port,
+    replicas: replicasOf(d).length,
     error: d.error,
     operationId: d.operationId,
     createdAt: d.createdAt.toISO()!,
@@ -149,6 +152,7 @@ export default class ProjectsController {
       'project.deploy',
       'project.undeploy',
       'project.configure',
+      'project.scale',
       'project.env.set',
       'project.scan',
       'project.env.unset',
