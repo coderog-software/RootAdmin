@@ -957,6 +957,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['show']>>>
     }
   }
+  'customers.invite': {
+    methods: ["POST"]
+    pattern: '/customers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'
@@ -1007,6 +1020,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
+    }
+  }
+  'portal.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+    }
+  }
+  'portal.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+    }
+  }
+  'portal.builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+    }
+  }
+  'portal.logs': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/deployments/:id/logs'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+    }
+  }
+  'portal.operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
     }
   }
   'session.destroy': {

@@ -446,6 +446,12 @@ const routes = {
     tokens: [[0,"customers"],[1,"id"]],
     types: placeholder as Registry['customers.show']['types'],
   },
+  'customers.invite': {
+    methods: ["POST"],
+    pattern: '/customers/:id/invites',
+    tokens: [[0,"customers"],[1,"id"],[0,"invites"]],
+    types: placeholder as Registry['customers.invite']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',
@@ -469,6 +475,36 @@ const routes = {
     pattern: '/agents/:id/toggle',
     tokens: [[0,"agents"],[1,"id"],[0,"toggle"]],
     types: placeholder as Registry['agents.toggle']['types'],
+  },
+  'portal.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/portal',
+    tokens: [[0,"portal"]],
+    types: placeholder as Registry['portal.index']['types'],
+  },
+  'portal.projects.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/portal/projects/:id',
+    tokens: [[0,"portal"],[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['portal.projects.show']['types'],
+  },
+  'portal.builds.log': {
+    methods: ["GET","HEAD"],
+    pattern: '/portal/builds/:id/log',
+    tokens: [[0,"portal"],[0,"builds"],[1,"id"],[0,"log"]],
+    types: placeholder as Registry['portal.builds.log']['types'],
+  },
+  'portal.logs': {
+    methods: ["GET","HEAD"],
+    pattern: '/portal/deployments/:id/logs',
+    tokens: [[0,"portal"],[0,"deployments"],[1,"id"],[0,"logs"]],
+    types: placeholder as Registry['portal.logs']['types'],
+  },
+  'portal.operations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/portal/operations/:id',
+    tokens: [[0,"portal"],[0,"operations"],[1,"id"]],
+    types: placeholder as Registry['portal.operations.show']['types'],
   },
   'session.destroy': {
     methods: ["POST"],

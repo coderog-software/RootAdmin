@@ -17,7 +17,7 @@ export default class InvitesController {
     }
     return inertia.render('auth/invite', {
       email: invite.email,
-      role: invite.role,
+      role: invite.customerId ? 'customer' : invite.role,
       token: params.token,
     })
   }
@@ -34,7 +34,14 @@ export default class InvitesController {
       await invite.save()
       if (await User.query({ client: trx }).where('email', invite.email).first()) return null
       return User.create(
-        { fullName, email: invite.email, password, role: invite.role },
+        {
+          fullName,
+          email: invite.email,
+          password,
+          role: invite.role,
+          // A customer's person (M17): the portal only.
+          customerId: invite.customerId,
+        },
         { client: trx }
       )
     })
@@ -49,6 +56,6 @@ export default class InvitesController {
       target: `user:${user.id}`,
       meta: { role: user.role },
     })
-    return response.redirect().toRoute('overview')
+    return response.redirect().toRoute(user.isCustomer ? 'portal.index' : 'overview')
   }
 }

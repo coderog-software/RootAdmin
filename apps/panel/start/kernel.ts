@@ -33,6 +33,7 @@ export const middleware = router.named({
   guest: () => import('#middleware/guest_middleware'),
   auth: () => import('#middleware/auth_middleware'),
   role: () => import('#middleware/role_middleware'),
+  customerGate: () => import('#middleware/customer_gate_middleware'),
   scope: () => import('#middleware/scope_middleware'),
   agentAuth: () => import('#middleware/agent_auth_middleware'),
 })

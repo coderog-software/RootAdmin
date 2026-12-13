@@ -254,3 +254,11 @@ while it has projects or add-ons. `customer.suspend` (`{customerId, reason}`, hi
 project under a customer if it fits. `project.create` and `addon.create` take an optional
 `customerId`. `customer.list` returns packages and customers with usage. The alert event
 `customer.suspended` fires on suspension.
+
+Customer people (M17 part 2) sign in at `/portal` with a session only: API tokens and MCP
+refuse them. They can request only `project.build`, `project.deploy`, `project.scale`,
+`project.undeploy`, `project.configure` (no domains), `project.env.set`/`unset`,
+`project.sleep.set`, `project.sleep`, `project.wake`, `project.process.set`/`remove`,
+`project.cron.set`/`remove`/`run`, `addon.restart` and `addon.link`/`unlink`, for their own
+customer's projects and add-ons. Other ids answer "Not found". Staff invite them from the
+customer page (`POST /customers/:id/invites`).

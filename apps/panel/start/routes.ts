@@ -233,6 +233,10 @@ router
           .get('/customers/:id', [controllers.Customers, 'show'])
           .as('customers.show')
           .where('id', router.matchers.uuid())
+        router
+          .post('/customers/:id/invites', [controllers.Customers, 'invite'])
+          .as('customers.invite')
+          .where('id', router.matchers.uuid())
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
           .post('/agents/:id/tokens', [controllers.Agents, 'issueToken'])
@@ -246,9 +250,32 @@ router
       })
       .use(middleware.role({ min: 'admin' }))
 
+    // Hosting customers' portal (M17): their own projects only.
+    router
+      .group(() => {
+        router.get('/', [controllers.Portal, 'index']).as('portal.index')
+        router
+          .get('/projects/:id', [controllers.Portal, 'project'])
+          .as('portal.projects.show')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/builds/:id/log', [controllers.Portal, 'buildLog'])
+          .as('portal.builds.log')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/deployments/:id/logs', [controllers.Portal, 'logs'])
+          .as('portal.logs')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/operations/:id', [controllers.Portal, 'operation'])
+          .as('portal.operations.show')
+          .where('id', router.matchers.uuid())
+      })
+      .prefix('/portal')
+
     router.post('logout', [controllers.Session, 'destroy']).as('session.destroy')
   })
-  .use([middleware.auth(), appThrottle])
+  .use([middleware.auth(), middleware.customerGate(), appThrottle])
 
 // REST API (M5 grows this). Bearer tokens only; scopes checked per route,
 // and each operation's own scope is checked by the engine.

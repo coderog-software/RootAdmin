@@ -4,6 +4,12 @@
 export const roles = ['owner', 'admin', 'member', 'viewer'] as const
 export type Role = (typeof roles)[number]
 
+/**
+ * A hosting customer's person (M17). Not a staff role: hasRole() is false for
+ * it everywhere, so it reaches only what is opened to customers on purpose.
+ */
+export const CUSTOMER_ROLE = 'customer'
+
 const rank: Record<Role, number> = { viewer: 0, member: 1, admin: 2, owner: 3 }
 
 export const roleInfo: Record<Role, string> = {

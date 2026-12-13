@@ -77,10 +77,16 @@ export type ScannedRoutes = {
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
     'agents.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.index': { paramsTuple?: []; params?: {} }
+    'portal.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
@@ -146,6 +152,11 @@ export type ScannedRoutes = {
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.index': { paramsTuple?: []; params?: {} }
+    'portal.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -198,6 +209,11 @@ export type ScannedRoutes = {
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.index': { paramsTuple?: []; params?: {} }
+    'portal.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -231,6 +247,7 @@ export type ScannedRoutes = {
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

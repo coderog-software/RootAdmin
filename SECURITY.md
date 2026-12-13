@@ -83,6 +83,11 @@ reports within 3 working days.
   request is made (admin role, `customers:write` for tokens). Add-ons link only to projects of
   the same customer. A suspended customer's sites get a fixed page from Caddy and never reach
   the app; nothing of theirs can build, deploy, wake or run cron until unsuspended.
+- Customer sign-in (module M17): customer people reach only the portal, their profile and
+  security settings, and a fixed allow-list of operations on their own customer's projects and
+  add-ons (every id checked; others answer "Not found"). They can't use API tokens, MCP, SSO or
+  the copilot, and their projects never resolve the provider's shared secrets. A test walks
+  every route in the router as a customer, so new routes are closed to them by default.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

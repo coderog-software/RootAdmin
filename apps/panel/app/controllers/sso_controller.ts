@@ -94,6 +94,11 @@ export default class SsoController {
       })
     }
     if (!user.canSignIn) return this.#fail(ctx, 'This account is turned off.', who.email)
+    // Single sign-on is the provider's staff directory: never a customer's account (M17),
+    // whose role group mapping would otherwise change.
+    if (user.isCustomer) {
+      return this.#fail(ctx, 'Customer accounts sign in with their password.', who.email)
+    }
 
     if (!user.ssoSubject) user.ssoSubject = who.subject
     // Group mapping keeps roles in step with the provider. Owners are never changed.

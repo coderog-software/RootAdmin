@@ -1,3 +1,4 @@
+import db from '@adonisjs/lucid/services/db'
 import { randomUUID } from 'node:crypto'
 import { DateTime } from 'luxon'
 import { beforeCreate } from '@adonisjs/lucid/orm'
@@ -26,11 +27,19 @@ export default class Secret extends SecretSchema {
     return open(this.id, this.version, this.value)
   }
 
-  /** The secret with this name that a project sees: its own first, then the shared one. */
+  /**
+   * The secret with this name that a project sees: its own first, then the
+   * shared one. A hosting customer's project (M17) sees only its own: shared
+   * secrets are the provider's.
+   */
   static async visibleTo(projectId: string | null) {
+    const owner = projectId
+      ? await db.from('projects').where('id', projectId).select('customer_id').first()
+      : null
+    const ownOnly = Boolean(owner?.customer_id)
     const rows = await Secret.query()
       .where((q) => {
-        q.whereNull('project_id')
+        if (!ownOnly) q.whereNull('project_id')
         if (projectId) q.orWhere('project_id', projectId)
       })
       .orderBy('name')
