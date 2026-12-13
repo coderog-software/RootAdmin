@@ -24,6 +24,7 @@ const props = defineProps<{
       expiresAt: string | null
     }[]
     grantable: string[]
+    policy: { operations: string[] | null; autoRunMaxRisk: string; dailyLimit: number | null }
   }[]
   scopes: Record<string, string>
   mcpUrl: string
@@ -108,6 +109,20 @@ claude mcp add --transport http rootadmin {{ mcpUrl }} \
         </template>
         <div v-if="a.description" class="cr-card__section cr-text-secondary">
           {{ a.description }}
+        </div>
+        <div class="cr-card__section cr-inline ra-agent-policy">
+          <span class="cr-text-secondary cr-text-sm">
+            {{
+              a.policy.operations
+                ? `${a.policy.operations.length} allowed actions`
+                : 'Any action its role and tokens allow'
+            }}
+            · runs without approval up to
+            {{ a.policy.autoRunMaxRisk === 'none' ? 'nothing' : `${a.policy.autoRunMaxRisk} risk` }}
+            ·
+            {{ a.policy.dailyLimit === null ? 'no daily limit' : `${a.policy.dailyLimit} a day` }}
+          </span>
+          <Link route="agents.show" :params="{ id: a.id }">Policy and activity</Link>
         </div>
         <TokenTable
           v-if="a.tokens.length"

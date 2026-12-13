@@ -4,7 +4,6 @@ import type { AddressInfo } from 'node:net'
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { DateTime } from 'luxon'
-import env from '#start/env'
 import User from '#models/user'
 import Server from '#models/server'
 import Project from '#models/project'
@@ -12,6 +11,7 @@ import EnvVar from '#models/env_var'
 import CopilotMessage from '#models/copilot_message'
 import CopilotPlan from '#models/copilot_plan'
 import Operation from '#models/operation'
+import { PASSWORD, signIn } from '#tests/helpers/session'
 import engine from '#services/operation_engine'
 import { settings } from '#services/settings'
 import { actorFromUser } from '#services/actor'
@@ -22,9 +22,6 @@ import { OpenAIProvider } from '#services/copilot/openai'
 import { AnthropicProvider } from '#services/copilot/anthropic'
 import type { ChatProvider, Completion } from '#services/copilot/types'
 import '#app/operations/index'
-
-const base = () => `http://${env.get('HOST')}:${env.get('PORT')}`
-const PASSWORD = 'a-long-passphrase-for-tests'
 
 let n = 0
 async function person(role = 'member') {
@@ -103,55 +100,6 @@ const toolCall = (name: string, input: Record<string, unknown>, id = 'call_1'): 
   inputTokens: 10,
   outputTokens: 5,
 })
-
-/** Signs in through the real login form and returns a small fetch wrapper. */
-async function signIn(user: User) {
-  const jar = new Map<string, string>()
-  const keep = (res: Response) => {
-    for (const c of res.headers.getSetCookie()) {
-      const [pair] = c.split(';')
-      const i = pair.indexOf('=')
-      jar.set(pair.slice(0, i), pair.slice(i + 1))
-    }
-  }
-  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ')
-  const xsrf = () => decodeURIComponent(jar.get('XSRF-TOKEN') ?? '')
-  keep(await fetch(`${base()}/login`, { redirect: 'manual' }))
-  const login = await fetch(`${base()}/login`, {
-    method: 'POST',
-    redirect: 'manual',
-    headers: {
-      'Content-Type': 'application/json',
-      'Cookie': cookie(),
-      'X-XSRF-TOKEN': xsrf(),
-    },
-    body: JSON.stringify({ email: user.email, password: PASSWORD }),
-  })
-  keep(login)
-  if (login.status !== 302) throw new Error(`login ${login.status}`)
-  return async (method: string, path: string, body?: unknown) => {
-    const res = await fetch(`${base()}${path}`, {
-      method,
-      redirect: 'manual',
-      headers: {
-        'Accept': 'application/json',
-        'Cookie': cookie(),
-        'X-XSRF-TOKEN': xsrf(),
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    keep(res)
-    const text = await res.text()
-    let json: any = null
-    try {
-      json = text ? JSON.parse(text) : null
-    } catch {
-      json = text
-    }
-    return { status: res.status, body: json }
-  }
-}
 
 /** A local HTTP server that answers like a model provider. */
 async function fakeProvider(answer: (path: string, body: any, req: IncomingMessage) => unknown) {

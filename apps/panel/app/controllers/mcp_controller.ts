@@ -1,4 +1,5 @@
 import env from '#start/env'
+import AgentPolicy from '#models/agent_policy'
 import { actorFromUser } from '#services/actor'
 import { callTool, listTools } from '#app/mcp/tools'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -141,7 +142,17 @@ export default class McpController {
         return ok({})
 
       case 'tools/list':
-        return ok({ tools: listTools(actor) }, true)
+        return ok(
+          {
+            tools: listTools(
+              actor,
+              actor.kind === 'agent' && actor.id !== null
+                ? await AgentPolicy.for(actor.id)
+                : undefined
+            ),
+          },
+          true
+        )
 
       case 'tools/call': {
         const name = String(params.name ?? '')

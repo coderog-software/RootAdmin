@@ -37,6 +37,12 @@ const navItems = computed(() =>
   isAdmin.value
     ? [
         ...nav,
+        {
+          route: 'approvals.index',
+          href: '/approvals',
+          label: 'Approvals',
+          icon: 'inbox' as const,
+        },
         { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
         { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
       ]
@@ -85,6 +91,7 @@ const user = computed(() => page.props.user)
         :label="n.label"
         :icon="n.icon"
         :active="isActive(n.href)"
+        :count="n.href === '/approvals' ? (page.props.approvals ?? undefined) : undefined"
       />
     </template>
 

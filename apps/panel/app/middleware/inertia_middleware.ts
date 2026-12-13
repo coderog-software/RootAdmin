@@ -2,6 +2,15 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import UserTransformer from '#transformers/user_transformer'
 import { maintenanceMode } from '#services/settings'
+import Operation from '#models/operation'
+
+async function awaitingApproval() {
+  const row = await Operation.query()
+    .where('status', 'awaiting_approval')
+    .count('* as total')
+    .first()
+  return Number(row?.$extras.total ?? 0)
+}
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
@@ -29,6 +38,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       preferences: ctx.inertia.always({ theme }),
       // Cached in memory; set by the system.maintenance.set operation.
       maintenance: ctx.inertia.always(auth?.user ? { ...(await maintenanceMode()) } : null),
+      // Requests waiting for an admin, for the sidebar's Approvals count.
+      approvals: ctx.inertia.always(
+        auth?.user && ['owner', 'admin'].includes(auth.user.role) ? await awaitingApproval() : null
+      ),
     }
   }
 

@@ -2,7 +2,7 @@ import Operation from '#models/operation'
 import Server from '#models/server'
 import engine from '#services/operation_engine'
 import { describe, operations } from '#app/operations/index'
-import { denyRequest } from '#app/operations/policy'
+import { type AgentPolicy, denyRequest, needsApproval } from '#app/operations/policy'
 import { presentOperation } from '#app/operations/present'
 import { OperationError } from '#app/operations/errors'
 import { errors as vineErrors } from '@vinejs/vine'
@@ -128,16 +128,16 @@ const extras: ExtraTool[] = [
 ]
 
 /** Tools this actor may call, in a stable order. */
-export function listTools(actor: Actor) {
+export function listTools(actor: Actor, policy?: AgentPolicy) {
   const fromOps = operations
     .all()
     .filter((d) => denyRequest(d, actor) === null)
+    .filter((d) => !policy?.operations || policy.operations.includes(d.name))
     .map((d) => {
       const info = describe(d)
-      const approval =
-        d.risk === 'critical' || (d.risk === 'high' && actor.kind !== 'human')
-          ? ' Needs approval by a RootAdmin admin before it runs.'
-          : ''
+      const approval = needsApproval(d, actor, policy)
+        ? ' Needs approval by a RootAdmin admin before it runs.'
+        : ''
       return {
         name: toolName(d.name),
         title: d.title,

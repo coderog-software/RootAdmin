@@ -135,3 +135,13 @@ Approving a plan requests its operation as the signed-in person, so it appears i
 Operations and the audit trail like any other request (audit action
 `copilot.plan.approved`). AI agents already have the MCP server and do not need the
 copilot.
+
+## AI agent policies (M14)
+
+`agent.policy.set` (admin, `team:admin`) takes `{agentId, operations: string[] | null,
+autoRunMaxRisk: "none" | "low" | "medium" | "high", dailyLimit: number | null}`. The
+engine applies it to every request the agent makes (REST, CLI or MCP): an operation not on
+the allow-list, or past the daily limit, is refused with `403`/a tool error; one above
+`autoRunMaxRisk` (and every critical one) is created as `awaiting_approval`. MCP
+`tools/list` only lists what the policy allows. Admins approve or reject waiting requests
+on the Approvals page or with `POST /operations/:id/approve|reject` in the web UI.

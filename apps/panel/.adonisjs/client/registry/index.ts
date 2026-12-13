@@ -374,6 +374,18 @@ const routes = {
     tokens: [[0,"agents"]],
     types: placeholder as Registry['agents.index']['types'],
   },
+  'agents.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/agents/:id',
+    tokens: [[0,"agents"],[1,"id"]],
+    types: placeholder as Registry['agents.show']['types'],
+  },
+  'approvals.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/approvals',
+    tokens: [[0,"approvals"]],
+    types: placeholder as Registry['approvals.index']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',

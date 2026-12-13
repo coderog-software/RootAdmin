@@ -6,7 +6,14 @@ import User from '#models/user'
 import Operation from '#models/operation'
 import { operations } from '#app/operations/index'
 import type { OperationDefinition } from '#app/operations/registry'
-import { denyDecision, denyRequest, needsApproval } from '#app/operations/policy'
+import {
+  type AgentPolicy,
+  denyByPolicy,
+  denyDecision,
+  denyRequest,
+  needsApproval,
+} from '#app/operations/policy'
+import AgentPolicyModel from '#models/agent_policy'
 import { AuditLog } from '#services/audit_log'
 import { canonicalJson, sha256 } from '#services/canonical'
 import type { Actor } from '#services/actor'
@@ -81,6 +88,30 @@ export class OperationEngine {
       throw new OperationError('forbidden', denied)
     }
 
+    // AI agents: their policy narrows what they may do and when a person must approve.
+    let policy: AgentPolicy | undefined
+    if (actor.kind === 'agent' && actor.id !== null) {
+      policy = await AgentPolicyModel.for(actor.id)
+      const used =
+        policy.dailyLimit === null
+          ? 0
+          : await Operation.query()
+              .where('actor_id', actor.id)
+              .where(
+                'created_at',
+                '>=',
+                DateTime.now().minus({ hours: 24 }).toUTC().toSQL({ includeOffset: false })!
+              )
+              .count('* as total')
+              .first()
+              .then((r) => Number(r?.$extras.total ?? 0))
+      const refused = denyByPolicy(def, policy, used)
+      if (refused) {
+        await AuditLog.record({ actor, action: name, outcome: 'denied', meta: { reason: refused } })
+        throw new OperationError('forbidden', refused)
+      }
+    }
+
     const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
     const inputHash = sha256(canonicalJson({ name, version: def.version, input }))
     const key = opts.idempotencyKey?.trim() || null
@@ -101,7 +132,7 @@ export class OperationEngine {
       }
     }
 
-    const approval = needsApproval(def, actor)
+    const approval = needsApproval(def, actor, policy)
     const op = await Operation.create({
       name,
       version: def.version,

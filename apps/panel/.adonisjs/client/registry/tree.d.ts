@@ -105,12 +105,16 @@ export interface ApiDefinition {
   }
   agents: {
     index: typeof routes['agents.index']
+    show: typeof routes['agents.show']
     store: typeof routes['agents.store']
     tokens: {
       store: typeof routes['agents.tokens.store']
       destroy: typeof routes['agents.tokens.destroy']
     }
     toggle: typeof routes['agents.toggle']
+  }
+  approvals: {
+    index: typeof routes['approvals.index']
   }
   api: {
     me: typeof routes['api.me']

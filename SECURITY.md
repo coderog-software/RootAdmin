@@ -109,3 +109,7 @@ reports within 3 working days.
   the provider key is encrypted with `APP_KEY`, and a custom provider URL must be HTTPS or
   a private address. Conversations, page details and tool results are sent to the
   provider the admin chose. See ADR 0016.
+- AI agent policies (module M14) are enforced in the operation engine for every channel:
+  an allow-list of operations, the highest risk that runs without a person (critical
+  always needs one), and a daily limit. Refusals are audited, policies change only
+  through an admin operation, and MCP lists only the tools an agent may use. See ADR 0017.
