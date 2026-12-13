@@ -69,6 +69,12 @@ const props = defineProps<{
   } | null
   commonProbes: string[]
   scanBuilds: boolean
+  agentMtls: {
+    url: string | null
+    pin: string | null
+    required: boolean
+    servers: { id: string; name: string; status: string; mtls: boolean; expiresAt: string | null }[]
+  }
   projects: {
     id: string
     name: string
@@ -79,6 +85,7 @@ const props = defineProps<{
   }[]
 }>()
 
+const mtlsCount = computed(() => props.agentMtls.servers.filter((s) => s.mtls).length)
 const report = computed(() => props.selected?.report as unknown as Report | null)
 const op = (name: string, input: Record<string, Json>) =>
   router.post(urlFor('operations.store'), { name, input })
@@ -595,6 +602,69 @@ const sshLabels: Record<string, string> = {
                   >
                 </div>
               </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </CrCard>
+
+    <CrCard title="Agent connections" class="ra-section-gap">
+      <template #actions>
+        <label class="cr-switch">
+          <input
+            type="checkbox"
+            :checked="agentMtls.required"
+            :disabled="!agentMtls.url && !agentMtls.required"
+            @change="op('security.agent_mtls.set', { required: !agentMtls.required })"
+          />
+          <span>Require mutual TLS</span>
+        </label>
+      </template>
+      <div class="cr-card__section cr-stack">
+        <p class="cr-text-secondary cr-text-sm" style="margin: 0">
+          With mutual TLS, each agent proves itself with a private key that never leaves its server,
+          on top of its credential, and checks that it is talking to this panel. Agents switch on
+          their own once the listener is on.
+        </p>
+        <CrBanner v-if="!agentMtls.url" tone="info">
+          Mutual TLS is off. Set <code>AGENT_MTLS_PORT</code> (for example 8443), open that port to
+          your servers and restart the panel.
+        </CrBanner>
+        <template v-else>
+          <div class="cr-kv">
+            <span class="cr-kv__key">Agents dial</span
+            ><span class="cr-mono">{{ agentMtls.url }}</span>
+          </div>
+          <div class="cr-kv">
+            <span class="cr-kv__key">Panel key pin</span
+            ><span class="cr-mono cr-text-sm">{{ agentMtls.pin?.slice(0, 32) }}…</span>
+          </div>
+          <div class="cr-kv">
+            <span class="cr-kv__key">Using it</span
+            ><span>{{ mtlsCount }} of {{ agentMtls.servers.length }} servers</span>
+          </div>
+        </template>
+      </div>
+      <div v-if="agentMtls.servers.length" class="cr-table-wrap">
+        <table class="cr-table">
+          <thead>
+            <tr>
+              <th>Server</th>
+              <th>Connection</th>
+              <th>Certificate expires</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in agentMtls.servers" :key="s.id">
+              <td>
+                <Link route="servers.show" :params="{ id: s.id }">{{ s.name }}</Link>
+              </td>
+              <td>
+                <CrBadge :tone="s.mtls ? 'success' : agentMtls.required ? 'critical' : 'warning'">{{
+                  s.mtls ? 'Mutual TLS' : agentMtls.required ? 'Refused: token only' : 'Token only'
+                }}</CrBadge>
+              </td>
+              <td class="cr-text-secondary">{{ s.expiresAt ? when(s.expiresAt) : '—' }}</td>
             </tr>
           </tbody>
         </table>

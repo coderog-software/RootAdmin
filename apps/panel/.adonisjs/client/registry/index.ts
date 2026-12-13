@@ -524,6 +524,12 @@ const routes = {
     tokens: [[0,"agent"],[0,"v1"],[0,"heartbeat"]],
     types: placeholder as Registry['agent.heartbeat']['types'],
   },
+  'agent.mtls': {
+    methods: ["POST"],
+    pattern: '/agent/v1/mtls',
+    tokens: [[0,"agent"],[0,"v1"],[0,"mtls"]],
+    types: placeholder as Registry['agent.mtls']['types'],
+  },
   'agent.jobs': {
     methods: ["GET","HEAD"],
     pattern: '/agent/v1/jobs',

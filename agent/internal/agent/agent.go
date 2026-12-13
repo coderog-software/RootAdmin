@@ -27,6 +27,9 @@ type Agent struct {
 	MaxJobs int
 	// Stats samples managed containers for each heartbeat; nil sends none.
 	Stats func(ctx context.Context) []sysinfo.ContainerStat
+	// AfterHeartbeat sees each good heartbeat answer (switch to or renew
+	// mutual TLS). Nil does nothing.
+	AfterHeartbeat func(ctx context.Context, res client.HeartbeatResult)
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -79,11 +82,16 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 			m.Containers = a.Stats(sctx)
 			cancel()
 		}
-		next, err := a.Client.Heartbeat(ctx, facts, m)
+		res, err := a.Client.Heartbeat(ctx, facts, m)
+		next := res.HeartbeatSeconds
 		wait := interval
 		switch {
 		case errors.Is(err, client.ErrUnauthorized):
 			return err
+		case errors.Is(err, client.ErrForbidden) && a.AfterHeartbeat != nil:
+			a.Log.Warn("heartbeat refused", "err", err)
+			a.AfterHeartbeat(ctx, client.HeartbeatResult{Forbidden: true})
+			wait, backoff = backoff, min(backoff*2, a.MaxBackoff)
 		case err != nil && ctx.Err() == nil:
 			a.Log.Warn("heartbeat failed", "err", err)
 			wait, backoff = backoff, min(backoff*2, a.MaxBackoff)
@@ -91,6 +99,9 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 			backoff = a.MinBackoff
 			if next >= 5 && next <= 3600 {
 				interval = time.Duration(next) * time.Second
+			}
+			if a.AfterHeartbeat != nil {
+				a.AfterHeartbeat(ctx, res)
 			}
 		}
 		if err := sleep(ctx, wait); err != nil {

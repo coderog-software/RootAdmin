@@ -25,6 +25,7 @@ function present(s: Server) {
     kernel: s.kernel,
     agentVersion: s.agentVersion,
     remoteIp: s.remoteIp,
+    mtls: Boolean(s.agentCertPin),
     metrics: parse(s.metrics),
     lastSeenAt: s.lastSeenAt?.toISO() ?? null,
     enrolledAt: s.enrolledAt?.toISO() ?? null,

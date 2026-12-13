@@ -6,6 +6,7 @@ import Project from '#models/project'
 import { buildToScan, inventoryOf, scanBuildsEnabled, scanOf } from '#services/vuln_scan'
 import { COMMON_PROBES, isActive, parseProtection } from '#services/edge_protection'
 import type { Json } from '#app/operations/present'
+import { mtlsOffer, mtlsRequired } from '#services/agent_tls'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /** Security centre (M15): per-server scan results and firewall rules. */
@@ -62,6 +63,7 @@ export default class SecurityController {
       commonProbes: COMMON_PROBES,
       scanBuilds: await scanBuildsEnabled(),
       projects: await projectScans(),
+      agentMtls: await agentMtls(servers),
     })
   }
 
@@ -104,4 +106,23 @@ async function projectScans() {
     })
   }
   return out
+}
+
+/** Agent mutual TLS (M15 part 6): is it on, and which servers use it. */
+async function agentMtls(servers: Server[]) {
+  const offer = await mtlsOffer()
+  return {
+    url: offer?.url ?? null,
+    pin: offer?.pin ?? null,
+    required: await mtlsRequired(),
+    servers: servers
+      .filter((s) => s.enrolledAt && !s.disabledAt)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        status: s.status,
+        mtls: Boolean(s.agentCertPin),
+        expiresAt: s.agentCertExpiresAt?.toISO() ?? null,
+      })),
+  }
 }

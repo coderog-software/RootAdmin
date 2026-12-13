@@ -193,6 +193,11 @@ func (c *Config) Save(path string) error {
 type Credentials struct {
 	ServerID string `json:"server_id"`
 	Token    string `json:"token"`
+	// MTLSURL and PanelPin are set once the panel pinned this agent's client
+	// certificate (M15). Then every request goes over mutual TLS to MTLSURL,
+	// and only a panel presenting the key with this pin (sha256 of SPKI) is trusted.
+	MTLSURL  string `json:"mtls_url,omitempty"`
+	PanelPin string `json:"panel_pin,omitempty"`
 }
 
 // CredentialsPath is where the credential lives inside DataDir.

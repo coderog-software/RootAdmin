@@ -205,3 +205,8 @@ enforce?}`, admin, `team:admin`, high risk) sets up sign-in with an OpenID Conne
 provider. It fetches the provider's discovery document first and refuses to save if it
 is wrong. Register the redirect URI `APP_URL/login/sso/callback` at the provider. Only an
 owner can turn on `enforce`, which stops passwords for everyone but owners.
+
+`security.agent_mtls.set` (`{required}`, admin, `servers:write`, high risk) makes the panel
+refuse server agents that are not on mutual TLS, except to register a client certificate.
+It needs `AGENT_MTLS_PORT`. Agents use `POST /agent/v1/mtls` (`{clientCert}`, PEM) to have
+their certificate pinned or renewed; enrollment can carry `clientCert` too.

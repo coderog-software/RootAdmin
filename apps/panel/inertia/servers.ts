@@ -10,6 +10,7 @@ export type ServerView = {
   kernel: string | null
   agentVersion: string | null
   remoteIp: string | null
+  mtls: boolean
   metrics: Record<string, Json> | null
   lastSeenAt: string | null
   enrolledAt: string | null

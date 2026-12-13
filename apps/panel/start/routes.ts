@@ -286,6 +286,7 @@ router
 router
   .group(() => {
     router.post('/heartbeat', [controllers.Agent, 'heartbeat']).as('agent.heartbeat')
+    router.post('/mtls', [controllers.Agent, 'mtls']).as('agent.mtls')
     router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
     router.post('/traffic', [controllers.Agent, 'traffic']).as('agent.traffic')
     router

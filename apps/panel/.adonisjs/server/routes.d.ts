@@ -90,6 +90,7 @@ export type ScannedRoutes = {
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
+    'agent.mtls': { paramsTuple?: []; params?: {} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -231,6 +232,7 @@ export type ScannedRoutes = {
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
+    'agent.mtls': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

@@ -146,3 +146,8 @@ reports within 3 working days.
   by a verified email; accounts are created only if an admin allows it, never as owner.
   Two-factor still applies after the provider. When SSO is required, owners keep a
   password way in. See ADR 0024.
+- Agent mutual TLS (module M15), when `AGENT_MTLS_PORT` is set: agents connect to a
+  separate TLS 1.3 listener with their own private key (never sent anywhere) and the panel
+  and agent pin each other's public key, on top of the agent credential. There is no
+  certificate authority. Agents switch over and renew on their own; admins can require
+  it. See ADR 0025.
