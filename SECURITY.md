@@ -78,6 +78,10 @@ reports within 3 working days.
   use its own /32. The private image registry listens only on its mesh address, with TLS 1.3
   and a client certificate from the panel's CA required for every request; agents make their
   own keys and the panel only signs public keys. The CA key is encrypted with APP_KEY.
+- Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
+  private network; it checks the server certificate. Every panel needs the same APP_KEY, so
+  treat each panel host as holding all secrets. Agents fail over only on network errors and
+  502/503/504, never on an auth error, and every fallback URL is checked like the main one.
   Copies on other servers publish only on that server's mesh address. All fleet jobs need
   `"fleet": {"enabled": true}` in the agent config.
 - Scale to zero (module M16): the agent's wake page listens on loopback only, answers only

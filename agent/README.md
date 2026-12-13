@@ -124,6 +124,17 @@ If the panel disconnects the server, the credential stops working and the agent 
 run `enroll` again with a new code. A systemd unit and an install script arrive with
 module M19 (Distribution).
 
+### Several panels (optional)
+
+If you run more than one panel process on a shared Postgres, list the others:
+
+```json
+"fallback_urls": ["https://panel-2.example.com"]
+```
+
+When a panel cannot be reached or answers 502, 503 or 504, the agent tries the next one
+and stays with it. With mutual TLS, the panels' `AGENT_MTLS_URL` lists the same set.
+
 ## How it talks to the panel
 
 | Call | Purpose |

@@ -13,8 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -39,10 +42,22 @@ type Client struct {
 }
 
 type conn struct {
-	base   string
+	// bases are the panels to try, in order; at is the one in use (M16).
+	bases  []string
+	at     atomic.Int32
 	http   *http.Client
 	mutual bool
 }
+
+func newConn(urls []string, hc *http.Client, mutual bool) *conn {
+	bases := make([]string, 0, len(urls))
+	for _, u := range urls {
+		bases = append(bases, strings.TrimRight(u, "/"))
+	}
+	return &conn{bases: bases, http: hc, mutual: mutual}
+}
+
+func (cn *conn) base() string { return cn.bases[int(cn.at.Load())%len(cn.bases)] }
 
 // New returns a client with safe defaults: TLS 1.2+, no proxies from the
 // environment are trusted beyond Go's defaults, and bounded timeouts.
@@ -50,7 +65,18 @@ func New(baseURL, token, version string) *Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	c := &Client{Token: token, UserAgent: "rootadmin-agent/" + version}
-	c.conn.Store(&conn{base: strings.TrimRight(baseURL, "/"), http: httpClient(tr)})
+	c.conn.Store(newConn([]string{baseURL}, httpClient(tr), false))
+	return c
+}
+
+// WithFallbacks adds other panels to try when the current one cannot be
+// reached (several panels sharing one database, M16).
+func (c *Client) WithFallbacks(urls []string) *Client {
+	cn := c.conn.Load()
+	if cn.mutual || len(urls) == 0 {
+		return c
+	}
+	c.conn.Store(newConn(append(slices.Clone(cn.bases), urls...), cn.http, false))
 	return c
 }
 
@@ -60,16 +86,23 @@ func httpClient(tr *http.Transport) *http.Client {
 }
 
 // BaseURL is where requests go now.
-func (c *Client) BaseURL() string { return c.conn.Load().base }
+func (c *Client) BaseURL() string { return c.conn.Load().base() }
 
 // MutualTLS reports whether requests go over mutual TLS.
 func (c *Client) MutualTLS() bool { return c.conn.Load().mutual }
 
-// UseMutualTLS sends every later request to url, presenting cert and
-// accepting only a panel whose public key matches pin (sha256 of SPKI, hex).
-func (c *Client) UseMutualTLS(url string, cert tls.Certificate, pin string) error {
-	if !strings.HasPrefix(url, "https://") {
-		return fmt.Errorf("mutual TLS address must be https: %q", url)
+// UseMutualTLS sends every later request to urls (one, or several separated
+// by spaces, tried in order), presenting cert and accepting only a panel
+// whose public key matches pin (sha256 of SPKI, hex).
+func (c *Client) UseMutualTLS(urls string, cert tls.Certificate, pin string) error {
+	list := strings.Fields(urls)
+	if len(list) == 0 || len(list) > 10 {
+		return errors.New("mutual TLS needs one to ten addresses")
+	}
+	for _, u := range list {
+		if !strings.HasPrefix(u, "https://") {
+			return fmt.Errorf("mutual TLS address must be https: %q", u)
+		}
 	}
 	if _, err := hex.DecodeString(pin); err != nil || len(pin) != 64 {
 		return errors.New("the panel's key pin is malformed")
@@ -77,7 +110,7 @@ func (c *Client) UseMutualTLS(url string, cert tls.Certificate, pin string) erro
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = PinnedTLS(cert, pin)
 	tr.ForceAttemptHTTP2 = false
-	c.conn.Store(&conn{base: strings.TrimRight(url, "/"), http: httpClient(tr), mutual: true})
+	c.conn.Store(newConn(list, httpClient(tr), true))
 	return nil
 }
 
@@ -116,23 +149,60 @@ func checkPin(leaf *x509.Certificate, pin string, now time.Time) error {
 // for example because mutual TLS is required.
 var ErrForbidden = errors.New("the panel refused this connection")
 
+// do sends one request. When a panel cannot be reached, or answers that it
+// is unavailable, the next one is tried (M16); the one that answers is kept.
 func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
-	var body io.Reader
+	var payload []byte
 	if in != nil {
 		raw, err := json.Marshal(in)
 		if err != nil {
 			return err
 		}
-		body = bytes.NewReader(raw)
+		payload = raw
 	}
 	cn := c.conn.Load()
-	req, err := http.NewRequestWithContext(ctx, method, cn.base+path, body)
+	var err error
+	for range cn.bases {
+		start := cn.at.Load()
+		base := cn.base()
+		err = c.once(ctx, cn, base, method, path, payload, in != nil, out)
+		if !failover(err) || ctx.Err() != nil || len(cn.bases) == 1 {
+			return err
+		}
+		if cn.at.CompareAndSwap(start, start+1) {
+			slog.Warn("panel unreachable, trying the next one", "url", base, "error", err.Error())
+		}
+	}
+	return err
+}
+
+// errUnavailable is a panel answering 502, 503 or 504.
+var errUnavailable = errors.New("panel unavailable")
+
+func failover(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, errUnavailable) {
+		return true
+	}
+	var ue *url.Error
+	return errors.As(err, &ue)
+}
+
+func (c *Client) once(ctx context.Context, cn *conn, base, method, path string, payload []byte, hasBody bool, out any) error {
+	var body io.Reader
+	if hasBody {
+		body = bytes.NewReader(payload)
+	}
+	in := hasBody
+	req, err := http.NewRequestWithContext(ctx, method, base+path, body)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.UserAgent)
-	if in != nil {
+	if in {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.Token != "" {
@@ -149,6 +219,9 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		return ErrUnauthorized
+	}
+	if res.StatusCode == http.StatusBadGateway || res.StatusCode == http.StatusServiceUnavailable || res.StatusCode == http.StatusGatewayTimeout {
+		return fmt.Errorf("%w: %s %s: %d", errUnavailable, method, path, res.StatusCode)
 	}
 	if res.StatusCode >= 300 {
 		var e struct {
@@ -172,7 +245,17 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 // Offer is where and how to reach the panel over mutual TLS.
 type Offer struct {
 	URL string `json:"url"`
-	Pin string `json:"pin"`
+	// URLs lists every panel's mutual TLS address when there are several (M16).
+	URLs []string `json:"urls,omitempty"`
+	Pin  string   `json:"pin"`
+}
+
+// Addr is the address list to store and pass to UseMutualTLS.
+func (o *Offer) Addr() string {
+	if len(o.URLs) > 0 {
+		return strings.Join(o.URLs, " ")
+	}
+	return o.URL
 }
 
 // EnrollResult is what the panel returns for a valid enrollment code.

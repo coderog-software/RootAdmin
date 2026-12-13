@@ -695,6 +695,17 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class PanelLeaseSchema extends BaseModel {
+  static $columns = ['expiresAt', 'holder', 'name'] as const
+  $columns = PanelLeaseSchema.$columns
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare holder: string
+  @column({ isPrimary: true })
+  declare name: string
+}
+
 export class ProcessSchema extends BaseModel {
   static $columns = ['command', 'createdAt', 'id', 'name', 'projectId', 'updatedAt'] as const
   $columns = ProcessSchema.$columns
@@ -759,6 +770,17 @@ export class ProjectSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare webhookSecret: string
+}
+
+export class RateLimitSchema extends BaseModel {
+  static $columns = ['expire', 'key', 'points'] as const
+  $columns = RateLimitSchema.$columns
+  @column()
+  declare expire: bigint | number | null
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare points: number
 }
 
 export class RequestSampleSchema extends BaseModel {

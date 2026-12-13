@@ -26,8 +26,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Session
   SESSION_DRIVER: Env.schema.enum(['cookie', 'memory', 'database'] as const),
 
-  // Database
+  // Database: SQLite file (default), or Postgres for several panels (M16)
+  DB_CONNECTION: Env.schema.enum.optional(['sqlite', 'pg'] as const),
   DB_DATABASE: Env.schema.string(),
+  DATABASE_URL: Env.schema.string.optional(),
+  DB_SSL: Env.schema.boolean.optional(),
+  DB_POOL_MAX: Env.schema.number.optional(),
 
   // Monitoring (M11): let uptime checks and webhooks reach private and loopback
   // addresses. Off by default so they cannot be used to probe the internal network.
@@ -50,10 +54,11 @@ export default await Env.create(new URL('../', import.meta.url), {
   OSV_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
 
   // Agent mutual TLS (M15): a second listener only for server agents. Off when unset.
-  // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port).
+  // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port);
+  // several https URLs, comma separated, when panels share one database (M16).
   AGENT_MTLS_PORT: Env.schema.number.optional(),
   AGENT_MTLS_HOST: Env.schema.string.optional({ format: 'host' }),
-  AGENT_MTLS_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  AGENT_MTLS_URL: Env.schema.string.optional(),
 
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),

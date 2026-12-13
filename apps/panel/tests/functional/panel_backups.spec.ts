@@ -1,3 +1,4 @@
+import env from '#start/env'
 import { createGunzip } from 'node:zlib'
 import { once } from 'node:events'
 import { createServer, type IncomingMessage } from 'node:http'
@@ -49,6 +50,9 @@ const decrypt = (data: Buffer, key: Buffer) =>
 async function unpack(file: Buffer, key: Buffer) {
   return buffer(Readable.from([file]).pipe(new RabDecrypt(key)).pipe(createGunzip()))
 }
+
+/** Panel self-backups copy the SQLite file; on Postgres they refuse (pg_dump's job). */
+const onPostgres = env.get('DB_CONNECTION') === 'pg'
 
 test.group('RAB1 encryption', () => {
   test('round trips any size and rejects damage', async ({ assert }) => {
@@ -144,7 +148,10 @@ test.group('Panel backups', (group) => {
     const del = await run('backup.delete', { backupId: backup.id }, admin)
     assert.equal(del.status, 'succeeded', del.error ?? '')
     assert.isFalse(existsSync(file))
-  })
+  }).skip(
+    onPostgres,
+    'panel self-backups cover the built-in SQLite database; use pg_dump for Postgres'
+  )
 
   test('panel backups upload to S3 with a signed PUT', async ({ assert }) => {
     const puts: { url: string; auth: string; sha: string; body: Buffer; len: string }[] = []
@@ -207,5 +214,17 @@ test.group('Panel backups', (group) => {
     } finally {
       server.close()
     }
-  })
+  }).skip(
+    onPostgres,
+    'panel self-backups cover the built-in SQLite database; use pg_dump for Postgres'
+  )
+})
+
+test.group('Panel backups on Postgres', () => {
+  test("refuse, pointing at the database's own tools", async ({ assert }) => {
+    const { runPanelBackup } = await import('#services/panel_backup')
+    const err = await runPanelBackup({} as any, { trigger: 'manual' } as any).catch((e: Error) => e)
+    assert.instanceOf(err, Error)
+    assert.include((err as Error).message, 'pg_dump')
+  }).skip(!onPostgres, 'only meaningful with DB_CONNECTION=pg')
 })

@@ -11,6 +11,7 @@ import { runDue } from '#services/uptime'
 import { runScheduled, sweep } from '#services/runbooks'
 import { rescanLive } from '#services/vuln_scan'
 import { sleepIdle } from '#services/sleep'
+import { holdLease } from '#services/lease'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -37,6 +38,13 @@ class Scheduler {
 
   /** Request every job due at `now`. Returns how many were started. */
   async tick(now = new Date()) {
+    // With several panels (M16), only the lease holder runs the schedule.
+    try {
+      if (!(await holdLease('scheduler', 150))) return 0
+    } catch (error) {
+      logger.error({ err: error }, 'scheduler lease check failed')
+      return 0
+    }
     const minute = new Date(now)
     minute.setUTCSeconds(0, 0)
     const since = DateTime.fromJSDate(minute).toUTC().toSQL({ includeOffset: false })!

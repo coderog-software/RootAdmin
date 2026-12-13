@@ -197,8 +197,13 @@ async function registryCa() {
       ca: true,
     })
     const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string
-    st = { caCert, caKey: encryption.encrypt(pem), serverId: null, host: null, setUpAt: null }
-    await settings.set(REGISTRY_KEY, st)
+    st = await settings.add<RegistryState>(REGISTRY_KEY, {
+      caCert,
+      caKey: encryption.encrypt(pem),
+      serverId: null,
+      host: null,
+      setUpAt: null,
+    })
   }
   const pem = encryption.decrypt<string>(st.caKey)
   if (!pem) throw new Error('The registry CA key cannot be read with this APP_KEY')

@@ -83,6 +83,7 @@
     "better-sqlite3": "^13.2.0",
     "edge.js": "^6.5.1",
     "luxon": "^3.7.2",
+    "pg": "8.23.1",
     "reflect-metadata": "^0.2.2",
     "vue": "^3.5.46"
   },
