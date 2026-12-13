@@ -23,7 +23,7 @@ const props = defineProps<{
   project: ProjectView
   builds: BuildView[]
   deployments: DeploymentView[]
-  envVars: { environment: string; key: string }[]
+  envVars: { environment: string; key: string; secrets: string[] }[]
   processes: ProcessView[]
   cronJobs: CronJobView[]
   addons: { id: string; name: string; kind: string; status: string; variables: string[] }[]
@@ -480,7 +480,11 @@ function addVar() {
             </p>
             <div v-for="v in envVars" :key="v.environment + v.key" class="cr-kv">
               <span class="cr-kv__key"
-                ><span class="cr-mono">{{ v.key }}</span> · {{ v.environment }}</span
+                ><span class="cr-mono">{{ v.key }}</span> · {{ v.environment }}
+                <template v-if="v.secrets.length">
+                  · from
+                  <Link route="secrets.index" class="cr-mono">{{ v.secrets.join(', ') }}</Link>
+                </template></span
               >
               <CrButton
                 v-if="can('project.env.unset')"
@@ -506,7 +510,7 @@ function addVar() {
                 v-model="newVar.value"
                 class="cr-input"
                 type="password"
-                placeholder="Value (stored encrypted)"
+                placeholder="Value, or ${secret:NAME} from the vault"
                 aria-label="Value"
                 autocomplete="off"
               />

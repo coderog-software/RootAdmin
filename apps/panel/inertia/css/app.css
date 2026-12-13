@@ -205,3 +205,14 @@
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.75rem;
 }
+
+/* Secrets vault (M15 part 3) */
+.ra-secret-version {
+  margin-left: var(--cr-space-2, 8px);
+}
+.ra-secret-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  margin-top: var(--cr-space-1, 4px);
+  margin-left: calc(-1 * var(--cr-space-2, 8px));
+}

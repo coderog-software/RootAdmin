@@ -9,11 +9,13 @@ import Deployment from '#models/deployment'
 import EnvVar from '#models/env_var'
 import Operation from '#models/operation'
 import Project from '#models/project'
+import Secret from '#models/secret'
 import Server from '#models/server'
 import ServerJob from '#models/server_job'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
 import { presentOperation } from '#app/operations/present'
+import { listSecrets } from '#app/operations/secrets'
 import type { OperationDefinition } from '#app/operations/registry'
 import { history } from '#services/metrics'
 import type { Actor } from '#services/actor'
@@ -133,6 +135,15 @@ const tools: Tool[] = [
     inputSchema: obj({}),
     async run() {
       return McpServer.callable()
+    },
+  },
+  {
+    name: 'list_secrets',
+    description:
+      'Names of secrets in the vault (shared or per project), their version and where they are used. Never values. To use one, propose project.env.set with the value ${secret:NAME}.',
+    inputSchema: obj({ projectId: idProp('Project (optional)') }),
+    async run(input) {
+      return listSecrets(input.projectId ? id(input, 'projectId') : null)
     },
   },
   {
@@ -314,12 +325,15 @@ const tools: Tool[] = [
         const jobs = await ServerJob.query()
           .where('operation_id', op.id)
           .orderBy('created_at', 'asc')
-        data.jobs = jobs.map((j) => ({
-          kind: j.kind,
-          status: j.status,
-          error: j.error ? redact(j.error) : null,
-          log: tail(j.log),
-        }))
+        // Vault values never go to the AI provider, even if a deploy printed one.
+        data.jobs = await Promise.all(
+          jobs.map(async (j) => ({
+            kind: j.kind,
+            status: j.status,
+            error: j.error ? redact(await Secret.maskFor('all', j.error)) : null,
+            log: tail(j.log ? await Secret.maskFor('all', j.log) : j.log),
+          }))
+        )
       } else {
         data.jobs = 'Logs are not shared with the copilot.'
       }

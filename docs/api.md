@@ -182,3 +182,12 @@ requests to a domain in Caddy: allow and deny lists (403), blocked paths (404), 
 size limit (413), security headers, and a per-address rate limit in requests a minute
 that blocks the address (429) for `banMinutes`. `server.edge.bans` (`{serverId}`) lists
 the addresses blocked now.
+
+`secret.set` (`{name, value, projectId?, description?}`, admin, `secrets:write`, high
+risk) stores a secret in the vault, or replaces its value with a new version. Leave
+`projectId` out for a secret every project can use. `secret.remove` (`{name, projectId?,
+force?}`) deletes one; it is refused while an environment variable refers to it unless
+`force` is set. `secret.list` (`{projectId?}`, `projects:read`) returns names, versions,
+dates and where each is used, never values. A project uses a secret by setting an
+environment variable to `${secret:NAME}` (also inside a longer value); it is filled in at
+deploy time.

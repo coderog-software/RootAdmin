@@ -35,6 +35,7 @@ export const scopes = {
   'databases:write': 'Create, link and remove databases and storage',
   'monitoring:write': 'Manage uptime checks and alerts',
   'backups:write': 'Take, schedule, restore and delete backups',
+  'secrets:write': 'Store, replace and remove secrets in the vault (never read them)',
   'servers:read': 'View servers and their health',
   'servers:write': 'Change servers and services',
   'operations:read': 'Read the audit trail',

@@ -12,5 +12,6 @@ import '#app/operations/agents'
 import '#app/operations/runbooks'
 import '#app/operations/outside_tools'
 import '#app/operations/security'
+import '#app/operations/secrets'
 
 export { operations, describe } from '#app/operations/registry'

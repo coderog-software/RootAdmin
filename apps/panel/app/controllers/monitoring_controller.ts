@@ -9,6 +9,7 @@ import { actorFrom } from '#services/actor'
 import { ALERT_EVENTS } from '#services/alerts'
 import { audit } from '#services/audit_log'
 import { readFromServer } from '#services/server_jobs'
+import Secret from '#models/secret'
 import { results, summary } from '#services/uptime'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
@@ -102,10 +103,12 @@ export default class MonitoringController {
     if (!auth.getUserOrFail().can('member')) return response.forbidden({ error: 'Members only' })
     let serverId: string
     let container: string
+    let projectId: string | null = null
     if (params.kind === 'deployment') {
       const d = await Deployment.findOrFail(params.id)
       serverId = d.serverId
       container = d.container
+      projectId = d.projectId
     } else if (params.kind === 'addon') {
       const a = await Addon.findOrFail(params.id)
       serverId = a.serverId
@@ -115,10 +118,12 @@ export default class MonitoringController {
     }
     await audit(ctx, 'logs.viewed', { target: `${params.kind}:${params.id}`, meta: { container } })
     try {
-      const text = await readFromServer(serverId, 'container.logs', {
+      let text = await readFromServer(serverId, 'container.logs', {
         name: container,
         tail: LOG_TAIL,
       })
+      // Apps sometimes print their config: hide vault values before they leave the panel.
+      text = await Secret.maskFor(projectId, text)
       return { container, text, fetchedAt: new Date().toISOString() }
     } catch (error) {
       return response.status(502).send({ container, error: (error as Error).message })

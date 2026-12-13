@@ -64,6 +64,7 @@ router
     // Databases and storage (M10): changes run as addon.* operations.
     router.get('/databases', [controllers.Addons, 'index']).as('databases.index')
     router.get('/backups', [controllers.Backups, 'index']).as('backups.index')
+    router.get('/secrets', [controllers.Secrets, 'index']).as('secrets.index')
     router
       .get('/databases/:id', [controllers.Addons, 'show'])
       .as('databases.show')

@@ -42,6 +42,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   SMTP_FROM: Env.schema.string.optional({ format: 'email' }),
   SMTP_ALLOW_PLAIN: Env.schema.boolean.optional(),
 
+  // Secrets vault (M15): 32 random bytes, base64. Without it the vault key is
+  // derived from APP_KEY. Set it to keep secrets apart from session cookies.
+  VAULT_KEY: Env.schema.secret.optional(),
+
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),
 })

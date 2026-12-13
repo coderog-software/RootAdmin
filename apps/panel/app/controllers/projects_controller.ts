@@ -4,6 +4,7 @@ import Build from '#models/build'
 import { connectionEnv } from '#services/addons'
 import Deployment from '#models/deployment'
 import EnvVar from '#models/env_var'
+import { referencesIn } from '#services/vault'
 import CronJob from '#models/cron_job'
 import Process from '#models/process'
 import { nextRun } from '#services/cron'
@@ -176,7 +177,12 @@ export default class ProjectsController {
       builds: builds.map(presentBuild),
       deployments: deployments.map((d) => presentDeployment(d, numbers.get(d.buildId) ?? null)),
       // Names only: values are secrets and never sent to the browser.
-      envVars: envVars.map((v) => ({ environment: v.environment, key: v.key })),
+      envVars: envVars.map((v) => ({
+        environment: v.environment,
+        key: v.key,
+        // Secret names it refers to (names, never values).
+        secrets: referencesIn(v.revealValue()),
+      })),
       processes: processes.map((p) => ({ id: p.id, name: p.name, command: p.argv.join(' ') })),
       cronJobs: cronJobs.map((c) => ({
         id: c.id,
