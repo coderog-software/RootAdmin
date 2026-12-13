@@ -8,6 +8,8 @@ import EnvVar from '#models/env_var'
 import Secret from '#models/secret'
 import { referencesIn } from '#services/vault'
 import {
+  MAX_REPLICAS,
+  scaleProduction,
   DEPLOY_TIMEOUT_MS,
   ENVIRONMENTS,
   ENV_KEY,
@@ -247,6 +249,33 @@ defineOperation({
       hostname: d.hostname,
       container: d.container,
     }
+  },
+})
+
+defineOperation({
+  name: 'project.scale',
+  version: 1,
+  title: 'Scale production',
+  description:
+    'Sets how many copies of the web container production runs on its server, load balanced by the edge. Applies to the live deployment right away (new copies pass their health check first) and to every later deploy. Previews always run one copy.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    replicas: vine.number().withoutDecimals().min(1).max(MAX_REPLICAS),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    { name: 'replicas', label: `Copies (1 to ${MAX_REPLICAS})`, type: 'text' },
+  ],
+  idempotent: true,
+  maxAttempts: 1,
+  timeoutMs: DEPLOY_TIMEOUT_MS + 60_000,
+  async run(input: { projectId: string; replicas: number }, ctx) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    return scaleProduction(project, input.replicas, ctx.operationId)
   },
 })
 

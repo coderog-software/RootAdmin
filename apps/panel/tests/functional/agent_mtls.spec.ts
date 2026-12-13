@@ -260,4 +260,12 @@ test.group('Agent mutual TLS, listener off', (group) => {
     assert.equal(operation.status, 'failed')
     assert.isFalse(await settings.get(REQUIRED_KEY, false))
   })
+
+  test('a leftover "required" setting never locks agents out while the listener is off', async ({
+    assert,
+  }) => {
+    await settings.set(REQUIRED_KEY, true)
+    const res = await enroll()
+    assert.equal(await status(plain('/heartbeat', res.token, {})), 200)
+  })
 })

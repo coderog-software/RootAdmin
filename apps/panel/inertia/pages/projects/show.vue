@@ -81,6 +81,11 @@ function saveSettings() {
   })
 }
 
+const scale = ref(String(props.project.replicas))
+function applyScale() {
+  op('project.scale', { projectId: props.project.id, replicas: Number(scale.value) })
+}
+
 const newProc = reactive({ name: '', command: '' })
 const newCron = reactive({ name: '', schedule: '', command: '' })
 const cronTone = { succeeded: 'success', failed: 'critical', running: 'attention' } as const
@@ -169,6 +174,9 @@ function addVar() {
                       >{{ d.hostname }}</a
                     >
                     <span v-else class="cr-text-muted cr-mono">127.0.0.1:{{ d.port }}</span>
+                    <CrBadge v-if="d.replicas > 1" tone="info" style="margin-left: 6px"
+                      >{{ d.replicas }} copies</CrBadge
+                    >
                   </td>
                   <td class="is-num">
                     <CrButton
@@ -336,6 +344,38 @@ function addVar() {
             </label>
             <div v-if="can('project.configure')">
               <CrButton type="submit">Save settings</CrButton>
+            </div>
+          </form>
+        </CrCard>
+
+        <CrCard title="Scaling">
+          <form class="cr-card__section cr-stack" @submit.prevent="applyScale">
+            <p class="cr-text-secondary cr-text-sm" style="margin: 0">
+              Production runs this many copies of the web container on the project's server. The
+              edge spreads requests over them and skips a copy that fails its health check. Changing
+              it applies to the live deployment right away. Previews run one copy.
+            </p>
+            <div class="cr-field">
+              <label class="cr-field__label" for="set-replicas">Copies</label>
+              <input
+                id="set-replicas"
+                v-model="scale"
+                class="cr-input"
+                type="number"
+                min="1"
+                max="10"
+                style="max-width: 120px"
+                :disabled="!can('project.scale')"
+              />
+              <div class="cr-field__help">
+                Live now: {{ production ? production.replicas : 0 }}. Each copy gets the memory and
+                CPU limits above.
+              </div>
+            </div>
+            <div v-if="can('project.scale')">
+              <CrButton type="submit" :disabled="Number(scale) === project.replicas && !!production"
+                >Scale</CrButton
+              >
             </div>
           </form>
         </CrCard>

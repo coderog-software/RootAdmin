@@ -3,6 +3,7 @@ import { promises as dnsPromises } from 'node:dns'
 import { DateTime } from 'luxon'
 import Domain from '#models/domain'
 import Server from '#models/server'
+import Project from '#models/project'
 import { runOnServer } from '#services/server_jobs'
 import { parseProtection, toAgent } from '#services/edge_protection'
 
@@ -43,9 +44,22 @@ export function normalizeUpstream(raw: string): string | null {
 /** Push every domain of a server to its agent. */
 export async function applyEdge(serverId: string, operationId: string) {
   const domains = await Domain.query().where('server_id', serverId).orderBy('hostname')
+  const projectIds = [...new Set(domains.map((d) => d.projectId).filter((id) => id !== null))]
+  const projects = projectIds.length ? await Project.query().whereIn('id', projectIds) : []
+  const health = new Map(projects.map((p) => [p.id, p.healthPath]))
   const routes = domains.map((d) => {
     const protect = toAgent(parseProtection(d.protection))
-    return { host: d.hostname, upstream: d.upstream, ...(protect ? { protect } : {}) }
+    // Several copies (M16): Caddy balances over them and skips unhealthy ones.
+    const upstreams = d.upstream.split(' ').filter(Boolean)
+    const many = upstreams.length > 1
+    const healthPath = many && d.projectId ? health.get(d.projectId) : null
+    return {
+      host: d.hostname,
+      upstream: upstreams[0],
+      ...(many ? { upstreams } : {}),
+      ...(healthPath ? { health_path: healthPath } : {}),
+      ...(protect ? { protect } : {}),
+    }
   })
   try {
     const out = await runOnServer(serverId, 'edge.apply', { routes }, operationId, 60_000)

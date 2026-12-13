@@ -36,8 +36,15 @@ unknown project returns `401`. Limited to 60 requests per minute per project and
 Project operations (`project.create`, `project.build`, `project.deploy`, `project.undeploy`,
 `project.configure`, `project.env.set`, `project.env.unset`, `project.process.set`,
 `project.process.remove`, `project.cron.set`, `project.cron.remove`, `project.cron.run`,
-`project.delete`) are in the
+`project.delete`, `project.scale`) are in the
 catalog like every other operation, so they also work from the CLI and MCP.
+
+`project.scale` (`{projectId, replicas}`, member, `projects:write`, medium risk) sets how
+many copies (1 to 10) of the web container production runs. The edge balances requests
+over them (least connections, retries on another copy, passive health checks, and an
+active check on the health path when one is set). It applies to the live deployment at
+once: new copies pass their health check before they get traffic, and removed copies stop
+getting traffic before they stop. Previews always run one copy.
 
 Databases and storage (M10) use `addon.create`, `addon.restart`, `addon.link`,
 `addon.unlink` and `addon.delete`, with the `databases:write` scope. Kinds: `postgres`

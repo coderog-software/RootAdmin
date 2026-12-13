@@ -73,7 +73,14 @@ export async function mtlsOffer() {
   return { url, pin: id.pin }
 }
 
-export const mtlsRequired = () => settings.get<boolean>(REQUIRED_KEY, false)
+/**
+ * Whether token-only agents are refused. Never while the listener is off:
+ * agents could not register, so every server would be locked out.
+ */
+export async function mtlsRequired() {
+  if (!mtlsUrl()) return false
+  return settings.get<boolean>(REQUIRED_KEY, false)
+}
 
 /** For tests. */
 export function forgetIdentity() {
