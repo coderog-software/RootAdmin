@@ -59,6 +59,19 @@ export function denyRequest(def: OperationDefinition, actor: Actor): string | nu
   return null
 }
 
+/**
+ * Filing something under a hosting customer (M17) needs what customer
+ * operations need: the admin role and, for tokens, the customers:write scope.
+ */
+export function denyCustomer(input: { customerId?: string | null }, actor: Actor) {
+  if (!input.customerId || actor.kind === 'system') return null
+  if (!hasRole(actor.role, 'admin')) return 'Only admins can file things under a hosting customer'
+  if (actor.scopes && !actor.scopes.includes('customers:write')) {
+    return 'Token is missing the "customers:write" scope'
+  }
+  return null
+}
+
 export function needsApproval(
   def: OperationDefinition,
   actor: Actor,

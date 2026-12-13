@@ -18,6 +18,8 @@ test.group('Roles and scopes', () => {
   test('token scopes are capped by role', ({ assert }) => {
     assert.include(grantableScopes('admin'), 'team:admin')
     assert.notInclude(grantableScopes('member'), 'team:admin')
+    assert.include(grantableScopes('admin'), 'customers:write')
+    assert.notInclude(grantableScopes('member'), 'customers:read')
     assert.deepEqual(grantableScopes('viewer'), [
       'projects:read',
       'servers:read',

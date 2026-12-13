@@ -195,7 +195,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
-				if rt.Sleeping {
+				if rt.Sleeping && !rt.Suspended {
 					sleeping = append(sleeping, rt.Host)
 				}
 			}

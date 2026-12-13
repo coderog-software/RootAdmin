@@ -113,6 +113,16 @@ export class OperationEngine {
     }
 
     const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
+    const unauthorized = def.authorize?.(input, actor) ?? null
+    if (unauthorized) {
+      await AuditLog.record({
+        actor,
+        action: name,
+        outcome: 'denied',
+        meta: { reason: unauthorized },
+      })
+      throw new OperationError('forbidden', unauthorized)
+    }
     const inputHash = sha256(canonicalJson({ name, version: def.version, input }))
     const key = opts.idempotencyKey?.trim() || null
 

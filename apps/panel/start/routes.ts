@@ -227,6 +227,12 @@ router
         router.get('/runbooks', [controllers.Runbooks, 'index']).as('runbooks.index')
         router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
         router.get('/security', [controllers.Security, 'index']).as('security.index')
+        // Hosting customers and packages (M17); changes run as operations.
+        router.get('/customers', [controllers.Customers, 'index']).as('customers.index')
+        router
+          .get('/customers/:id', [controllers.Customers, 'show'])
+          .as('customers.show')
+          .where('id', router.matchers.uuid())
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
           .post('/agents/:id/tokens', [controllers.Agents, 'issueToken'])

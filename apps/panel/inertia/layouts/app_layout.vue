@@ -50,6 +50,12 @@ const navItems = computed(() =>
           label: 'Security',
           icon: 'lock' as const,
         },
+        {
+          route: 'customers.index',
+          href: '/customers',
+          label: 'Customers',
+          icon: 'users' as const,
+        },
         { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
         {
           route: 'mcp_servers.index',

@@ -101,6 +101,9 @@ func deny(status int, match map[string]any) map[string]any {
 // handlers is the handle list for one site: the proxy, behind filters
 // when the site is protected or has blocked addresses.
 func handlers(r Route, banned []string) []any {
+	if r.Suspended {
+		return []any{suspendedPage()}
+	}
 	p := r.Protect
 	if p == nil && len(banned) == 0 {
 		return []any{proxy(r)}
@@ -147,6 +150,26 @@ func handlers(r Route, banned []string) []any {
 }
 
 const banPrefix = "rootadmin-ban:"
+
+const suspendedHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Unavailable</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;color:#333}</style>
+</head><body><main><h1>This site is unavailable</h1><p>Please contact the site owner.</p></main></body></html>`
+
+// suspendedPage answers for a suspended customer's site without reaching it.
+func suspendedPage() map[string]any {
+	return map[string]any{
+		"handler":     "static_response",
+		"status_code": 503,
+		"headers": map[string]any{
+			"Content-Type":            []any{"text/html; charset=utf-8"},
+			"Cache-Control":           []any{"no-store"},
+			"X-Content-Type-Options":  []any{"nosniff"},
+			"Content-Security-Policy": []any{"default-src 'none'; style-src 'unsafe-inline'"},
+		},
+		"body": suspendedHTML,
+	}
+}
 
 // ClearBans removes rate-limit blocks left in Caddy by an earlier run of
 // the agent, whose ban list (kept in memory) is gone.

@@ -6,6 +6,7 @@ import Project from '#models/project'
 import logger from '@adonisjs/core/services/logger'
 import { runOnServer } from '#services/server_jobs'
 import { recordInventory } from '#services/vuln_scan'
+import { assertActive } from '#services/customer_limits'
 
 /**
  * Git and builds (M7). The panel keeps projects and build records; the
@@ -66,6 +67,7 @@ export async function runBuild(
     triggeredById?: number | null
   }
 ) {
+  await assertActive(project)
   const last = await db.from('builds').where('project_id', project.id).max('number as n').first()
   const build = await Build.create({
     projectId: project.id,

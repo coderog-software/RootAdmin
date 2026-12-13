@@ -243,3 +243,28 @@ func TestSleepingRoutesGoToTheWakePage(t *testing.T) {
 		t.Fatalf("without a wake page a sleeping route is refused: %v", err)
 	}
 }
+
+func TestSuspendedRoutesNeverReachTheApp(t *testing.T) {
+	r := Route{Host: "shop.example.com", Upstream: "127.0.0.1:20000", Sleeping: true, Suspended: true,
+		Protect: &Protection{AllowIPs: []string{"10.0.0.0/8"}}}
+	got := (&Caddy{WakeAddr: "127.0.0.1:2022"}).awake([]Route{r})
+	if got[0].Upstream != "127.0.0.1:20000" || got[0].Sleeping {
+		t.Fatalf("a suspended route does not go to the wake page: %+v", got[0])
+	}
+	h := handlers(got[0], []string{"203.0.113.9/32"})
+	if len(h) != 1 {
+		t.Fatalf("one handler: %+v", h)
+	}
+	page := h[0].(map[string]any)
+	if page["handler"] != "static_response" || page["status_code"] != 503 {
+		t.Fatalf("suspended page: %+v", page)
+	}
+	raw, _ := json.Marshal(buildServer([]Route{r}, nil))
+	if strings.Contains(string(raw), "reverse_proxy") || strings.Contains(string(raw), "20000") {
+		t.Fatalf("nothing proxies to the app: %s", raw)
+	}
+	// Without a wake page a suspended route is still fine.
+	if err := Validate([]Route{r}); err != nil {
+		t.Fatal(err)
+	}
+}

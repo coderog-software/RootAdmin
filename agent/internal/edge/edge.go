@@ -50,6 +50,9 @@ type Route struct {
 	// Sleeping sends the host to the agent's wake page instead of the app,
 	// whose containers are stopped (scale to zero, module M16).
 	Sleeping bool `json:"sleeping,omitempty"`
+	// Suspended answers every request with a fixed "unavailable" page and
+	// reaches no app: the hosting customer is suspended (module M17).
+	Suspended bool `json:"suspended,omitempty"`
 }
 
 var hostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -162,7 +165,7 @@ func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, erro
 	}
 	routes = c.awake(routes)
 	for _, r := range routes {
-		if r.Sleeping {
+		if r.Sleeping && !r.Suspended {
 			return nil, errors.New("sleeping projects need the wake page; remove edge.wake_addr \"off\" from agent.json")
 		}
 	}
@@ -215,6 +218,10 @@ func (c *Caddy) awake(routes []Route) []Route {
 	}
 	out := slices.Clone(routes)
 	for i, r := range out {
+		if r.Suspended {
+			out[i].Sleeping = false
+			continue
+		}
 		if r.Sleeping {
 			out[i].Upstream, out[i].Upstreams, out[i].HealthPath, out[i].Sleeping = c.WakeAddr, nil, "", false
 		}

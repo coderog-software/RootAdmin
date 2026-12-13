@@ -1,3 +1,4 @@
+import { suspendedProjects } from '#services/customer_limits'
 import { isIP } from 'node:net'
 import { promises as dnsPromises } from 'node:dns'
 import { DateTime } from 'luxon'
@@ -57,6 +58,8 @@ export async function applyEdge(serverId: string, operationId: string) {
         .whereNotNull('sleeping_at')
     : []
   const sleeping = new Set(asleep.map((d) => d.hostname))
+  // A suspended customer's hostnames show the suspended page (M17).
+  const suspended = await suspendedProjects(projectIds)
   const routes = domains.map((d) => {
     const protect = toAgent(parseProtection(d.protection))
     // Several copies (M16): Caddy balances over them and skips unhealthy ones.
@@ -69,7 +72,11 @@ export async function applyEdge(serverId: string, operationId: string) {
       ...(many ? { upstreams } : {}),
       ...(healthPath ? { health_path: healthPath } : {}),
       ...(protect ? { protect } : {}),
-      ...(sleeping.has(d.hostname) ? { sleeping: true } : {}),
+      ...(d.projectId && suspended.has(d.projectId)
+        ? { suspended: true }
+        : sleeping.has(d.hostname)
+          ? { sleeping: true }
+          : {}),
     }
   })
   try {

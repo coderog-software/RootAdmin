@@ -75,6 +75,8 @@ export type ScannedRoutes = {
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'customers.index': { paramsTuple?: []; params?: {} }
+    'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
@@ -142,6 +144,8 @@ export type ScannedRoutes = {
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'customers.index': { paramsTuple?: []; params?: {} }
+    'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -192,6 +196,8 @@ export type ScannedRoutes = {
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'customers.index': { paramsTuple?: []; params?: {} }
+    'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
