@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/coderog-software/rootadmin/agent/internal/inventory"
 )
 
 // Args is what the panel sends for a build.run job.
@@ -34,10 +36,79 @@ type Args struct {
 
 // Result goes back to the panel.
 type Result struct {
-	Commit    string `json:"commit"`
-	Message   string `json:"message"`
-	Framework string `json:"framework"`
-	Image     string `json:"image"`
+	Commit    string     `json:"commit"`
+	Message   string     `json:"message"`
+	Framework string     `json:"framework"`
+	Image     string     `json:"image"`
+	Inventory *Inventory `json:"inventory,omitempty"`
+}
+
+// Inventory lists what the build contains, for vulnerability checks in the
+// panel. Packages are [ecosystem, name, version], kept compact on purpose.
+type Inventory struct {
+	Lockfiles  []string    `json:"lockfiles"`
+	App        [][3]string `json:"app"`
+	OS         string      `json:"os"`
+	OSPackages [][3]string `json:"osPackages"`
+	Note       string      `json:"note,omitempty"`
+}
+
+// Caps on what one build reports (the panel keeps the result).
+const (
+	maxAppPackages = 5000
+	maxOSPackages  = 3000
+)
+
+func compact(list []inventory.Package, max int) [][3]string {
+	out := make([][3]string, 0, len(list))
+	for _, p := range list {
+		if len(out) == max {
+			break
+		}
+		out = append(out, [3]string{p.Ecosystem, p.Name, p.Version})
+	}
+	return out
+}
+
+// takeInventory lists app packages from the checkout and OS packages from
+// the image. It never fails the build: problems end up in the note.
+func (b *Builder) takeInventory(ctx context.Context, dir, image string, log io.Writer) *Inventory {
+	app, files := inventory.FromDir(dir)
+	inv := &Inventory{Lockfiles: files, App: compact(app, maxAppPackages), OSPackages: [][3]string{}}
+	docker := func(ctx context.Context, w io.Writer, args ...string) error {
+		return b.Run(ctx, dir, nil, w, "docker", args...)
+	}
+	img, err := inventory.FromImage(ctx, docker, image)
+	if err != nil {
+		inv.Note = err.Error()
+	} else {
+		inv.OS = img.OS
+		inv.OSPackages = compact(img.Packages, maxOSPackages)
+		inv.Note = img.Note
+	}
+	// Keep the answer well under what the panel accepts for a build.
+	for size(inv) > maxInventoryBytes && (len(inv.App) > 0 || len(inv.OSPackages) > 0) {
+		inv.App = inv.App[:len(inv.App)*3/4]
+		inv.OSPackages = inv.OSPackages[:len(inv.OSPackages)*3/4]
+		inv.Note = "The package list was cut short (too many packages)."
+	}
+	fmt.Fprintf(log, "==> Listed %d app packages from %d lockfiles and %d OS packages (%s)\n",
+		len(inv.App), len(files), len(inv.OSPackages), orNone(inv.OS))
+	return inv
+}
+
+const maxInventoryBytes = 768 << 10
+
+func size(inv *Inventory) int {
+	b, _ := json.Marshal(inv)
+	return len(b)
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return "no OS"
+	}
+	return s
 }
 
 var (
@@ -197,7 +268,8 @@ func (b *Builder) Build(ctx context.Context, a Args, log io.Writer) (*Result, er
 		return nil, fmt.Errorf("docker build failed: %w", err)
 	}
 	fmt.Fprintf(log, "==> Built %s (also tagged %s)\n", a.Image, shaTag)
-	return &Result{Commit: sha, Message: strings.TrimSpace(msg.String()), Framework: plan.Framework, Image: a.Image}, nil
+	inv := b.takeInventory(ctx, ctxDir, a.Image, log)
+	return &Result{Commit: sha, Message: strings.TrimSpace(msg.String()), Framework: plan.Framework, Image: a.Image, Inventory: inv}, nil
 }
 
 // gitEnv keeps git non-interactive, https only, and passes the token as an

@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
+import VulnCounts from '~/components/vuln_counts.vue'
 import { type Json, when } from '~/operations'
 import { urlFor } from '~/client'
 
@@ -67,6 +68,15 @@ const props = defineProps<{
     domains: DomainView[]
   } | null
   commonProbes: string[]
+  scanBuilds: boolean
+  projects: {
+    id: string
+    name: string
+    build: { id: string; number: number; hasInventory: boolean } | null
+    scannedAt: string | null
+    packages: number | null
+    counts: Record<string, number> | null
+  }[]
 }>()
 
 const report = computed(() => props.selected?.report as unknown as Report | null)
@@ -519,5 +529,76 @@ const sshLabels: Record<string, string> = {
         </div>
       </CrCard>
     </div>
+
+    <CrCard title="App dependencies and images" class="ra-section-gap">
+      <template #actions>
+        <label class="cr-switch">
+          <input
+            type="checkbox"
+            :checked="scanBuilds"
+            @change="op('security.scanning.set', { scanBuilds: !scanBuilds })"
+          />
+          <span>Check automatically</span>
+        </label>
+      </template>
+      <div class="cr-card__section cr-stack">
+        <p class="cr-text-secondary cr-text-sm" style="margin: 0">
+          Each build lists the packages in the repo's lockfiles and in the image's operating system
+          (Debian, Ubuntu or Alpine), without running anything. A check sends only package names and
+          versions to the
+          <a href="https://osv.dev" target="_blank" rel="noopener noreferrer">OSV database</a>.
+          Automatic checks run after every build and daily for what is live in production.
+        </p>
+        <div v-if="!projects.length" class="cr-text-secondary">No projects yet.</div>
+      </div>
+      <div v-if="projects.length" class="cr-table-wrap">
+        <table class="cr-table">
+          <thead>
+            <tr>
+              <th>Project</th>
+              <th>Known vulnerabilities</th>
+              <th>Checked</th>
+              <th><span class="cr-sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in projects" :key="p.id">
+              <td>
+                <Link route="projects.show" :params="{ id: p.id }">{{ p.name }}</Link>
+                <div class="cr-text-muted cr-text-sm">
+                  {{ p.build ? `build #${p.build.number}` : 'no build yet' }}
+                  <template v-if="p.packages !== null"> · {{ p.packages }} packages</template>
+                </div>
+              </td>
+              <td>
+                <VulnCounts v-if="p.counts" :counts="p.counts" />
+                <span v-else-if="p.build && !p.build.hasInventory" class="cr-text-muted cr-text-sm"
+                  >Build again to list its packages</span
+                >
+                <span v-else class="cr-text-muted cr-text-sm">Not checked</span>
+              </td>
+              <td class="cr-text-sm">{{ p.scannedAt ? when(p.scannedAt) : '' }}</td>
+              <td>
+                <div class="cr-inline ra-secret-actions">
+                  <Link
+                    v-if="p.build && p.counts"
+                    route="security.build"
+                    :params="{ id: p.build.id }"
+                    class="cr-btn cr-btn--sm cr-btn--plain"
+                    >Details</Link
+                  >
+                  <CrButton
+                    v-if="p.build?.hasInventory"
+                    size="sm"
+                    @click="op('project.scan', { projectId: p.id, buildId: p.build.id })"
+                    >Check now</CrButton
+                  >
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </CrCard>
   </AppLayout>
 </template>

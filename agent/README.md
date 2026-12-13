@@ -78,6 +78,13 @@ removes the checkout afterwards. One build runs at a time. The same switch allow
 deployments: containers named `ra-*`, published on `127.0.0.1` ports 20000-29999. Images are tagged
 `rootadmin/<project>:<build number>` and `:<commit>`.
 
+After each build the agent lists what it contains, for vulnerability checks in the panel:
+app packages from the lockfiles in the checkout (npm, Yarn, pnpm, Composer, pip, Poetry, uv,
+Pipfile, Cargo, Go modules, Bundler) and OS packages from the image's package database
+(Debian, Ubuntu, Alpine). It reads files only: the image is opened with `docker create`
+(no network, never started) and `docker cp`, then removed. Nothing is sent anywhere but the
+panel.
+
 ### Firewall (optional)
 
 The panel can always scan this server (`security.scan`: `sshd -T`, the last 24 hours of

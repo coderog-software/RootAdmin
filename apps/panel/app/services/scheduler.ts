@@ -9,6 +9,7 @@ import { cronMatches, parseCron } from '#services/cron'
 import { checkOffline, prune } from '#services/metrics'
 import { runDue } from '#services/uptime'
 import { runScheduled, sweep } from '#services/runbooks'
+import { rescanLive } from '#services/vuln_scan'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -136,6 +137,9 @@ class Scheduler {
       ['offline check', () => checkOffline(at)],
     ]
     if (now.getUTCMinutes() === 7) steps.push(['prune', () => prune(at)])
+    if (now.getUTCHours() === 3 && now.getUTCMinutes() === 17) {
+      steps.push(['vulnerability rescan', () => rescanLive()])
+    }
     for (const [name, step] of steps) {
       try {
         await step()

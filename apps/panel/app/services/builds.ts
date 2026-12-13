@@ -3,7 +3,9 @@ import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import Build from '#models/build'
 import Project from '#models/project'
+import logger from '@adonisjs/core/services/logger'
 import { runOnServer } from '#services/server_jobs'
+import { recordInventory } from '#services/vuln_scan'
 
 /**
  * Git and builds (M7). The panel keeps projects and build records; the
@@ -92,7 +94,13 @@ export async function runBuild(
       },
       opts.operationId,
       BUILD_TIMEOUT_MS
-    )) as { commit?: string; message?: string; framework?: string; image?: string } | null
+    )) as {
+      commit?: string
+      message?: string
+      framework?: string
+      image?: string
+      inventory?: unknown
+    } | null
     build.merge({
       status: 'succeeded',
       commitSha: out?.commit ?? build.commitSha,
@@ -102,6 +110,12 @@ export async function runBuild(
       finishedAt: DateTime.now(),
     })
     await build.save()
+    // What the build contains, for vulnerability checks (M15). Never fails the build.
+    try {
+      await recordInventory(build, out?.inventory)
+    } catch (error) {
+      logger.warn({ err: error, build: build.id }, 'could not store the package list')
+    }
     return build
   } catch (error) {
     build.merge({

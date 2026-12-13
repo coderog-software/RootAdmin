@@ -191,3 +191,10 @@ force?}`) deletes one; it is refused while an environment variable refers to it 
 dates and where each is used, never values. A project uses a secret by setting an
 environment variable to `${secret:NAME}` (also inside a longer value); it is filled in at
 deploy time.
+
+`project.scan` (`{projectId, buildId?}`, member, `projects:read`, low risk) checks the app
+packages (from lockfiles) and OS packages (from the image) of a build against the OSV
+database: by default the build live in production. It returns counts by severity and the
+top findings; the full list is on the Security page. `security.scanning.set`
+(`{scanBuilds}`, admin) turns on checks after every build and a daily recheck of live
+builds. Only package names, versions and ecosystems are sent to OSV.

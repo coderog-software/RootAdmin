@@ -216,3 +216,15 @@
   margin-top: var(--cr-space-1, 4px);
   margin-left: calc(-1 * var(--cr-space-2, 8px));
 }
+
+/* Dependency and image checks (M15 part 4) */
+.ra-section-gap {
+  margin-top: var(--cr-space-6, 24px);
+}
+.ra-vuln-counts {
+  flex-wrap: wrap;
+  gap: var(--cr-space-1, 4px);
+}
+.ra-vuln-summary {
+  max-width: 48ch;
+}

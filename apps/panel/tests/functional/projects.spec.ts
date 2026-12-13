@@ -193,6 +193,13 @@ test.group('Projects and builds', (group) => {
           message: 'Add homepage',
           framework: 'static',
           image: 'rootadmin/marketing-site:1',
+          // M15: what the build contains (stored for vulnerability checks).
+          inventory: {
+            lockfiles: ['package-lock.json'],
+            app: [['npm', 'lodash', '4.17.20'], ['bad']],
+            os: 'debian 12',
+            osPackages: [['Debian:12', 'openssl', '3.0.11-1~deb12u2']],
+          },
         },
       }),
     })
@@ -212,6 +219,9 @@ test.group('Projects and builds', (group) => {
     assert.equal(args.port, 20000)
     assert.equal(args.containerPort, 8080)
     assert.deepEqual(args.env, { PORT: '8080', API_KEY: 'sk-live-123' })
+    const built = await Build.findByOrFail('project_id', project.id)
+    assert.deepEqual(JSON.parse(built.inventory!).app, [['npm', 'lodash', '4.17.20']])
+    assert.isNull(built.scan, 'checks are off by default: nothing is sent to OSV')
     const runRow = await db.from('server_jobs').where('id', run.id).first()
     assert.notInclude(runRow.args, 'sk-live-123')
     await agentApi(`/jobs/${run.id}`, token, {

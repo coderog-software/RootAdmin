@@ -255,6 +255,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
     }
   }
+  'security.build': {
+    methods: ["GET","HEAD"]
+    pattern: '/security/builds/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+    }
+  }
   'databases.show': {
     methods: ["GET","HEAD"]
     pattern: '/databases/:id'

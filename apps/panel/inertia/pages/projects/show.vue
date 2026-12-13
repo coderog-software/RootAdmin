@@ -5,6 +5,7 @@ import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import LogViewer from '~/components/log_viewer.vue'
+import VulnCounts from '~/components/vuln_counts.vue'
 import { urlFor } from '~/client'
 import { type CatalogEntry, when } from '~/operations'
 import {
@@ -20,6 +21,13 @@ import {
 } from '~/builds'
 
 const props = defineProps<{
+  vulnerabilities: {
+    buildId: string
+    buildNumber: number
+    hasInventory: boolean
+    scannedAt: string | null
+    counts: Record<string, number> | null
+  } | null
   project: ProjectView
   builds: BuildView[]
   deployments: DeploymentView[]
@@ -516,6 +524,37 @@ function addVar() {
               />
               <div><CrButton type="submit">Add variable</CrButton></div>
             </form>
+          </div>
+        </CrCard>
+
+        <CrCard v-if="vulnerabilities" title="Known vulnerabilities">
+          <div class="cr-card__section cr-stack">
+            <VulnCounts v-if="vulnerabilities.counts" :counts="vulnerabilities.counts" />
+            <p class="cr-text-secondary cr-text-sm" style="margin: 0">
+              Build #{{ vulnerabilities.buildNumber }}:
+              {{
+                vulnerabilities.scannedAt
+                  ? `checked ${when(vulnerabilities.scannedAt)}`
+                  : vulnerabilities.hasInventory
+                    ? 'not checked yet'
+                    : 'no package list (build again to list its packages)'
+              }}
+            </p>
+            <div class="cr-inline">
+              <Link
+                v-if="vulnerabilities.counts"
+                route="security.build"
+                :params="{ id: vulnerabilities.buildId }"
+                class="cr-btn cr-btn--sm"
+                >Details</Link
+              >
+              <CrButton
+                v-if="vulnerabilities.hasInventory && can('project.scan')"
+                size="sm"
+                @click="op('project.scan', { buildId: vulnerabilities.buildId })"
+                >Check now</CrButton
+              >
+            </div>
           </div>
         </CrCard>
 

@@ -324,7 +324,7 @@ export class BackupSchema extends BaseModel {
 }
 
 export class BuildSchema extends BaseModel {
-  static $columns = ['branch', 'commitMessage', 'commitSha', 'createdAt', 'error', 'finishedAt', 'framework', 'id', 'image', 'number', 'operationId', 'projectId', 'startedAt', 'status', 'trigger', 'triggeredById', 'updatedAt'] as const
+  static $columns = ['branch', 'commitMessage', 'commitSha', 'createdAt', 'error', 'finishedAt', 'framework', 'id', 'image', 'inventory', 'number', 'operationId', 'projectId', 'scan', 'scannedAt', 'startedAt', 'status', 'trigger', 'triggeredById', 'updatedAt'] as const
   $columns = BuildSchema.$columns
   @column()
   declare branch: string
@@ -345,11 +345,17 @@ export class BuildSchema extends BaseModel {
   @column()
   declare image: string | null
   @column()
+  declare inventory: string | null
+  @column()
   declare number: number
   @column()
   declare operationId: string | null
   @column()
   declare projectId: string
+  @column()
+  declare scan: string | null
+  @column.dateTime()
+  declare scannedAt: DateTime | null
   @column.dateTime()
   declare startedAt: DateTime | null
   @column()

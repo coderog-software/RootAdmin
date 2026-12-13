@@ -66,6 +66,10 @@ router
     router.get('/backups', [controllers.Backups, 'index']).as('backups.index')
     router.get('/secrets', [controllers.Secrets, 'index']).as('secrets.index')
     router
+      .get('/security/builds/:id', [controllers.Security, 'build'])
+      .as('security.build')
+      .where('id', router.matchers.uuid())
+    router
       .get('/databases/:id', [controllers.Addons, 'show'])
       .as('databases.show')
       .where('id', router.matchers.uuid())

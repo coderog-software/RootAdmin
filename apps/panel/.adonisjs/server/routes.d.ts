@@ -23,6 +23,7 @@ export type ScannedRoutes = {
     'databases.index': { paramsTuple?: []; params?: {} }
     'backups.index': { paramsTuple?: []; params?: {} }
     'secrets.index': { paramsTuple?: []; params?: {} }
+    'security.build': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
@@ -109,6 +110,7 @@ export type ScannedRoutes = {
     'databases.index': { paramsTuple?: []; params?: {} }
     'backups.index': { paramsTuple?: []; params?: {} }
     'secrets.index': { paramsTuple?: []; params?: {} }
+    'security.build': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }
@@ -155,6 +157,7 @@ export type ScannedRoutes = {
     'databases.index': { paramsTuple?: []; params?: {} }
     'backups.index': { paramsTuple?: []; params?: {} }
     'secrets.index': { paramsTuple?: []; params?: {} }
+    'security.build': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'monitoring.index': { paramsTuple?: []; params?: {} }
     'logs.show': { paramsTuple: [ParamValue,ParamValue]; params: {'kind': ParamValue,'id': ParamValue} }

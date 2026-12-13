@@ -13,5 +13,6 @@ import '#app/operations/runbooks'
 import '#app/operations/outside_tools'
 import '#app/operations/security'
 import '#app/operations/secrets'
+import '#app/operations/scanning'
 
 export { operations, describe } from '#app/operations/registry'

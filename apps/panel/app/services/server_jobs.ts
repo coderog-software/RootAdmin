@@ -32,6 +32,8 @@ export type JobKind = (typeof jobKinds)[number]
 
 const sql = (d: DateTime) => d.toSQL({ includeOffset: false })!
 const MAX_RESULT = 32 * 1024
+/** A build's answer carries its package list (M15), so it may be larger. */
+const MAX_BUILD_RESULT = 1024 * 1024
 /** Live output kept per job. Older output is dropped from the front. */
 export const MAX_LOG = 1024 * 1024
 
@@ -133,7 +135,9 @@ export const ServerJobs = {
   /** Record the agent's answer. Only the job's own server may answer, and only once. */
   async complete(server: Server, jobId: string, ok: boolean, output: unknown, error?: string) {
     let result = JSON.stringify(output ?? null)
-    if (result.length > MAX_RESULT) result = JSON.stringify({ truncated: true })
+    const job = await db.from('server_jobs').where('id', jobId).select('kind').first()
+    const max = job?.kind === 'build.run' ? MAX_BUILD_RESULT : MAX_RESULT
+    if (result.length > max) result = JSON.stringify({ truncated: true })
     const changed = await db
       .from('server_jobs')
       .where('id', jobId)
