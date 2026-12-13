@@ -9,6 +9,16 @@ import { urlFor } from '~/client'
 
 type Severity = 'critical' | 'warning' | 'info'
 type Finding = { id: string; severity: Severity; title: string; detail: string; fix: string }
+type Protection = {
+  allowIps: string[]
+  denyIps: string[]
+  blockPaths: string[]
+  maxBodyMb: number
+  securityHeaders: boolean
+  rateLimit: number
+  banMinutes: number
+}
+type DomainView = { hostname: string; status: string; active: boolean; protection: Protection }
 type Rule = { port: number; proto: 'tcp' | 'udp'; from: string; action: 'allow' | 'deny' }
 type Report = {
   ssh: { error?: string; ports: number[]; settings: Record<string, string> }
@@ -54,7 +64,9 @@ const props = defineProps<{
     report: Json
     rules: Rule[]
     firewallAppliedAt: string | null
+    domains: DomainView[]
   } | null
+  commonProbes: string[]
 }>()
 
 const report = computed(() => props.selected?.report as unknown as Report | null)
@@ -83,6 +95,60 @@ const apply = () =>
     serverId: props.selected!.id,
     rules: rules.value.map((r) => ({ ...r, port: Number(r.port) })),
   })
+
+const editing = ref<string | null>(null)
+const pform = ref({
+  allowIps: '',
+  denyIps: '',
+  blockPaths: '',
+  maxBodyMb: 0,
+  securityHeaders: false,
+  rateLimit: 0,
+  banMinutes: 10,
+})
+const lines = (s: string) =>
+  s
+    .split(/[\s,]+/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+function editDomain(d: DomainView) {
+  editing.value = d.hostname
+  pform.value = {
+    allowIps: d.protection.allowIps.join('\n'),
+    denyIps: d.protection.denyIps.join('\n'),
+    blockPaths: d.protection.blockPaths.join('\n'),
+    maxBodyMb: d.protection.maxBodyMb,
+    securityHeaders: d.protection.securityHeaders,
+    rateLimit: d.protection.rateLimit,
+    banMinutes: d.protection.banMinutes,
+  }
+}
+function addProbes() {
+  pform.value.blockPaths = [
+    ...new Set([...lines(pform.value.blockPaths), ...props.commonProbes]),
+  ].join('\n')
+}
+const saveProtection = () =>
+  op('domain.protect.set', {
+    hostname: editing.value!,
+    allowIps: lines(pform.value.allowIps),
+    denyIps: lines(pform.value.denyIps),
+    blockPaths: lines(pform.value.blockPaths),
+    maxBodyMb: Number(pform.value.maxBodyMb) || 0,
+    securityHeaders: pform.value.securityHeaders,
+    rateLimit: Number(pform.value.rateLimit) || 0,
+    banMinutes: Number(pform.value.banMinutes) || 10,
+  })
+function summary(p: Protection) {
+  const parts: string[] = []
+  if (p.allowIps.length) parts.push(`only ${p.allowIps.length} allowed`)
+  if (p.denyIps.length) parts.push(`${p.denyIps.length} denied`)
+  if (p.blockPaths.length) parts.push(`${p.blockPaths.length} paths blocked`)
+  if (p.maxBodyMb) parts.push(`bodies up to ${p.maxBodyMb} MB`)
+  if (p.securityHeaders) parts.push('security headers')
+  if (p.rateLimit) parts.push(`${p.rateLimit} requests a minute, then ${p.banMinutes} min block`)
+  return parts.join(' · ')
+}
 
 const tone = { critical: 'critical', warning: 'attention', info: 'info' } as const
 const scoreTone = (s: number | null) =>
@@ -208,6 +274,126 @@ const sshLabels: Record<string, string> = {
               <CrButton size="sm" @click="addRule()">Add rule</CrButton>
               <CrButton size="sm" @click="addWeb">Allow web (80, 443)</CrButton>
               <CrButton size="sm" variant="primary" @click="apply">Apply rules</CrButton>
+            </div>
+          </div>
+        </CrCard>
+
+        <CrCard title="Edge protection">
+          <div class="cr-card__section cr-stack">
+            <p class="cr-text-sm cr-text-secondary ra-finding__text">
+              Filters requests to each domain in Caddy, before they reach the app. Rate limits block
+              an address for a while when it sends too many requests a minute; addresses stay on the
+              server.
+            </p>
+            <div v-if="!selected.domains.length" class="cr-text-secondary cr-text-sm">
+              No domains on this server yet.
+            </div>
+            <div v-for="d in selected.domains" :key="d.hostname" class="ra-mcp-tool__head">
+              <div>
+                <span class="cr-text-strong">{{ d.hostname }}</span>
+                <div class="cr-text-muted cr-text-sm">
+                  {{ d.active ? summary(d.protection) : 'Not protected' }}
+                </div>
+              </div>
+              <span class="cr-inline">
+                <CrBadge :tone="d.active ? 'success' : undefined">{{
+                  d.active ? 'Protected' : 'Off'
+                }}</CrBadge>
+                <CrButton size="sm" @click="editDomain(d)">Edit</CrButton>
+              </span>
+            </div>
+            <form v-if="editing" class="cr-stack ra-protect-form" @submit.prevent="saveProtection">
+              <div class="cr-text-strong">Protect {{ editing }}</div>
+              <div class="ra-protect-grid">
+                <div class="cr-field">
+                  <label class="cr-field__label" for="p-deny">Deny addresses</label>
+                  <textarea
+                    id="p-deny"
+                    v-model="pform.denyIps"
+                    class="cr-input cr-mono"
+                    rows="3"
+                    placeholder="203.0.113.5&#10;198.51.100.0/24"
+                  />
+                </div>
+                <div class="cr-field">
+                  <label class="cr-field__label" for="p-allow">Only allow addresses</label>
+                  <textarea
+                    id="p-allow"
+                    v-model="pform.allowIps"
+                    class="cr-input cr-mono"
+                    rows="3"
+                    placeholder="Empty: everyone"
+                  />
+                </div>
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" for="p-paths">Blocked paths (404)</label>
+                <textarea
+                  id="p-paths"
+                  v-model="pform.blockPaths"
+                  class="cr-input cr-mono"
+                  rows="3"
+                  placeholder="/.env&#10;/.git/*"
+                />
+                <div>
+                  <CrButton size="sm" variant="plain" @click="addProbes"
+                    >Add common probe paths</CrButton
+                  >
+                </div>
+              </div>
+              <div class="ra-protect-grid">
+                <div class="cr-field">
+                  <label class="cr-field__label" for="p-rate">Rate limit (requests a minute)</label>
+                  <input
+                    id="p-rate"
+                    v-model.number="pform.rateLimit"
+                    type="number"
+                    min="0"
+                    max="100000"
+                    class="cr-input"
+                  />
+                  <div class="cr-field__help">0 turns it off.</div>
+                </div>
+                <div class="cr-field">
+                  <label class="cr-field__label" for="p-ban">Block for (minutes)</label>
+                  <input
+                    id="p-ban"
+                    v-model.number="pform.banMinutes"
+                    type="number"
+                    min="1"
+                    max="1440"
+                    class="cr-input"
+                  />
+                </div>
+                <div class="cr-field">
+                  <label class="cr-field__label" for="p-body">Max request size (MB)</label>
+                  <input
+                    id="p-body"
+                    v-model.number="pform.maxBodyMb"
+                    type="number"
+                    min="0"
+                    max="1024"
+                    class="cr-input"
+                  />
+                  <div class="cr-field__help">0 means no limit.</div>
+                </div>
+              </div>
+              <label class="cr-switch">
+                <input v-model="pform.securityHeaders" type="checkbox" />
+                <span>Security headers (HSTS, nosniff, frame and referrer policy)</span>
+              </label>
+              <div class="cr-inline">
+                <CrButton type="submit" variant="primary" size="sm">Save and apply</CrButton>
+                <CrButton size="sm" variant="plain" @click="editing = null">Cancel</CrButton>
+              </div>
+            </form>
+            <div>
+              <CrButton
+                size="sm"
+                variant="plain"
+                @click="op('server.edge.bans', { serverId: selected.id })"
+                >See addresses blocked now</CrButton
+              >
             </div>
           </div>
         </CrCard>

@@ -107,7 +107,7 @@ module M19 (Distribution).
 
 Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
 `edge.apply` and `edge.status` (only when `edge` is configured), `build.run`,
-`container.run`, `container.once`, `container.remove`, `container.logs`, `addon.run` and `addon.remove` (only when `builds.enabled`), `security.scan`, and `firewall.apply` (only when `firewall.enabled`). Add-ons (databases, Redis/Valkey, S3 storage) come from a fixed table in `internal/addon` and join the private `rootadmin` network; `go test -tags docker ./internal/addon/` runs every kind against a real Docker daemon. Build output streams to the panel through `POST /agent/v1/jobs/:id/log`. Heartbeats carry CPU % and, with `builds.enabled`, CPU and memory for each managed container.
+`container.run`, `container.once`, `container.remove`, `container.logs`, `addon.run` and `addon.remove` (only when `builds.enabled`), `security.scan`, `firewall.apply` (only when `firewall.enabled`), and `edge.bans`. Domains in `edge.apply` may carry `protect` settings (allow and deny lists, blocked paths, body limit, security headers, rate limit); rate limits need the access log and are enforced from it in memory. Add-ons (databases, Redis/Valkey, S3 storage) come from a fixed table in `internal/addon` and join the private `rootadmin` network; `go test -tags docker ./internal/addon/` runs every kind against a real Docker daemon. Build output streams to the panel through `POST /agent/v1/jobs/:id/log`. Heartbeats carry CPU % and, with `builds.enabled`, CPU and memory for each managed container.
 
 ## Develop
 

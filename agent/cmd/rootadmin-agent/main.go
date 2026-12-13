@@ -26,6 +26,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/backup"
 	"github.com/coderog-software/rootadmin/agent/internal/client"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
@@ -91,6 +92,13 @@ func run(log *slog.Logger, args []string) error {
 	}
 	if cfg.Edge != nil && cfg.Edge.AccessLog() != "" {
 		col := traffic.New()
+		col.OnRequest = runner.Shield.Seen
+		if n, err := edge.NewCaddy(cfg.Edge.CaddyAdminURL).ClearBans(ctx); err != nil {
+			log.Warn("could not clear old rate-limit blocks", "err", err)
+		} else if n > 0 {
+			log.Info("cleared rate-limit blocks from an earlier run", "sites", n)
+		}
+		go runner.Shield.Run(ctx, 15*time.Second, log)
 		go func() {
 			if err := col.Listen(ctx, cfg.Edge.AccessLog(), log); err != nil {
 				log.Warn("access log listener stopped", "err", err)

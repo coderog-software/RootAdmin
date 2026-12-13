@@ -34,6 +34,8 @@ const maxBody = 8 << 20
 type Route struct {
 	Host     string `json:"host"`
 	Upstream string `json:"upstream"`
+	// Protect adds request filtering in front of the upstream (module M15).
+	Protect *Protection `json:"protect,omitempty"`
 }
 
 var hostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -82,6 +84,11 @@ func Validate(routes []Route) error {
 		if !ValidUpstream(r.Upstream) {
 			return fmt.Errorf("upstream %q for %s must be loopback or a private IPv4 address with a port", r.Upstream, r.Host)
 		}
+		if r.Protect != nil {
+			if err := r.Protect.validate(); err != nil {
+				return fmt.Errorf("%s: %w", r.Host, err)
+			}
+		}
 		if seen[r.Host] {
 			return fmt.Errorf("hostname %s is listed twice", r.Host)
 		}
@@ -97,6 +104,8 @@ type Caddy struct {
 	// AccessLogAddr, when set, makes Caddy stream access logs for RootAdmin's
 	// sites to this loopback TCP address (the agent's traffic collector).
 	AccessLogAddr string
+	// Bans are client IPs blocked per host by rate limiting (module M15).
+	Bans map[string][]string
 }
 
 // AccessLogger is the Caddy logger name used for RootAdmin's access logs.
@@ -142,7 +151,7 @@ func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, erro
 	if len(routes) == 0 {
 		delete(servers, ServerName)
 	} else {
-		server := buildServer(routes)
+		server := buildServer(routes, c.Bans)
 		if c.AccessLogAddr != "" {
 			server["logs"] = map[string]any{"default_logger_name": AccessLogger}
 			addAccessLog(cfg, c.AccessLogAddr)
@@ -184,22 +193,26 @@ func addAccessLog(cfg map[string]any, addr string) {
 	def["exclude"] = append(exclude, name)
 }
 
-func buildServer(routes []Route) map[string]any {
+func buildServer(routes []Route, bans map[string][]string) map[string]any {
 	sorted := slices.Clone(routes)
 	slices.SortFunc(sorted, func(a, b Route) int { return strings.Compare(a.Host, b.Host) })
 	out := make([]any, 0, len(sorted))
 	for _, r := range sorted {
 		out = append(out, map[string]any{
-			"@id":   "rootadmin:" + r.Host,
-			"match": []any{map[string]any{"host": []any{r.Host}}},
-			"handle": []any{map[string]any{
-				"handler":   "reverse_proxy",
-				"upstreams": []any{map[string]any{"dial": r.Upstream}},
-			}},
+			"@id":      "rootadmin:" + r.Host,
+			"match":    []any{map[string]any{"host": []any{r.Host}}},
+			"handle":   handlers(r, bans[r.Host]),
 			"terminal": true,
 		})
 	}
 	return map[string]any{"listen": []any{":443"}, "routes": out}
+}
+
+func proxy(r Route) map[string]any {
+	return map[string]any{
+		"handler":   "reverse_proxy",
+		"upstreams": []any{map[string]any{"dial": r.Upstream}},
+	}
 }
 
 func listensOn443(server any) bool {

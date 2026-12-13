@@ -500,7 +500,7 @@ export class DeploymentSchema extends BaseModel {
 }
 
 export class DomainSchema extends BaseModel {
-  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'projectId', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
+  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'projectId', 'protection', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
   $columns = DomainSchema.$columns
   @column.dateTime()
   declare appliedAt: DateTime | null
@@ -518,6 +518,8 @@ export class DomainSchema extends BaseModel {
   declare lastError: string | null
   @column()
   declare projectId: string | null
+  @column()
+  declare protection: string | null
   @column()
   declare serverId: string
   @column()
