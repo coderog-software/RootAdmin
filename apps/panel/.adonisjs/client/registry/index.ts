@@ -116,6 +116,12 @@ const routes = {
     tokens: [[0,"backups"]],
     types: placeholder as Registry['backups.index']['types'],
   },
+  'secrets.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/secrets',
+    tokens: [[0,"secrets"]],
+    types: placeholder as Registry['secrets.index']['types'],
+  },
   'databases.show': {
     methods: ["GET","HEAD"],
     pattern: '/databases/:id',

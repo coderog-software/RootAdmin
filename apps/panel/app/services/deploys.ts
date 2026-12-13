@@ -5,6 +5,8 @@ import type Build from '#models/build'
 import Deployment from '#models/deployment'
 import Domain from '#models/domain'
 import EnvVar from '#models/env_var'
+import Secret from '#models/secret'
+import { fillReferences, referencesIn } from '#services/vault'
 import Process from '#models/process'
 import type Project from '#models/project'
 import { linkedEnv } from '#services/addons'
@@ -82,7 +84,12 @@ export async function envFor(project: Project, environment: Environment, contain
   // Add-on connection variables first, so a project's own variable can override one.
   const env: Record<string, string> = { ...(await linkedEnv(project.id)) }
   if (containerPort) env.PORT = String(containerPort)
-  for (const v of vars) env[v.key] = v.revealValue()
+  const raw = vars.map((v) => [v.key, v.revealValue()] as const)
+  // ${secret:NAME} references are filled from the vault (M15) just before the
+  // deploy, so the value lives in one place and a rotation reaches every project.
+  const names = [...new Set(raw.flatMap(([, value]) => referencesIn(value)))]
+  const secrets = await Secret.valuesFor(project.id, names)
+  for (const [key, value] of raw) env[key] = fillReferences(value, secrets)
   return env
 }
 

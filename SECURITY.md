@@ -130,3 +130,8 @@ reports within 3 working days.
   limits are counted from the access log in the agent's memory; client addresses stay
   on the server, and blocks expire on their own and are cleared when the agent
   restarts. See ADR 0021.
+- The secrets vault (module M15) seals values with AES-256-GCM under VAULT_KEY (or a key
+  derived from APP_KEY), bound to each secret and version. Values are write-only: no page,
+  API, MCP or copilot tool returns them. They are filled into a container's environment
+  only at deploy time, and masked in runtime logs and in logs sent to the copilot. Keep
+  the vault key with your backups. See ADR 0022.

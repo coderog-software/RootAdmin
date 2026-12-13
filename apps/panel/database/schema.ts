@@ -882,6 +882,31 @@ export class RunbookSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class SecretSchema extends BaseModel {
+  static $columns = ['createdAt', 'description', 'id', 'lastUsedAt', 'name', 'projectId', 'updatedAt', 'updatedById', 'value', 'version'] as const
+  $columns = SecretSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare updatedById: number | null
+  @column()
+  declare value: string
+  @column()
+  declare version: number
+}
+
 export class ServerJobSchema extends BaseModel {
   static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'log', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
   $columns = ServerJobSchema.$columns

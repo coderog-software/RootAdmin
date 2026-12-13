@@ -5,6 +5,8 @@ import { defineOperation } from '#app/operations/registry'
 import vineHostname from '#app/operations/hostname'
 import Build from '#models/build'
 import EnvVar from '#models/env_var'
+import Secret from '#models/secret'
+import { referencesIn } from '#services/vault'
 import {
   DEPLOY_TIMEOUT_MS,
   ENVIRONMENTS,
@@ -349,7 +351,7 @@ defineOperation({
   version: 1,
   title: 'Set an environment variable',
   description:
-    'Stores a variable (encrypted) for production or previews. Used from the next deploy.',
+    'Stores a variable (encrypted) for production or previews. Used from the next deploy. Write ${secret:NAME} to use a secret from the vault.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
@@ -369,9 +371,15 @@ defineOperation({
     { name: 'value', label: 'Value', type: 'text', sensitive: true, help: 'One line.' },
   ],
   idempotent: true,
+  // A bad value (such as an unknown secret) will not fix itself on a retry.
+  maxAttempts: 1,
   async run(input: { projectId: string; environment: Environment; key: string; value: string }) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
+    // A ${secret:NAME} reference must point at a secret this project can see.
+    const visible = await Secret.visibleTo(project.id)
+    const missing = referencesIn(input.value).filter((n) => !visible.has(n))
+    if (missing.length) throw new Error(`Secret ${missing.join(', ')} is not in the vault`)
     const existing = await EnvVar.query()
       .where('project_id', project.id)
       .where('environment', input.environment)

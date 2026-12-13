@@ -242,6 +242,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
     }
   }
+  'secrets.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/secrets'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+    }
+  }
   'databases.show': {
     methods: ["GET","HEAD"]
     pattern: '/databases/:id'

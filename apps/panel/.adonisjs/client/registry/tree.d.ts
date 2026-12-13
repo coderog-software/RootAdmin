@@ -48,6 +48,9 @@ export interface ApiDefinition {
     index: typeof routes['backups.index']
     key: typeof routes['backups.key']
   }
+  secrets: {
+    index: typeof routes['secrets.index']
+  }
   monitoring: {
     index: typeof routes['monitoring.index']
   }
