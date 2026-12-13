@@ -12,6 +12,8 @@ const facts = vine
     agentVersion: str(40),
     cpus: num(),
     memoryMb: num(),
+    accessLog: vine.boolean().optional(),
+    wake: vine.boolean().optional(),
   })
   .optional()
 
@@ -100,4 +102,8 @@ export const trafficValidator = vine.create({
       })
     )
     .maxLength(100),
+})
+
+export const wakeValidator = vine.create({
+  host: vine.string().trim().toLowerCase().maxLength(253),
 })

@@ -47,6 +47,9 @@ type Route struct {
 	HealthPath string `json:"health_path,omitempty"`
 	// Protect adds request filtering in front of the upstream (module M15).
 	Protect *Protection `json:"protect,omitempty"`
+	// Sleeping sends the host to the agent's wake page instead of the app,
+	// whose containers are stopped (scale to zero, module M16).
+	Sleeping bool `json:"sleeping,omitempty"`
 }
 
 var hostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -131,6 +134,8 @@ type Caddy struct {
 	AccessLogAddr string
 	// Bans are client IPs blocked per host by rate limiting (module M15).
 	Bans map[string][]string
+	// WakeAddr is the agent's loopback wake page, for sleeping routes (M16).
+	WakeAddr string
 }
 
 // AccessLogger is the Caddy logger name used for RootAdmin's access logs.
@@ -154,6 +159,12 @@ func NewCaddy(adminURL string) *Caddy {
 func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, error) {
 	if err := Validate(routes); err != nil {
 		return nil, err
+	}
+	routes = c.awake(routes)
+	for _, r := range routes {
+		if r.Sleeping {
+			return nil, errors.New("sleeping projects need the wake page; remove edge.wake_addr \"off\" from agent.json")
+		}
 	}
 	cfg, etag, err := c.getConfig(ctx)
 	if err != nil {
@@ -195,6 +206,20 @@ func (c *Caddy) Apply(ctx context.Context, routes []Route) (map[string]any, erro
 		hosts = append(hosts, r.Host)
 	}
 	return map[string]any{"server": ServerName, "routes": len(routes), "hosts": hosts}, nil
+}
+
+// awake points sleeping routes at the wake page; filters still apply first.
+func (c *Caddy) awake(routes []Route) []Route {
+	if c.WakeAddr == "" {
+		return routes
+	}
+	out := slices.Clone(routes)
+	for i, r := range out {
+		if r.Sleeping {
+			out[i].Upstream, out[i].Upstreams, out[i].HealthPath, out[i].Sleeping = c.WakeAddr, nil, "", false
+		}
+	}
+	return out
 }
 
 // addAccessLog sends RootAdmin's access logs to the agent over loopback TCP

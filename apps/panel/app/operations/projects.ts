@@ -7,8 +7,14 @@ import Build from '#models/build'
 import EnvVar from '#models/env_var'
 import Secret from '#models/secret'
 import { referencesIn } from '#services/vault'
+import Deployment from '#models/deployment'
+import engine from '#services/operation_engine'
+import { systemActor } from '#services/actor'
+import { MAX_SLEEP_MINUTES, MIN_SLEEP_MINUTES, cannotSleep } from '#services/sleep'
 import {
   MAX_REPLICAS,
+  sleepDeployment,
+  wakeDeployment,
   scaleProduction,
   DEPLOY_TIMEOUT_MS,
   ENVIRONMENTS,
@@ -448,5 +454,119 @@ defineOperation({
       .where('key', input.key)
       .delete()
     return { key: input.key, removed: Number(removed[0] ?? removed) > 0 }
+  },
+})
+
+// ---- Scale to zero (M16 part 3) ----
+
+defineOperation({
+  name: 'project.sleep.set',
+  version: 1,
+  title: 'Sleep when idle',
+  description: `Stops a project's containers after this many minutes without requests (${MIN_SLEEP_MINUTES} to ${MAX_SLEEP_MINUTES}), production and previews alike. The first request after that shows a short "Starting…" page while the project starts again. 0 turns it off. Projects with workers cannot sleep.`,
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    minutes: vine.number().withoutDecimals().min(0).max(MAX_SLEEP_MINUTES),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    { name: 'minutes', label: 'Minutes without requests (0 = never sleep)', type: 'text' },
+  ],
+  idempotent: true,
+  maxAttempts: 1,
+  async run(input: { projectId: string; minutes: number }) {
+    const project = await Project.find(input.projectId)
+    if (!project) throw new Error('Project not found')
+    if (input.minutes > 0 && input.minutes < MIN_SLEEP_MINUTES) {
+      throw new Error(`Sleep after at least ${MIN_SLEEP_MINUTES} minutes`)
+    }
+    if (input.minutes > 0) {
+      const why = await cannotSleep(project)
+      if (why) throw new Error(why)
+    }
+    const before = project.sleepAfterMinutes
+    project.sleepAfterMinutes = input.minutes || null
+    await project.save()
+    let woken = 0
+    if (!input.minutes) {
+      // Turning it off wakes whatever sleeps now.
+      const asleep = await Deployment.query()
+        .where('project_id', project.id)
+        .where('status', 'active')
+        .whereNotNull('sleeping_at')
+      for (const d of asleep) {
+        await engine.request(
+          'project.wake',
+          { projectId: project.id, deploymentId: d.id },
+          { ...systemActor, name: 'Scale to zero' }
+        )
+        woken++
+      }
+    }
+    return { sleepAfterMinutes: project.sleepAfterMinutes, before, waking: woken }
+  },
+})
+
+const deploymentInput = vine.create({
+  projectId: vine.string().uuid(),
+  deploymentId: vine.string().uuid().optional(),
+})
+
+async function liveDeployments(input: { projectId: string; deploymentId?: string }) {
+  const project = await Project.find(input.projectId)
+  if (!project) throw new Error('Project not found')
+  const q = Deployment.query().where('project_id', project.id).where('status', 'active')
+  if (input.deploymentId) q.where('id', input.deploymentId)
+  return q.orderBy('number')
+}
+
+defineOperation({
+  name: 'project.sleep',
+  version: 1,
+  title: 'Put a project to sleep',
+  description:
+    'Stops the containers of a project\'s live deployments (or one of them) now. Their hostnames show a "Starting…" page and the first request wakes them.',
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'medium',
+  input: deploymentInput,
+  fields: [{ name: 'projectId', label: 'Project id', type: 'text' }],
+  idempotent: true,
+  maxAttempts: 1,
+  timeoutMs: 10 * 60_000,
+  async run(input: { projectId: string; deploymentId?: string }, ctx) {
+    const project = await Project.findOrFail(input.projectId)
+    const why = await cannotSleep(project)
+    if (why) throw new Error(why)
+    const out = []
+    for (const d of await liveDeployments(input)) {
+      if (!d.hostname) continue // no hostname, nothing could wake it
+      out.push(await sleepDeployment(d, ctx.operationId))
+    }
+    return { deployments: out }
+  },
+})
+
+defineOperation({
+  name: 'project.wake',
+  version: 1,
+  title: 'Wake a project',
+  description:
+    "Starts the containers of a project's sleeping deployments (or one of them) again; each passes its health check before traffic returns to it.",
+  scope: 'projects:write',
+  minRole: 'member',
+  risk: 'low',
+  input: deploymentInput,
+  fields: [{ name: 'projectId', label: 'Project id', type: 'text' }],
+  idempotent: true,
+  maxAttempts: 1,
+  timeoutMs: DEPLOY_TIMEOUT_MS + 60_000,
+  async run(input: { projectId: string; deploymentId?: string }, ctx) {
+    const out = []
+    for (const d of await liveDeployments(input)) out.push(await wakeDeployment(d, ctx.operationId))
+    return { deployments: out }
   },
 })

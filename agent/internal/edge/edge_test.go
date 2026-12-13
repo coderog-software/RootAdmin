@@ -226,3 +226,20 @@ func TestLoadBalancedRoutes(t *testing.T) {
 		t.Fatal("a single upstream needs no load balancing")
 	}
 }
+
+func TestSleepingRoutesGoToTheWakePage(t *testing.T) {
+	r := Route{Host: "app.example.com", Upstream: "127.0.0.1:20000",
+		Upstreams: []string{"127.0.0.1:20000", "10.88.0.2:20000"}, HealthPath: "/up", Sleeping: true,
+		Protect: &Protection{SecurityHeaders: true}}
+	c := &Caddy{WakeAddr: "127.0.0.1:2022"}
+	got := c.awake([]Route{r, {Host: "b.example.com", Upstream: "127.0.0.1:1"}})
+	if got[0].Upstream != "127.0.0.1:2022" || got[0].Upstreams != nil || got[0].HealthPath != "" || got[0].Protect == nil {
+		t.Fatalf("sleeping route: %+v", got[0])
+	}
+	if got[1].Upstream != "127.0.0.1:1" || !r.Sleeping {
+		t.Fatal("other routes, and the caller's routes, stay as they were")
+	}
+	if _, err := (&Caddy{}).Apply(context.Background(), []Route{r}); err == nil || !strings.Contains(err.Error(), "wake") {
+		t.Fatalf("without a wake page a sleeping route is refused: %v", err)
+	}
+}

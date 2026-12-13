@@ -10,6 +10,7 @@ import { checkOffline, prune } from '#services/metrics'
 import { runDue } from '#services/uptime'
 import { runScheduled, sweep } from '#services/runbooks'
 import { rescanLive } from '#services/vuln_scan'
+import { sleepIdle } from '#services/sleep'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -135,6 +136,7 @@ class Scheduler {
     const steps: [string, () => Promise<unknown>][] = [
       ['uptime checks', () => runDue(at)],
       ['offline check', () => checkOffline(at)],
+      ['scale to zero', () => sleepIdle(at)],
     ]
     if (now.getUTCMinutes() === 7) steps.push(['prune', () => prune(at)])
     if (now.getUTCHours() === 3 && now.getUTCMinutes() === 17) {

@@ -19,6 +19,10 @@ type Facts struct {
 	AgentVersion string `json:"agentVersion"`
 	CPUs         int    `json:"cpus"`
 	MemoryMB     int64  `json:"memoryMb,omitempty"`
+	// AccessLog: request counts reach the panel, so it can tell idle
+	// projects (M16). Wake: the wake page runs, so they can sleep.
+	AccessLog bool `json:"accessLog,omitempty"`
+	Wake      bool `json:"wake,omitempty"`
 }
 
 // Metrics are sampled on every heartbeat.

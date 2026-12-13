@@ -25,6 +25,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
+	"github.com/coderog-software/rootadmin/agent/internal/wake"
 )
 
 // Job is one unit of work from the control plane.
@@ -55,6 +56,8 @@ type Runner struct {
 	Backups *backup.Manager
 	// Shield keeps the edge routes and rate-limit blocks (M15).
 	Shield *edge.Shield
+	// Waker serves the wake page of sleeping projects (M16), or nil.
+	Waker *wake.Waker
 	// Security reads the security posture and applies firewall rules (M15).
 	Security *security.Scanner
 	// Fleet joins the WireGuard mesh and the private registry (M16).
@@ -185,7 +188,20 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		caddy := edge.NewCaddy(r.Config.Edge.CaddyAdminURL)
 		caddy.AccessLogAddr = r.Config.Edge.AccessLog()
-		return r.Shield.Apply(ctx, caddy, a.Routes)
+		if r.Waker != nil {
+			caddy.WakeAddr = r.Config.Edge.Wake()
+		}
+		out, err := r.Shield.Apply(ctx, caddy, a.Routes)
+		if err == nil && r.Waker != nil {
+			var sleeping []string
+			for _, rt := range a.Routes {
+				if rt.Sleeping {
+					sleeping = append(sleeping, rt.Host)
+				}
+			}
+			r.Waker.SetSleeping(sleeping)
+		}
+		return out, err
 
 	case "edge.bans":
 		if r.Config.Edge == nil {

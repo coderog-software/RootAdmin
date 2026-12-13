@@ -231,3 +231,8 @@ move or renew it. `project.servers.set` (`{projectId, serverIds}`, member,
 `projects:write`) sets the extra servers production copies also run on; it needs the
 registry, all servers in the mesh, and no linked add-ons. Changes apply at the next deploy
 or `project.scale`.
+
+`project.sleep.set` (`{projectId, minutes}`, member, `projects:write`) makes a project's
+deployments sleep after that many minutes without requests (5 to 10080; 0 turns it off and
+wakes what sleeps). `project.sleep` and `project.wake` (`{projectId, deploymentId?}`) do it
+now. Agents report a request on a sleeping hostname with `POST /agent/v1/wake` (`{host}`).

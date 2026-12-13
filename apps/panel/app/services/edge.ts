@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import Domain from '#models/domain'
 import Server from '#models/server'
 import Project from '#models/project'
+import Deployment from '#models/deployment'
 import { runOnServer } from '#services/server_jobs'
 import { parseProtection, toAgent } from '#services/edge_protection'
 
@@ -47,6 +48,15 @@ export async function applyEdge(serverId: string, operationId: string) {
   const projectIds = [...new Set(domains.map((d) => d.projectId).filter((id) => id !== null))]
   const projects = projectIds.length ? await Project.query().whereIn('id', projectIds) : []
   const health = new Map(projects.map((p) => [p.id, p.healthPath]))
+  // Hostnames of sleeping deployments go to the agent's wake page (M16).
+  const hosts = domains.map((d) => d.hostname)
+  const asleep = hosts.length
+    ? await Deployment.query()
+        .whereIn('hostname', hosts)
+        .where('status', 'active')
+        .whereNotNull('sleeping_at')
+    : []
+  const sleeping = new Set(asleep.map((d) => d.hostname))
   const routes = domains.map((d) => {
     const protect = toAgent(parseProtection(d.protection))
     // Several copies (M16): Caddy balances over them and skips unhealthy ones.
@@ -59,6 +69,7 @@ export async function applyEdge(serverId: string, operationId: string) {
       ...(many ? { upstreams } : {}),
       ...(healthPath ? { health_path: healthPath } : {}),
       ...(protect ? { protect } : {}),
+      ...(sleeping.has(d.hostname) ? { sleeping: true } : {}),
     }
   })
   try {

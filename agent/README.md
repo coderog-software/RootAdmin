@@ -99,6 +99,13 @@ The agent only touches rules commented `rootadmin`. It first allows every port s
 listens on (comment `rootadmin-ssh`, never removed), refuses rules that would deny SSH
 from everywhere, then sets incoming traffic to deny by default and turns ufw on.
 
+### Scale to zero
+
+With `edge` set, the agent also serves a small "Starting…" page on loopback
+(`edge.wake_addr`, default `127.0.0.1:2022`; `"off"` turns it off). Caddy sends hostnames
+of sleeping projects there, and the first request asks the panel to start the project
+again. Scale to zero also needs the access log (on by default).
+
 ### Several servers per project (optional)
 
 To let the panel join this server to the WireGuard mesh, run the private image registry on

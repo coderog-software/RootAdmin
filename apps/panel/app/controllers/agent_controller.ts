@@ -8,7 +8,9 @@ import {
   jobResultValidator,
   mtlsValidator,
   trafficValidator,
+  wakeValidator,
 } from '#validators/agent'
+import { requestWake } from '#services/sleep'
 import { mtlsOffer, parseClientCert } from '#services/agent_tls'
 import { ingest } from '#services/traffic'
 import { recordSample } from '#services/metrics'
@@ -154,6 +156,12 @@ export default class AgentController {
     await ServerJobs.waitForWork(server!, LONG_POLL_MS, gone.signal)
     // Never hand jobs to a connection that has already gone away.
     return { jobs: gone.signal.aborted ? [] : await ServerJobs.claim(server!) }
+  }
+
+  /** POST /agent/v1/wake: a sleeping project on this server got a request (M16). */
+  async wake({ request, server }: HttpContext) {
+    const { host } = await request.validateUsing(wakeValidator)
+    return requestWake(server!, host)
   }
 
   /** POST /agent/v1/jobs/:id: the agent's answer for one job. */

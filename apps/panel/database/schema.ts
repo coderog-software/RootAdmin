@@ -463,7 +463,7 @@ export class CronJobSchema extends BaseModel {
 }
 
 export class DeploymentSchema extends BaseModel {
-  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'replicas', 'serverId', 'startedAt', 'status', 'updatedAt', 'workers'] as const
+  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'replicas', 'serverId', 'sleepingAt', 'startedAt', 'status', 'updatedAt', 'wakeRequestedAt', 'wokenAt', 'workers'] as const
   $columns = DeploymentSchema.$columns
   @column()
   declare branch: string
@@ -498,11 +498,17 @@ export class DeploymentSchema extends BaseModel {
   @column()
   declare serverId: string
   @column.dateTime()
+  declare sleepingAt: DateTime | null
+  @column.dateTime()
   declare startedAt: DateTime | null
   @column()
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare wakeRequestedAt: DateTime | null
+  @column.dateTime()
+  declare wokenAt: DateTime | null
   @column()
   declare workers: string | null
 }
@@ -707,7 +713,7 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare autoDeploy: boolean
@@ -745,6 +751,8 @@ export class ProjectSchema extends BaseModel {
   declare rootDir: string
   @column()
   declare serverId: string
+  @column()
+  declare sleepAfterMinutes: number | null
   @column()
   declare slug: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })

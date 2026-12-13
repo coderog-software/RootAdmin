@@ -289,6 +289,7 @@ router
     router.post('/mtls', [controllers.Agent, 'mtls']).as('agent.mtls')
     router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
     router.post('/traffic', [controllers.Agent, 'traffic']).as('agent.traffic')
+    router.post('/wake', [controllers.Agent, 'wake']).as('agent.wake')
     router
       .post('/jobs/:id', [controllers.Agent, 'result'])
       .as('agent.jobs.result')

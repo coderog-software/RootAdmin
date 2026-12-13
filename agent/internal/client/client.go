@@ -251,6 +251,11 @@ func (c *Client) PostTraffic(ctx context.Context, buckets []traffic.Bucket) erro
 
 var jobID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+// Wake asks the panel to start a sleeping project that got a request (M16).
+func (c *Client) Wake(ctx context.Context, host string) error {
+	return c.do(ctx, http.MethodPost, "/agent/v1/wake", map[string]any{"host": host}, nil)
+}
+
 // Report sends a job's outcome.
 func (c *Client) Report(ctx context.Context, id string, output any, jobErr error) error {
 	if !jobID.MatchString(id) {

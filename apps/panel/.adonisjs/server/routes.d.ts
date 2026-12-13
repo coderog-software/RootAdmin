@@ -93,6 +93,7 @@ export type ScannedRoutes = {
     'agent.mtls': { paramsTuple?: []; params?: {} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
+    'agent.wake': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -234,6 +235,7 @@ export type ScannedRoutes = {
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.mtls': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
+    'agent.wake': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

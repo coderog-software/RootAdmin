@@ -1165,6 +1165,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'agent.wake': {
+    methods: ["POST"]
+    pattern: '/agent/v1/wake'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').wakeValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').wakeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'agent.jobs.result': {
     methods: ["POST"]
     pattern: '/agent/v1/jobs/:id'
