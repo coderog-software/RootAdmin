@@ -1074,7 +1074,7 @@ export class UptimeResultSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'updatedAt'] as const
+  static $columns = ['createdAt', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'ssoSubject', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1104,6 +1104,8 @@ export class UserSchema extends BaseModel {
   declare password: string
   @column()
   declare role: string
+  @column()
+  declare ssoSubject: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

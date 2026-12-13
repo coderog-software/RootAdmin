@@ -34,6 +34,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/session_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'sso.start': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/sso'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+    }
+  }
+  'sso.callback': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/sso/callback'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+    }
+  }
   'mfa.challenge': {
     methods: ["GET","HEAD"]
     pattern: '/login/verify'
@@ -760,6 +786,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+    }
+  }
+  'settings.sso': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/sso'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
     }
   }
   'audit.index': {

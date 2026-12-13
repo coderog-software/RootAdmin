@@ -97,11 +97,16 @@ export function safeRequest(
     body?: string
     timeoutMs?: number
     maxBytes?: number
+    /**
+     * Allow private and loopback addresses for this request. Only for URLs an
+     * admin configured on purpose, such as a self-hosted sign-in provider.
+     */
+    privateOk?: boolean
   } = {}
 ): Promise<SafeResponse> {
   const url = new URL(target)
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (net.isIP(host) && !allowPrivate() && isPrivateAddress(host)) {
+  if (net.isIP(host) && !allowPrivate() && !opts.privateOk && isPrivateAddress(host)) {
     return Promise.reject(new Error(`${host} is a private address`))
   }
   const lib = url.protocol === 'https:' ? https : http
@@ -114,7 +119,7 @@ export function safeRequest(
         method: opts.method ?? 'GET',
         headers: { 'User-Agent': 'RootAdmin-Monitor/1', ...opts.headers },
         timeout: opts.timeoutMs ?? 10_000,
-        lookup: guardedLookup as never,
+        lookup: opts.privateOk ? undefined : (guardedLookup as never),
         agent: false,
       },
       (res) => {

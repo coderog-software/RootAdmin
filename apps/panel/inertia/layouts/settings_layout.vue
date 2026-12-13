@@ -15,7 +15,11 @@ const base = [
 ] as const
 const tabs = computed(() =>
   isAdmin.value
-    ? [...base, { route: 'settings.ai' as const, href: '/settings/ai', label: 'AI copilot' }]
+    ? [
+        ...base,
+        { route: 'settings.ai' as const, href: '/settings/ai', label: 'AI copilot' },
+        { route: 'settings.sso' as const, href: '/settings/sso', label: 'Single sign-on' },
+      ]
     : base
 )
 const current = computed(() => page.url.split('?')[0])

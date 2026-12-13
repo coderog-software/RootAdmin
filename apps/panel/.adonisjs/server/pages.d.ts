@@ -42,6 +42,7 @@ declare module '@adonisjs/inertia/types' {
     'settings/ai': ExtractProps<(typeof import('../../inertia/pages/settings/ai.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.vue'))['default']>
+    'settings/sso': ExtractProps<(typeof import('../../inertia/pages/settings/sso.vue'))['default']>
     'settings/team': ExtractProps<(typeof import('../../inertia/pages/settings/team.vue'))['default']>
     'settings/tokens': ExtractProps<(typeof import('../../inertia/pages/settings/tokens.vue'))['default']>
   }

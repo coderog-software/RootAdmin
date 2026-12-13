@@ -6,6 +6,8 @@ export type ScannedRoutes = {
   ALL: {
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
+    'sso.start': { paramsTuple?: []; params?: {} }
+    'sso.callback': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'mfa.verify': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
@@ -62,6 +64,7 @@ export type ScannedRoutes = {
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -98,6 +101,8 @@ export type ScannedRoutes = {
   }
   GET: {
     'session.create': { paramsTuple?: []; params?: {} }
+    'sso.start': { paramsTuple?: []; params?: {} }
+    'sso.callback': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -127,6 +132,7 @@ export type ScannedRoutes = {
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -145,6 +151,8 @@ export type ScannedRoutes = {
   }
   HEAD: {
     'session.create': { paramsTuple?: []; params?: {} }
+    'sso.start': { paramsTuple?: []; params?: {} }
+    'sso.callback': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -174,6 +182,7 @@ export type ScannedRoutes = {
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

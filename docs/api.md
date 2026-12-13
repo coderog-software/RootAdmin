@@ -198,3 +198,10 @@ database: by default the build live in production. It returns counts by severity
 top findings; the full list is on the Security page. `security.scanning.set`
 (`{scanBuilds}`, admin) turns on checks after every build and a daily recheck of live
 builds. Only package names, versions and ecosystems are sent to OSV.
+
+`sso.oidc.set` (`{enabled, issuer, clientId, clientSecret?, clearSecret?, label?,
+allowedDomains?, autoCreate?, defaultRole?, groupsClaim?, roleMap?, trustEmail?,
+enforce?}`, admin, `team:admin`, high risk) sets up sign-in with an OpenID Connect
+provider. It fetches the provider's discovery document first and refuses to save if it
+is wrong. Register the redirect URI `APP_URL/login/sso/callback` at the provider. Only an
+owner can turn on `enforce`, which stops passwords for everyone but owners.

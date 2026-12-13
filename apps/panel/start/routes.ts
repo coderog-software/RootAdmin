@@ -8,6 +8,7 @@ import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 import {
   authThrottle,
+  ssoThrottle,
   appThrottle,
   apiThrottle,
   agentThrottle,
@@ -22,6 +23,11 @@ router
   .group(() => {
     router.get('login', [controllers.Session, 'create']).as('session.create')
     router.post('login', [controllers.Session, 'store']).as('session.store').use(authThrottle)
+    router.get('login/sso', [controllers.Sso, 'start']).as('sso.start').use(ssoThrottle)
+    router
+      .get('login/sso/callback', [controllers.Sso, 'callback'])
+      .as('sso.callback')
+      .use(ssoThrottle)
     router.get('login/verify', [controllers.Session, 'challenge']).as('mfa.challenge')
     router.post('login/verify', [controllers.Session, 'verify']).as('mfa.verify').use(authThrottle)
     router.get('setup', [controllers.Setup, 'create']).as('setup.create')
@@ -199,6 +205,7 @@ router
           .where('id', router.matchers.uuid())
 
         router.get('/settings/ai', [controllers.Copilot, 'settings']).as('settings.ai')
+        router.get('/settings/sso', [controllers.settings.Sso, 'show']).as('settings.sso')
 
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')
         router.post('/audit/verify', [controllers.Audit, 'verify']).as('audit.verify')
