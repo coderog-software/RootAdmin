@@ -17,6 +17,8 @@ import {
   uniqueAddonSlug,
 } from '#services/addons'
 import { runOnServer } from '#services/server_jobs'
+import { assertRoom, startingLimits } from '#services/customer_limits'
+import { denyCustomer } from '#app/operations/policy'
 
 /** Databases, caches and S3 storage (M10). */
 
@@ -40,6 +42,7 @@ defineOperation({
       .min(64)
       .max(1024 * 1024)
       .optional(),
+    customerId: vine.string().uuid().optional(),
   }),
   fields: [
     { name: 'name', label: 'Name', type: 'text', help: 'e.g. shop-db' },
@@ -59,12 +62,27 @@ defineOperation({
       optional: true,
       help: 'Leave empty for no limit.',
     },
+    {
+      name: 'customerId',
+      label: 'Hosting customer id',
+      type: 'text',
+      optional: true,
+      help: "Counts against that customer's package (admins only).",
+    },
   ],
+  authorize: denyCustomer,
   idempotent: false,
   maxAttempts: 1,
   timeoutMs: ADDON_TIMEOUT_MS,
   async run(
-    input: { name: string; kind: string; serverId: string; version?: string; memoryMb?: number },
+    input: {
+      name: string
+      kind: string
+      serverId: string
+      version?: string
+      memoryMb?: number
+      customerId?: string
+    },
     ctx
   ) {
     if (!isKind(input.kind)) throw new Error('Unknown add-on type')
@@ -75,6 +93,12 @@ defineOperation({
     }
     const server = await Server.find(input.serverId)
     if (!server) throw new Error('Server not found')
+    let memoryMb = input.memoryMb ?? null
+    if (input.customerId) {
+      const starting = await startingLimits(input.customerId)
+      memoryMb ??= starting.memoryMb
+      await assertRoom(input.customerId, { addons: 1, memoryMb })
+    }
     const slug = await uniqueAddonSlug(input.name)
     const addon = new Addon()
     addon.merge({
@@ -86,7 +110,8 @@ defineOperation({
       container: `ra-addon-${slug}`,
       port: spec.port,
       ...namesFor(input.kind, slug),
-      memoryMb: input.memoryMb ?? null,
+      memoryMb,
+      customerId: input.customerId ?? null,
       status: 'creating',
       operationId: ctx.operationId,
       createdById: ctx.actor.id,
@@ -161,6 +186,10 @@ defineOperation({
     if (!project) throw new Error('Project not found')
     if (project.serverId !== addon.serverId) {
       throw new Error('The add-on and the project must be on the same server')
+    }
+    // Never hand one hosting customer's database to another (M17).
+    if ((addon.customerId ?? null) !== (project.customerId ?? null)) {
+      throw new Error('The add-on and the project must belong to the same hosting customer')
     }
     const prefix = input.prefix ?? ''
     const names = (kind: string, p: string) =>

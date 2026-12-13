@@ -41,6 +41,11 @@ export interface OperationDefinition<Input = any, Result = any> {
   idempotent: boolean
   maxAttempts?: number
   timeoutMs?: number
+  /**
+   * Extra checks on who may request this input, run at request time (the
+   * role and token scopes are only known then). Returns why it is refused.
+   */
+  authorize?(input: Input, actor: Actor): string | null
   run(input: Input, ctx: RunContext): Promise<Result>
 }
 

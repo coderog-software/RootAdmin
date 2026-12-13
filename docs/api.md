@@ -241,3 +241,16 @@ Several panels (ADR 0029): set `DB_CONNECTION=pg`, `DATABASE_URL`, the same `APP
 `LIMITER_STORE=database` on every process. Only one process runs the scheduler at a time
 (lease in `panel_leases`). Agents list the other panels in `fallback_urls`. The built-in
 panel backup covers SQLite only; on Postgres, use `pg_dump`.
+
+## Hosting customers (M17)
+
+Admins manage these (scopes `customers:read`, `customers:write`; only admins can grant them).
+`package.set` (`{packageId?, name, description?, maxProjects?, maxCopies?, maxPreviews?,
+maxAddons?, maxMemoryMb?, maxCpus?, copyMemoryMb?, copyCpus?}`; empty = no limit) and
+`package.remove`. `customer.set` (`{customerId?, name, packageId, email?, externalRef?,
+notes?}`) returns usage and any limits the customer is over. `customer.remove` is refused
+while it has projects or add-ons. `customer.suspend` (`{customerId, reason}`, high risk) and
+`customer.unsuspend`. `project.customer.set` (`{projectId, customerId | null}`) files a
+project under a customer if it fits. `project.create` and `addon.create` take an optional
+`customerId`. `customer.list` returns packages and customers with usage. The alert event
+`customer.suspended` fires on suspension.

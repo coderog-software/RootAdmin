@@ -10,6 +10,7 @@ import { splitCommand, validCron } from '#services/cron'
 import { NETWORK, envFor, limitsFor } from '#services/deploys'
 import { runOnServer } from '#services/server_jobs'
 import { emit } from '#services/alerts'
+import { assertActive, assertRoom, oneMore } from '#services/customer_limits'
 
 /** Worker processes and cron jobs (M9). */
 
@@ -73,6 +74,8 @@ defineOperation({
       .where('project_id', project.id)
       .where('name', input.name)
       .first()
+    // A new worker is one more container for a hosting customer's package (M17).
+    if (!existing) await assertRoom(project.customerId, await oneMore(project))
     const proc = existing ?? new Process()
     proc.merge({
       projectId: project.id,
@@ -208,6 +211,7 @@ defineOperation({
     const job = await CronJob.find(input.cronJobId)
     if (!job) throw new Error('Cron job not found')
     const project = await Project.findOrFail(job.projectId)
+    await assertActive(project)
     const finish = async (status: 'succeeded' | 'failed') => {
       job.merge({ lastStatus: status, lastOperationId: ctx.operationId })
       if (ctx.actor.kind !== 'system') job.lastRunAt = DateTime.now()

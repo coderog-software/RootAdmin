@@ -17,5 +17,6 @@ import '#app/operations/scanning'
 import '#app/operations/sso'
 import '#app/operations/agent_mtls'
 import '#app/operations/fleet'
+import '#app/operations/customers'
 
 export { operations, describe } from '#app/operations/registry'

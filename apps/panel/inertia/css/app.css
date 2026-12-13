@@ -244,3 +244,9 @@
   flex: 1;
   border-top: 1px solid var(--cr-border, #e5e5e5);
 }
+
+/* Hosting customers (M17) */
+.ra-spread { justify-content: space-between; }
+.ra-usage-row { gap: 6px; }
+.ra-text-critical { color: var(--cr-critical-text); }
+.ra-progress--over .cr-progress__bar { width: 100%; background: var(--cr-critical); }

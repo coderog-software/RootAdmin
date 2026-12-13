@@ -12,6 +12,7 @@ import { runScheduled, sweep } from '#services/runbooks'
 import { rescanLive } from '#services/vuln_scan'
 import { sleepIdle } from '#services/sleep'
 import { holdLease } from '#services/lease'
+import { suspendedProjects } from '#services/customer_limits'
 
 /**
  * Runs cron jobs (M9). Once a minute it finds the jobs due now and requests a
@@ -51,7 +52,10 @@ class Scheduler {
     let started = 0
     try {
       const jobs = await CronJob.query().where('enabled', true)
+      // A suspended customer's cron jobs wait until it is unsuspended (M17).
+      const paused = await suspendedProjects([...new Set(jobs.map((j) => j.projectId))])
       for (const job of jobs) {
+        if (paused.has(job.projectId)) continue
         let due = false
         try {
           due = cronMatches(parseCron(job.schedule), minute)

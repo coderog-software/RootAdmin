@@ -8,6 +8,7 @@ import Project from '#models/project'
 import Server from '#models/server'
 import engine from '#services/operation_engine'
 import { systemActor } from '#services/actor'
+import { suspendedProjects } from '#services/customer_limits'
 
 /**
  * Scale to zero (M16 part 3): which deployments are idle, and turning a
@@ -103,6 +104,8 @@ export async function requestWake(server: Server, host: string) {
     .where('server_id', server.id)
     .first()
   if (!domain?.projectId) return { wake: false }
+  const paused = await suspendedProjects([domain.projectId])
+  if (paused.size) return { wake: false }
   const d = await Deployment.query()
     .where('project_id', domain.projectId)
     .where('hostname', domain.hostname)

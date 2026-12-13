@@ -134,6 +134,10 @@ export interface ApiDefinition {
   mcpServers: {
     index: typeof routes['mcp_servers.index']
   }
+  customers: {
+    index: typeof routes['customers.index']
+    show: typeof routes['customers.show']
+  }
   api: {
     me: typeof routes['api.me']
     operations: {

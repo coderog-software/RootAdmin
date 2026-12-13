@@ -25,7 +25,7 @@ export class AddonLinkSchema extends BaseModel {
 }
 
 export class AddonSchema extends BaseModel {
-  static $columns = ['container', 'createdAt', 'createdById', 'database', 'id', 'kind', 'lastError', 'memoryMb', 'name', 'operationId', 'port', 'secrets', 'serverId', 'slug', 'status', 'updatedAt', 'username', 'version'] as const
+  static $columns = ['container', 'createdAt', 'createdById', 'customerId', 'database', 'id', 'kind', 'lastError', 'memoryMb', 'name', 'operationId', 'port', 'secrets', 'serverId', 'slug', 'status', 'updatedAt', 'username', 'version'] as const
   $columns = AddonSchema.$columns
   @column()
   declare container: string
@@ -33,6 +33,8 @@ export class AddonSchema extends BaseModel {
   declare createdAt: DateTime
   @column()
   declare createdById: number | null
+  @column()
+  declare customerId: string | null
   @column()
   declare database: string | null
   @column({ isPrimary: true })
@@ -462,6 +464,33 @@ export class CronJobSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class CustomerSchema extends BaseModel {
+  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'status', 'suspendReason', 'suspendedAt', 'updatedAt'] as const
+  $columns = CustomerSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string | null
+  @column()
+  declare externalRef: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare packageId: string
+  @column()
+  declare status: string
+  @column()
+  declare suspendReason: string | null
+  @column.dateTime()
+  declare suspendedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DeploymentSchema extends BaseModel {
   static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'replicas', 'serverId', 'sleepingAt', 'startedAt', 'status', 'updatedAt', 'wakeRequestedAt', 'wokenAt', 'workers'] as const
   $columns = DeploymentSchema.$columns
@@ -695,6 +724,37 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class PackageSchema extends BaseModel {
+  static $columns = ['copyCpus', 'copyMemoryMb', 'createdAt', 'description', 'id', 'maxAddons', 'maxCopies', 'maxCpus', 'maxMemoryMb', 'maxPreviews', 'maxProjects', 'name', 'updatedAt'] as const
+  $columns = PackageSchema.$columns
+  @column()
+  declare copyCpus: number
+  @column()
+  declare copyMemoryMb: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare maxAddons: number | null
+  @column()
+  declare maxCopies: number | null
+  @column()
+  declare maxCpus: number | null
+  @column()
+  declare maxMemoryMb: number | null
+  @column()
+  declare maxPreviews: number | null
+  @column()
+  declare maxProjects: number | null
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class PanelLeaseSchema extends BaseModel {
   static $columns = ['expiresAt', 'holder', 'name'] as const
   $columns = PanelLeaseSchema.$columns
@@ -724,7 +784,7 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare autoDeploy: boolean
@@ -738,6 +798,8 @@ export class ProjectSchema extends BaseModel {
   declare createdAt: DateTime
   @column()
   declare createdById: number | null
+  @column()
+  declare customerId: string | null
   @column()
   declare gitToken: string | null
   @column()

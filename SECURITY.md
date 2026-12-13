@@ -78,6 +78,11 @@ reports within 3 working days.
   use its own /32. The private image registry listens only on its mesh address, with TLS 1.3
   and a client certificate from the panel's CA required for every request; agents make their
   own keys and the panel only signs public keys. The CA key is encrypted with APP_KEY.
+- Hosting customers (module M17): customer records hold contact details, so pages and
+  scopes are admin-only. Filing a project or add-on under a customer is checked when the
+  request is made (admin role, `customers:write` for tokens). Add-ons link only to projects of
+  the same customer. A suspended customer's sites get a fixed page from Caddy and never reach
+  the app; nothing of theirs can build, deploy, wake or run cron until unsuspended.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

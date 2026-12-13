@@ -32,6 +32,13 @@ import {
   runBuild,
   uniqueSlug,
 } from '#services/builds'
+import {
+  assertActive,
+  assertProjectChange,
+  assertRoom,
+  startingLimits,
+} from '#services/customer_limits'
+import { denyCustomer } from '#app/operations/policy'
 
 /** Project and build operations (M7). */
 
@@ -61,6 +68,7 @@ defineOperation({
     serverId: vine.string().uuid(),
     rootDir: vine.string().trim().maxLength(200).regex(ROOT_DIR).optional(),
     gitToken: vine.string().trim().maxLength(500).optional(),
+    customerId: vine.string().uuid().optional(),
   }),
   fields: [
     { name: 'name', label: 'Name', type: 'text' },
@@ -87,7 +95,15 @@ defineOperation({
       optional: true,
       help: 'Only for private repos: a read-only token. Stored encrypted.',
     },
+    {
+      name: 'customerId',
+      label: 'Hosting customer id',
+      type: 'text',
+      optional: true,
+      help: "Counts against that customer's package (admins only).",
+    },
   ],
+  authorize: denyCustomer,
   idempotent: false,
   maxAttempts: 1,
   async run(
@@ -98,11 +114,17 @@ defineOperation({
       serverId: string
       rootDir?: string
       gitToken?: string
+      customerId?: string
     },
     ctx
   ) {
     const server = await Server.find(input.serverId)
     if (!server) throw new Error('Server not found')
+    let limits = {}
+    if (input.customerId) {
+      limits = await startingLimits(input.customerId)
+      await assertRoom(input.customerId, { projects: 1, copies: 1, ...limits })
+    }
     const project = new Project()
     project.merge({
       name: input.name,
@@ -112,6 +134,8 @@ defineOperation({
       rootDir: input.rootDir ?? '',
       serverId: server.id,
       createdById: ctx.actor.id,
+      customerId: input.customerId ?? null,
+      ...limits,
     })
     project.rotateWebhookSecret()
     project.setGitToken(input.gitToken || null)
@@ -281,6 +305,10 @@ defineOperation({
   async run(input: { projectId: string; replicas: number }, ctx) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
+    await assertActive(project)
+    const replicas = project.replicas
+    await assertProjectChange(project, () => (project.replicas = input.replicas))
+    project.replicas = replicas // scaleProduction saves the new count itself
     return scaleProduction(project, input.replicas, ctx.operationId)
   },
 })
@@ -346,6 +374,7 @@ defineOperation({
     { name: 'cpus', label: 'CPU limit (cores)', type: 'text', optional: true },
   ],
   idempotent: true,
+  maxAttempts: 1,
   async run(
     input: {
       projectId: string
@@ -366,8 +395,10 @@ defineOperation({
     if (input.containerPort !== undefined) project.containerPort = input.containerPort
     if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy
     if (input.healthPath !== undefined) project.healthPath = input.healthPath
-    if (input.memoryMb !== undefined) project.memoryMb = input.memoryMb
-    if (input.cpus !== undefined) project.cpus = input.cpus
+    await assertProjectChange(project, () => {
+      if (input.memoryMb !== undefined) project.memoryMb = input.memoryMb
+      if (input.cpus !== undefined) project.cpus = input.cpus
+    })
     await project.save()
     return {
       healthPath: project.healthPath,

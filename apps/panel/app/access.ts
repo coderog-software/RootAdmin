@@ -39,6 +39,8 @@ export const scopes = {
   'servers:read': 'View servers and their health',
   'servers:write': 'Change servers and services',
   'operations:read': 'Read the audit trail',
+  'customers:read': 'View hosting customers, packages and their usage',
+  'customers:write': 'Manage hosting customers and packages, suspend and unsuspend',
   'tools:call': 'Call outside tools that an admin connected over MCP',
   'team:admin': 'Manage people, tokens and agents',
 } as const
@@ -48,6 +50,8 @@ export const scopeNames = Object.keys(scopes) as Scope[]
 /** Scopes a user may grant: their role caps what a token can do. */
 export function grantableScopes(role: string): Scope[] {
   if (hasRole(role, 'admin')) return scopeNames
-  if (hasRole(role, 'member')) return scopeNames.filter((s) => s !== 'team:admin')
-  return scopeNames.filter((s) => s.endsWith(':read'))
+  // Team and hosting customers (contact details, suspension) stay with admins.
+  const general = scopeNames.filter((s) => s !== 'team:admin' && !s.startsWith('customers:'))
+  if (hasRole(role, 'member')) return general
+  return general.filter((s) => s.endsWith(':read'))
 }

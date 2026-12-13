@@ -14,6 +14,7 @@ import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
+import { assertActive, assertRoom, previewDelta } from '#services/customer_limits'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -227,6 +228,17 @@ export async function deploy(
   const { environment, operationId } = opts
   const branch = environment === 'production' ? project.branch : build.branch
   const hostname = hostnameFor(project, environment, branch)
+  await assertActive(project)
+  if (environment === 'preview' && project.customerId) {
+    // A new branch preview counts against the customer's package (M17).
+    const live = await Deployment.query()
+      .where('project_id', project.id)
+      .where('environment', 'preview')
+      .where('branch', branch)
+      .where('status', 'active')
+      .first()
+    if (!live) await assertRoom(project.customerId, await previewDelta(project))
+  }
   if (hostname) {
     const owner = await Domain.findBy('hostname', hostname)
     if (owner && owner.projectId !== project.id) {
@@ -331,40 +343,17 @@ export async function deploy(
 
   // Workers (production only) start before traffic moves, so a broken
   // worker fails the deploy and the live version keeps running.
-  const workers: string[] = []
   if (environment === 'production') {
-    const processes = await Process.query().where('project_id', project.id).orderBy('name')
-    for (const proc of processes) {
-      const name = `${deployment.container}-w-${proc.name}`
-      try {
-        await runOnServer(
-          project.serverId,
-          'container.run',
-          {
-            name,
-            image: build.image,
-            port: 0,
-            containerPort: 0,
-            worker: true,
-            command: proc.argv,
-            env,
-            labels: { ...labels, 'rootadmin.process': proc.name },
-            limits: limitsFor(project),
-            network: NETWORK,
-          },
-          operationId,
-          DEPLOY_TIMEOUT_MS
-        )
-        workers.push(name)
-      } catch (error) {
-        for (const s of started) {
-          await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
-        }
-        for (const n of workers) await removeContainer(project.serverId, n, operationId)
-        throw await fail(new Error(`Worker "${proc.name}": ${(error as Error).message}`))
+    try {
+      deployment.workers = JSON.stringify(
+        await startWorkers(project, build, deployment, env, labels, operationId)
+      )
+    } catch (error) {
+      for (const s of started) {
+        await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
       }
+      throw await fail(error as Error)
     }
-    deployment.workers = JSON.stringify(workers)
     await deployment.save()
   }
 
@@ -536,6 +525,50 @@ export async function scaleProduction(project: Project, replicas: number, operat
 }
 
 /**
+ * Start a production deployment's worker processes. On failure the workers
+ * started so far are removed and the error names the worker.
+ */
+async function startWorkers(
+  project: Project,
+  build: Build,
+  deployment: Deployment,
+  env: Record<string, string>,
+  labels: Record<string, string>,
+  operationId: string
+) {
+  const workers: string[] = []
+  const processes = await Process.query().where('project_id', project.id).orderBy('name')
+  for (const proc of processes) {
+    const name = `${deployment.container}-w-${proc.name}`
+    try {
+      await runOnServer(
+        project.serverId,
+        'container.run',
+        {
+          name,
+          image: build.image,
+          port: 0,
+          containerPort: 0,
+          worker: true,
+          command: proc.argv,
+          env,
+          labels: { ...labels, 'rootadmin.process': proc.name },
+          limits: limitsFor(project),
+          network: NETWORK,
+        },
+        operationId,
+        DEPLOY_TIMEOUT_MS
+      )
+      workers.push(name)
+    } catch (error) {
+      for (const n of workers) await removeContainer(project.serverId, n, operationId)
+      throw new Error(`Worker "${proc.name}": ${(error as Error).message}`)
+    }
+  }
+  return workers
+}
+
+/**
  * Scale to zero (M16 part 3). A sleeping deployment keeps its record, ports
  * and route; its containers are removed and the edge sends its hostname to
  * the agent's wake page. The first request there wakes it again.
@@ -561,6 +594,7 @@ export async function sleepDeployment(d: Deployment, operationId: string) {
 export async function wakeDeployment(d: Deployment, operationId: string) {
   if (d.status !== 'active' || !d.sleepingAt) return { woken: false }
   const project = await Project.findOrFail(d.projectId)
+  await assertActive(project)
   const build = await Build.findOrFail(d.buildId)
   const containerPort = containerPortFor(project, build)
   const env = await envFor(project, d.environment as Environment, containerPort)
@@ -592,7 +626,26 @@ export async function wakeDeployment(d: Deployment, operationId: string) {
       throw new Error(`Copy ${r.name} did not start: ${(error as Error).message}`)
     }
   }
-  d.merge({ sleepingAt: null, wokenAt: DateTime.now(), wakeRequestedAt: null })
+  // Workers were removed with the rest (a suspended customer's projects, M17).
+  let workers: string[] = []
+  if (d.environment === 'production' && d.workers && JSON.parse(d.workers).length) {
+    try {
+      workers = await startWorkers(project, build, d, env, labels, operationId)
+    } catch (error) {
+      for (const s of started) {
+        await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
+      }
+      d.wakeRequestedAt = null
+      await d.save()
+      throw error
+    }
+  }
+  d.merge({
+    sleepingAt: null,
+    wokenAt: DateTime.now(),
+    wakeRequestedAt: null,
+    ...(workers.length ? { workers: JSON.stringify(workers) } : {}),
+  })
   await d.save()
   if (d.hostname) await applyEdge(project.serverId, operationId)
   return { woken: true, deployment: d.number, environment: d.environment, copies: started.length }
