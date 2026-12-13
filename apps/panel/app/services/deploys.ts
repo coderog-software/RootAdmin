@@ -13,6 +13,7 @@ import { linkedEnv } from '#services/addons'
 import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
+import { meshIps, serversOf, shipImage } from '#services/fleet'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -66,6 +67,10 @@ export const MAX_REPLICAS = 10
 export interface Replica {
   name: string
   port: number
+  /** Set when the copy runs on another server of the mesh (M16 part 2). */
+  serverId?: string
+  /** That server's mesh address: the copy listens there and the edge dials it. */
+  addr?: string
 }
 
 /** The web containers of a deployment: the first copy, then the others (M16). */
@@ -82,16 +87,32 @@ export function containersOf(d: Deployment): string[] {
   ]
 }
 
+/** Every container of a deployment with the server it runs on. */
+export function placedOf(d: Deployment): { serverId: string; name: string }[] {
+  return [
+    ...replicasOf(d).map((r) => ({ serverId: r.serverId ?? d.serverId, name: r.name })),
+    ...(d.workers ? (JSON.parse(d.workers) as string[]) : []).map((name) => ({
+      serverId: d.serverId,
+      name,
+    })),
+  ]
+}
+
 /** The dial addresses Caddy balances over, space separated in domains.upstream. */
 export const upstreamOf = (replicas: Replica[]) =>
-  replicas.map((r) => `127.0.0.1:${r.port}`).join(' ')
+  replicas.map((r) => `${r.addr ?? '127.0.0.1'}:${r.port}`).join(' ')
 
-/** Lowest free host ports on the server, not used by any live deployment's copies. */
+/** Lowest free host ports on a server, not used by any live deployment's copies there. */
 async function allocatePorts(serverId: string, count: number, also: number[] = []) {
-  const rows = await Deployment.query()
-    .where('server_id', serverId)
-    .whereIn('status', ['deploying', 'active'])
-  const used = new Set([...also, ...rows.flatMap((d) => replicasOf(d).map((r) => r.port))])
+  const rows = await Deployment.query().whereIn('status', ['deploying', 'active'])
+  const used = new Set([
+    ...also,
+    ...rows.flatMap((d) =>
+      replicasOf(d)
+        .filter((r) => (r.serverId ?? d.serverId) === serverId)
+        .map((r) => r.port)
+    ),
+  ])
   const out: number[] = []
   for (let p = MIN_PORT; p <= MAX_PORT && out.length < count; p++) if (!used.has(p)) out.push(p)
   if (out.length < count) throw new Error('No free ports left on this server for new deployments')
@@ -167,15 +188,20 @@ function runWeb(
     labels: Record<string, string>
     containerPort: number
     operationId: string
+    /** The registry image, for copies on other servers. */
+    remoteImage?: string
   }
 ) {
+  const remote = !!replica.serverId && replica.serverId !== project.serverId
+  if (remote && !opts.remoteImage) throw new Error('No registry image for a copy on another server')
   return runOnServer(
-    project.serverId,
+    replica.serverId ?? project.serverId,
     'container.run',
     {
       name: replica.name,
-      image: build.image,
+      image: remote ? opts.remoteImage : build.image,
       port: replica.port,
+      ...(remote ? { bindIp: replica.addr } : {}),
       containerPort: opts.containerPort,
       env: opts.env,
       labels: opts.labels,
@@ -217,8 +243,28 @@ export async function deploy(
   const containerPort = containerPortFor(project, build)
   const tag = environment === 'production' ? 'prod' : `pv-${branchSlug(branch).slice(0, 20)}`
   const count = replicaCount(project, environment)
-  const ports = await allocatePorts(project.serverId, count)
   const container = `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-')
+  // Production copies go round-robin over the project's servers (M16), the primary first.
+  const servers = environment === 'production' ? serversOf(project) : [project.serverId]
+  const addrs = await meshIps(servers.slice(1))
+  const portsBy = new Map<string, number[]>()
+  for (const id of servers) {
+    const n =
+      Math.floor(count / servers.length) + (servers.indexOf(id) < count % servers.length ? 1 : 0)
+    if (id !== project.serverId && n && !addrs.has(id)) {
+      throw new Error('A server of this project has left the mesh; change its servers first')
+    }
+    portsBy.set(id, n ? await allocatePorts(id, n) : [])
+  }
+  const plan: Replica[] = []
+  for (let i = 0; i < count; i++) {
+    const id = servers[i % servers.length]
+    const port = portsBy.get(id)!.shift()!
+    const name = i === 0 ? container : `${container}-r${i + 1}`
+    plan.push(
+      id === project.serverId ? { name, port } : { name, port, serverId: id, addr: addrs.get(id) }
+    )
+  }
   const deployment = await Deployment.create({
     projectId: project.id,
     buildId: build.id,
@@ -228,13 +274,8 @@ export async function deploy(
     branch,
     status: 'deploying',
     container,
-    port: ports[0],
-    replicas:
-      count > 1
-        ? JSON.stringify(
-            ports.slice(1).map((port, i) => ({ name: `${container}-r${i + 2}`, port }))
-          )
-        : null,
+    port: plan[0].port,
+    replicas: count > 1 ? JSON.stringify(plan.slice(1)) : null,
     hostname,
     operationId,
     createdById: opts.actorId,
@@ -263,14 +304,27 @@ export async function deploy(
     'rootadmin.deployment': deployment.id,
     'rootadmin.environment': environment,
   }
+  // Copies on other servers run the image from the private registry.
+  const others = [...new Set(plan.flatMap((r) => (r.serverId ? [r.serverId] : [])))]
+  let remoteImage: string | undefined
+  if (others.length) {
+    try {
+      remoteImage = await shipImage(build, project.serverId, others, operationId)
+    } catch (error) {
+      throw await fail(new Error(`Sending the image to other servers: ${(error as Error).message}`))
+    }
+  }
+
   // Every copy must start and pass its health check before traffic moves.
-  const started: string[] = []
+  const started: Replica[] = []
   for (const r of replicasOf(deployment)) {
     try {
-      await runWeb(project, build, r, { env, labels, containerPort, operationId })
-      started.push(r.name)
+      await runWeb(project, build, r, { env, labels, containerPort, operationId, remoteImage })
+      started.push(r)
     } catch (error) {
-      for (const n of started) await removeContainer(project.serverId, n, operationId)
+      for (const s of started) {
+        await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
+      }
       throw await fail(count > 1 ? new Error(`Copy ${r.name}: ${(error as Error).message}`) : error)
     }
   }
@@ -303,9 +357,10 @@ export async function deploy(
         )
         workers.push(name)
       } catch (error) {
-        for (const n of [...started, ...workers]) {
-          await removeContainer(project.serverId, n, operationId)
+        for (const s of started) {
+          await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
         }
+        for (const n of workers) await removeContainer(project.serverId, n, operationId)
         throw await fail(new Error(`Worker "${proc.name}": ${(error as Error).message}`))
       }
     }
@@ -317,9 +372,7 @@ export async function deploy(
     try {
       await route(project, hostname, upstreamOf(replicasOf(deployment)), operationId)
     } catch (error) {
-      for (const n of containersOf(deployment)) {
-        await removeContainer(project.serverId, n, operationId)
-      }
+      for (const c of placedOf(deployment)) await removeContainer(c.serverId, c.name, operationId)
       throw await fail(error)
     }
   }
@@ -332,7 +385,7 @@ export async function deploy(
     .where('status', 'active')
     .whereNot('id', deployment.id)
   for (const old of previous) {
-    for (const n of containersOf(old)) await removeContainer(old.serverId, n, operationId)
+    for (const c of placedOf(old)) await removeContainer(c.serverId, c.name, operationId)
     old.merge({ status: 'superseded', finishedAt: DateTime.now() })
     await old.save()
   }
@@ -362,7 +415,7 @@ export async function undeploy(
     await applyEdge(project.serverId, operationId)
   }
   for (const d of live) {
-    for (const n of containersOf(d)) await removeContainer(d.serverId, n, operationId)
+    for (const c of placedOf(d)) await removeContainer(c.serverId, c.name, operationId)
     d.merge({ status: 'stopped', finishedAt: DateTime.now() })
     await d.save()
   }
@@ -405,18 +458,46 @@ export async function scaleProduction(project: Project, replicas: number, operat
       'rootadmin.deployment': live.id,
       'rootadmin.environment': 'production',
     }
-    const ports = await allocatePorts(project.serverId, replicas - current.length)
+    // Each new copy goes to the project's server with the fewest copies (M16).
+    const servers = serversOf(project)
+    const addrs = await meshIps(servers.slice(1))
+    const load = new Map(servers.map((id) => [id, 0]))
+    for (const r of current) {
+      const id = r.serverId ?? project.serverId
+      if (load.has(id)) load.set(id, load.get(id)! + 1)
+    }
+    const targets: string[] = []
+    for (let i = current.length; i < replicas; i++) {
+      const id = [...load.entries()]
+        .filter(([sid]) => sid === project.serverId || addrs.has(sid))
+        .sort((a, b) => a[1] - b[1])[0][0]
+      load.set(id, load.get(id)! + 1)
+      targets.push(id)
+    }
+    const others = [...new Set(targets.filter((id) => id !== project.serverId))]
+    const remoteImage = others.length
+      ? await shipImage(build, project.serverId, others, operationId)
+      : undefined
+    const portsBy = new Map<string, number[]>()
+    for (const id of new Set(targets)) {
+      portsBy.set(id, await allocatePorts(id, targets.filter((t) => t === id).length))
+    }
     const taken = new Set(current.map((r) => r.name))
     const added: Replica[] = []
     let n = 2
-    for (const port of ports) {
+    for (const id of targets) {
+      const port = portsBy.get(id)!.shift()!
       while (taken.has(`${live.container}-r${n}`)) n++
-      const r = { name: `${live.container}-r${n}`, port }
+      const name = `${live.container}-r${n}`
+      const r: Replica =
+        id === project.serverId ? { name, port } : { name, port, serverId: id, addr: addrs.get(id) }
       taken.add(r.name)
       try {
-        await runWeb(project, build, r, { env, labels, containerPort, operationId })
+        await runWeb(project, build, r, { env, labels, containerPort, operationId, remoteImage })
       } catch (error) {
-        for (const a of added) await removeContainer(project.serverId, a.name, operationId)
+        for (const a of added) {
+          await removeContainer(a.serverId ?? project.serverId, a.name, operationId)
+        }
         project.replicas = current.length
         await project.save()
         throw new Error(`Copy ${r.name} did not start: ${(error as Error).message}`)
@@ -428,10 +509,24 @@ export async function scaleProduction(project: Project, replicas: number, operat
   }
 
   if (replicas < current.length) {
-    const keep = current.slice(0, replicas)
-    const drop = current.slice(replicas)
+    // Remove from the server with the most copies, newest first; the first copy stays.
+    const keep = [...current]
+    const drop: Replica[] = []
+    while (keep.length > replicas) {
+      const count = new Map<string, number>()
+      for (const r of keep) {
+        const id = r.serverId ?? project.serverId
+        count.set(id, (count.get(id) ?? 0) + 1)
+      }
+      const droppable = new Set(keep.slice(1).map((r) => r.serverId ?? project.serverId))
+      const busiest = [...count.entries()]
+        .filter(([id]) => droppable.has(id))
+        .sort((x, y) => y[1] - x[1])[0][0]
+      const at = keep.findLastIndex((r, i) => i > 0 && (r.serverId ?? project.serverId) === busiest)
+      drop.push(...keep.splice(at, 1))
+    }
     await save(keep) // traffic first, then the containers
-    for (const r of drop) await removeContainer(project.serverId, r.name, operationId)
+    for (const r of drop) await removeContainer(r.serverId ?? project.serverId, r.name, operationId)
     return { replicas, before, live: true, started: 0, stopped: drop.length }
   }
   return { replicas, before, live: true, started: 0, stopped: 0 }

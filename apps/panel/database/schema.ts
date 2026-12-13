@@ -707,7 +707,7 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare autoDeploy: boolean
@@ -731,6 +731,8 @@ export class ProjectSchema extends BaseModel {
   declare memoryMb: number | null
   @column()
   declare name: string
+  @column()
+  declare nodes: string | null
   @column()
   declare previewDomain: string | null
   @column()
@@ -970,7 +972,7 @@ export class ServerSecuritySchema extends BaseModel {
 }
 
 export class ServerSchema extends BaseModel {
-  static $columns = ['agentCertExpiresAt', 'agentCertPin', 'agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['agentCertExpiresAt', 'agentCertPin', 'agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'meshEndpoint', 'meshIp', 'meshJoinedAt', 'meshPort', 'meshPublicKey', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
   $columns = ServerSchema.$columns
   @column.dateTime()
   declare agentCertExpiresAt: DateTime | null
@@ -1002,6 +1004,16 @@ export class ServerSchema extends BaseModel {
   declare kernel: string | null
   @column.dateTime()
   declare lastSeenAt: DateTime | null
+  @column()
+  declare meshEndpoint: string | null
+  @column()
+  declare meshIp: string | null
+  @column.dateTime()
+  declare meshJoinedAt: DateTime | null
+  @column()
+  declare meshPort: number | null
+  @column()
+  declare meshPublicKey: string | null
   @column()
   declare metrics: string | null
   @column()

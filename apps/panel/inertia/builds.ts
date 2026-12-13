@@ -34,6 +34,7 @@ export type ProjectView = {
   memoryMb: number | null
   cpus: number | null
   replicas: number
+  nodes: string[]
   createdAt: string
 }
 

@@ -217,3 +217,17 @@ owner can turn on `enforce`, which stops passwords for everyone but owners.
 refuse server agents that are not on mutual TLS, except to register a client certificate.
 It needs `AGENT_MTLS_PORT`. Agents use `POST /agent/v1/mtls` (`{clientCert}`, PEM) to have
 their certificate pinned or renewed; enrollment can carry `clientCert` too.
+
+## Fleet (M16)
+
+`fleet.mesh.join` (`{serverId, endpoint?}`, admin, `servers:write`, high risk) joins a
+server to the WireGuard mesh; `endpoint` is the public IPv4:UDP port peers reach it on
+(default: the address its agent connects from, port 51888). `fleet.mesh.leave`
+(`{serverId}`) takes it out; refused while it runs the registry or a project's copies.
+`fleet.mesh.status` (`{}`, viewer, `servers:read`) returns each server's peers and last
+handshakes. `fleet.registry.setup` (`{serverId}`, admin, high risk) runs the private
+registry on a mesh server and gives every mesh server a client certificate; run it again to
+move or renew it. `project.servers.set` (`{projectId, serverIds}`, member,
+`projects:write`) sets the extra servers production copies also run on; it needs the
+registry, all servers in the mesh, and no linked add-ons. Changes apply at the next deploy
+or `project.scale`.

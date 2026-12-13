@@ -42,6 +42,11 @@ function time(d: Date): Buffer {
     : tlv(0x18, Buffer.from(iso))
 }
 
+const bool = (v: boolean) => tlv(0x01, Buffer.from([v ? 0xff : 0]))
+const octets = (b: Buffer) => tlv(0x04, b)
+const extension = (id: string, critical: boolean, value: Buffer) =>
+  seq(oid(id), ...(critical ? [bool(true)] : []), octets(value))
+
 const commonName = (cn: string) =>
   seq(tlv(0x31, seq(oid('2.5.4.3'), tlv(0x0c, Buffer.from(cn, 'utf8')))))
 
@@ -71,6 +76,66 @@ export function selfSignedCert(opts: {
     opts.publicKey.export({ type: 'spki', format: 'der' })
   )
   const sig = sign('sha256', tbs, { key: opts.privateKey, dsaEncoding: 'der' })
+  const der = seq(tbs, ECDSA_SHA256, tlv(0x03, Buffer.from([0]), sig))
+  const b64 = der.toString('base64').replace(/(.{64})/g, '$1\n')
+  return `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`
+}
+
+export interface IssueOptions {
+  /** The public key to certify, as SPKI DER. */
+  publicKey: Buffer
+  commonName: string
+  days: number
+  /** Signs the certificate. Without issuer, it is self-signed by signingKey. */
+  signingKey: KeyObject
+  issuer?: { commonName: string }
+  ca?: boolean
+  /** serverAuth, clientAuth, or neither. */
+  usage?: 'server' | 'client'
+  /** IPv4 addresses for subjectAltName (servers are reached by IP on the mesh). */
+  ips?: string[]
+  now?: Date
+}
+
+/**
+ * A certificate with the X.509 v3 extensions Go's TLS needs to verify a chain:
+ * basic constraints, key usage, extended key usage and IP subject names.
+ * Used for the private registry's small CA (M16 part 2).
+ */
+export function issueCert(o: IssueOptions): string {
+  const now = o.now ?? new Date()
+  const from = new Date(now.getTime() - 5 * 60_000)
+  const to = new Date(now.getTime() + o.days * 86_400_000)
+  const serial = randomBytes(16)
+  serial[0] &= 0x7f
+  const exts: Buffer[] = [
+    extension('2.5.29.19', true, o.ca ? seq(bool(true)) : seq()),
+    // digitalSignature, plus keyCertSign and cRLSign for a CA
+    extension(
+      '2.5.29.15',
+      true,
+      o.ca ? tlv(0x03, Buffer.from([1, 0x86])) : tlv(0x03, Buffer.from([7, 0x80]))
+    ),
+  ]
+  if (o.usage) {
+    const id = o.usage === 'server' ? '1.3.6.1.5.5.7.3.1' : '1.3.6.1.5.5.7.3.2'
+    exts.push(extension('2.5.29.37', false, seq(oid(id))))
+  }
+  if (o.ips?.length) {
+    const names = o.ips.map((ip) => tlv(0x87, Buffer.from(ip.split('.').map(Number))))
+    exts.push(extension('2.5.29.17', false, seq(...names)))
+  }
+  const tbs = seq(
+    tlv(0xa0, positiveInt(Buffer.from([2]))),
+    positiveInt(serial),
+    ECDSA_SHA256,
+    commonName(o.issuer?.commonName ?? o.commonName),
+    seq(time(from), time(to)),
+    commonName(o.commonName),
+    o.publicKey,
+    tlv(0xa3, seq(...exts))
+  )
+  const sig = sign('sha256', tbs, { key: o.signingKey, dsaEncoding: 'der' })
   const der = seq(tbs, ECDSA_SHA256, tlv(0x03, Buffer.from([0]), sig))
   const b64 = der.toString('base64').replace(/(.{64})/g, '$1\n')
   return `-----BEGIN CERTIFICATE-----\n${b64}\n-----END CERTIFICATE-----\n`

@@ -124,3 +124,21 @@ func TestFirewallNeedsOptIn(t *testing.T) {
 		t.Fatal("unknown arguments must be refused")
 	}
 }
+
+func TestFleetJobsNeedOptIn(t *testing.T) {
+	r, _ := runner()
+	for _, kind := range []string{"mesh.init", "mesh.apply", "fleet.key", "registry.run", "image.pull"} {
+		if _, err := r.Run(context.Background(), Job{Kind: kind, Args: []byte(`{}`)}); err == nil || !strings.Contains(err.Error(), "fleet.enabled") {
+			t.Fatalf("%s: err = %v", kind, err)
+		}
+	}
+	// A fleet server without builds runs only copies published on its mesh address.
+	r.Config.Fleet = &config.Fleet{Enabled: true}
+	run := []byte(`{"name":"ra-shop-prod-1","image":"rootadmin/shop:1","port":20000,"containerPort":3000}`)
+	if _, err := r.Run(context.Background(), Job{Kind: "container.run", Args: run}); err == nil || !strings.Contains(err.Error(), "builds.enabled") {
+		t.Fatalf("a loopback container needs builds.enabled: %v", err)
+	}
+	if _, err := r.Run(context.Background(), Job{Kind: "build.run", Args: []byte(`{}`)}); err == nil {
+		t.Fatal("fleet alone must not allow builds")
+	}
+}

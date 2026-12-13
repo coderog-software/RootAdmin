@@ -37,6 +37,11 @@ const props = defineProps<{
   addons: { id: string; name: string; kind: string; status: string; variables: string[] }[]
   webhook: { url: string; secret: string | null }
   catalog: CatalogEntry[]
+  fleet: {
+    ready: boolean
+    servers: { id: string; name: string; meshIp: string | null }[]
+    hasAddons: boolean
+  }
 }>()
 
 const can = (name: string) => props.catalog.some((c) => c.name === name)
@@ -84,6 +89,15 @@ function saveSettings() {
 const scale = ref(String(props.project.replicas))
 function applyScale() {
   op('project.scale', { projectId: props.project.id, replicas: Number(scale.value) })
+}
+
+// Extra servers production copies also run on, across the mesh (M16).
+const nodes = ref<string[]>([...props.project.nodes])
+const nodesChanged = computed(
+  () => [...nodes.value].sort().join() !== [...props.project.nodes].sort().join()
+)
+function applyNodes() {
+  op('project.servers.set', { serverIds: nodes.value })
 }
 
 const newProc = reactive({ name: '', command: '' })
@@ -351,9 +365,10 @@ function addVar() {
         <CrCard title="Scaling">
           <form class="cr-card__section cr-stack" @submit.prevent="applyScale">
             <p class="cr-text-secondary cr-text-sm" style="margin: 0">
-              Production runs this many copies of the web container on the project's server. The
-              edge spreads requests over them and skips a copy that fails its health check. Changing
-              it applies to the live deployment right away. Previews run one copy.
+              Production runs this many copies of the web container, on the project's server and any
+              servers ticked below. The edge spreads requests over them and skips a copy that fails
+              its health check. Changing it applies to the live deployment right away. Previews run
+              one copy.
             </p>
             <div class="cr-field">
               <label class="cr-field__label" for="set-replicas">Copies</label>
@@ -376,6 +391,44 @@ function addVar() {
               <CrButton type="submit" :disabled="Number(scale) === project.replicas && !!production"
                 >Scale</CrButton
               >
+            </div>
+          </form>
+          <form
+            v-if="fleet.servers.length || project.nodes.length"
+            class="cr-card__section cr-stack"
+            @submit.prevent="applyNodes"
+          >
+            <div class="cr-field">
+              <span class="cr-field__label">Also run on</span>
+              <label v-for="s in fleet.servers" :key="s.id" class="cr-check">
+                <input
+                  v-model="nodes"
+                  type="checkbox"
+                  :value="s.id"
+                  :disabled="!can('project.servers.set') || !fleet.ready || fleet.hasAddons"
+                />
+                <span
+                  >{{ s.name }} <span class="cr-mono cr-text-secondary">{{ s.meshIp }}</span></span
+                >
+              </label>
+              <div class="cr-field__help">
+                <template v-if="fleet.hasAddons"
+                  >This project uses add-ons, which only its own server reaches, so it stays on one
+                  server.</template
+                >
+                <template v-else-if="!fleet.ready"
+                  >Join this project's server to the mesh and set up the registry on the Servers
+                  page first.</template
+                >
+                <template v-else
+                  >Copies are spread over {{ project.serverName }} and the servers ticked here. They
+                  pull the image from the private registry and the edge reaches them over the mesh.
+                  Applies on the next deploy or scale.</template
+                >
+              </div>
+            </div>
+            <div v-if="can('project.servers.set')">
+              <CrButton type="submit" :disabled="!nodesChanged">Save servers</CrButton>
             </div>
           </form>
         </CrCard>

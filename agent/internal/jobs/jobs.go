@@ -23,6 +23,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
+	"github.com/coderog-software/rootadmin/agent/internal/fleet"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
 )
 
@@ -56,6 +57,8 @@ type Runner struct {
 	Shield *edge.Shield
 	// Security reads the security posture and applies firewall rules (M15).
 	Security *security.Scanner
+	// Fleet joins the WireGuard mesh and the private registry (M16).
+	Fleet *fleet.Manager
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -69,6 +72,8 @@ const BuildTimeout = 30 * time.Minute
 var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_admin_url in agent.json")
 
 var errFirewallOff = errors.New("firewall management is not enabled on this agent; set firewall.enabled in agent.json")
+
+var errFleetOff = errors.New("multi-server projects are not enabled on this agent; set fleet.enabled in agent.json")
 
 var errBuildsOff = errors.New("builds and deploys are not enabled on this agent; set builds.enabled in agent.json")
 
@@ -94,15 +99,23 @@ func strictJSON(raw json.RawMessage, v any) error {
 
 // NewRunner uses the real system.
 func NewRunner(cfg *config.Config) *Runner {
+	fl := &fleet.Manager{
+		Exec:     fleet.Exec(systemExec),
+		Dir:      filepath.Join(cfg.DataDir, "fleet"),
+		CertsDir: "/etc/docker/certs.d",
+		Dial:     container.TCPDial,
+	}
 	return &Runner{
+		Fleet:   fl,
 		Config:  cfg,
 		Exec:    systemExec,
 		Now:     time.Now,
 		Builder: &build.Builder{WorkDir: cfg.BuildDir(), Run: build.SystemStream},
 		Containers: &container.Manager{
-			Exec:   container.Exec(systemExec),
-			EnvDir: filepath.Join(cfg.DataDir, "env"),
-			Dial:   container.TCPDial,
+			Exec:        container.Exec(systemExec),
+			EnvDir:      filepath.Join(cfg.DataDir, "env"),
+			Dial:        container.TCPDial,
+			MeshAddress: fl.Address,
 		},
 		Addons: &addon.Manager{
 			Exec: container.Exec(systemExec),
@@ -200,12 +213,14 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		return res, nil
 
 	case "container.run":
-		if !r.Config.BuildsEnabled() {
-			return nil, errBuildsOff
-		}
 		var a container.RunArgs
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
+		}
+		// A fleet server without builds may still run copies for a project
+		// on another server (M16): only on its mesh address.
+		if !r.Config.BuildsEnabled() && !(r.Config.FleetEnabled() && a.BindIP != "") {
+			return nil, errBuildsOff
 		}
 		log := r.openLog(j.ID)
 		defer log.Close()
@@ -236,7 +251,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		return res, nil
 
 	case "container.remove":
-		if !r.Config.BuildsEnabled() {
+		if !r.Config.BuildsEnabled() && !r.Config.FleetEnabled() {
 			return nil, errBuildsOff
 		}
 		var a struct {
@@ -347,6 +362,13 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		return r.Security.Apply(ctx, a.Rules)
 
+	case "mesh.init", "mesh.apply", "mesh.status", "fleet.key", "registry.trust",
+		"registry.run", "image.push", "image.pull":
+		if !r.Config.FleetEnabled() {
+			return nil, errFleetOff
+		}
+		return r.runFleet(ctx, j)
+
 	case "edge.status":
 		if r.Config.Edge == nil {
 			return nil, errEdgeOff
@@ -393,4 +415,63 @@ func systemExec(ctx context.Context, name string, args ...string) (string, int, 
 		return string(out), -1, err
 	}
 	return string(out), cmd.ProcessState.ExitCode(), err
+}
+
+// runFleet handles the multi-server jobs (M16 part 2).
+func (r *Runner) runFleet(ctx context.Context, j Job) (any, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	switch j.Kind {
+	case "mesh.init":
+		var a fleet.InitArgs
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		return r.Fleet.MeshInit(ctx, a)
+	case "mesh.apply":
+		var a struct {
+			Peers []fleet.Peer `json:"peers"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		return r.Fleet.MeshApply(ctx, a.Peers)
+	case "mesh.status":
+		return r.Fleet.MeshStatus(ctx, r.Now())
+	case "fleet.key":
+		var a struct {
+			Name string `json:"name"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		return r.Fleet.PublicKey(a.Name)
+	case "registry.trust":
+		var a fleet.TrustArgs
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		return r.Fleet.RegistryTrust(a)
+	case "registry.run":
+		var a fleet.RunArgs
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		return r.Fleet.RegistryRun(ctx, a)
+	case "image.push", "image.pull":
+		var a struct {
+			Image  string `json:"image"`
+			Target string `json:"target,omitempty"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		if j.Kind == "image.push" {
+			return r.Fleet.Push(ctx, a.Image, a.Target, log)
+		}
+		return r.Fleet.Pull(ctx, a.Image, log)
+	}
+	return nil, fmt.Errorf("unknown job kind %q", j.Kind)
 }

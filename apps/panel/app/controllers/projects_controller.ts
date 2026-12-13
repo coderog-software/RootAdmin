@@ -4,6 +4,7 @@ import Build from '#models/build'
 import { connectionEnv } from '#services/addons'
 import Deployment from '#models/deployment'
 import { replicasOf } from '#services/deploys'
+import { meshServers, nodesOf, registryState } from '#services/fleet'
 import EnvVar from '#models/env_var'
 import { referencesIn } from '#services/vault'
 import { buildToScan, scanOf } from '#services/vuln_scan'
@@ -61,6 +62,7 @@ function presentProject(p: Project, serverName: string) {
     healthPath: p.healthPath,
     memoryMb: p.memoryMb,
     replicas: p.replicas,
+    nodes: nodesOf(p),
     cpus: p.cpus === null ? null : Number(p.cpus),
     createdAt: p.createdAt.toISO()!,
   }
@@ -153,6 +155,7 @@ export default class ProjectsController {
       'project.undeploy',
       'project.configure',
       'project.scale',
+      'project.servers.set',
       'project.env.set',
       'project.scan',
       'project.env.unset',
@@ -180,7 +183,17 @@ export default class ProjectsController {
     const canWrite = catalog.length > 0
     const watched = await buildToScan(project.id)
     const scan = watched ? scanOf(watched) : null
+    // Other mesh servers copies can run on (M16), once the registry is ready.
+    const mesh = await meshServers()
+    const registry = await registryState()
     return ctx.inertia.render('projects/show', {
+      fleet: {
+        ready: !!registry?.host && mesh.some((s) => s.id === project.serverId),
+        servers: mesh
+          .filter((s) => s.id !== project.serverId)
+          .map((s) => ({ id: s.id, name: s.name, meshIp: s.meshIp })),
+        hasAddons: links.length > 0,
+      },
       // Known vulnerabilities in the build live in production (M15).
       vulnerabilities: watched
         ? {
