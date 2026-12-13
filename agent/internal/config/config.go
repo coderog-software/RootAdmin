@@ -28,7 +28,18 @@ type Config struct {
 	Edge *Edge `json:"edge,omitempty"`
 	// Builds lets the panel clone repos and run docker build here. Off when absent.
 	Builds *Builds `json:"builds,omitempty"`
+	// Firewall lets the panel manage ufw rules here (module M15). Off when absent.
+	// SSH stays open whatever the panel asks.
+	Firewall *Firewall `json:"firewall,omitempty"`
 }
+
+// Firewall configures panel-managed ufw rules.
+type Firewall struct {
+	Enabled bool `json:"enabled"`
+}
+
+// FirewallEnabled reports whether the panel may change firewall rules here.
+func (c *Config) FirewallEnabled() bool { return c.Firewall != nil && c.Firewall.Enabled }
 
 // Builds configures Git and Docker builds on this server (module M7).
 type Builds struct {

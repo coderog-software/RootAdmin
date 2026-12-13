@@ -853,6 +853,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
     }
   }
+  'security.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/security'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'

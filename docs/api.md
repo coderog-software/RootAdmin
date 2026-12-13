@@ -166,3 +166,12 @@ turns one tool on, approving it exactly as it is described now. `mcp.tool.call`
 `{server, tool, text, structured?}`. A tool whose description or input changed since it
 was turned on is refused until an admin approves it again. Over MCP, `list_outside_tools`
 lists what may be called.
+
+## Security centre (M15)
+
+`server.security.scan` (`{serverId}`, member, `servers:read`) asks the agent for SSH
+settings and logins, waiting package updates and the firewall state, and returns
+`{score, critical, warnings, findings}`. New critical findings raise the alert event
+`security.issue`. `server.firewall.set` (`{serverId, rules: [{port, proto: "tcp" | "udp",
+from: "any" | IP | CIDR, action: "allow" | "deny"}]}`, admin, `servers:write`, high risk)
+replaces the ufw rules RootAdmin manages and turns the firewall on; SSH always stays open.

@@ -122,3 +122,7 @@ reports within 3 working days.
   Tools start off; an admin approves each one, and a tool that changes afterwards is
   blocked until approved again. Every call is a high-risk operation, so agents wait for
   approval by default. Tool output is treated as untrusted data. See ADR 0019.
+- Security scans (module M15) only read the server. Firewall management is off unless
+  the agent's own config turns it on; the agent then only changes rules it tagged, always
+  keeps every SSH port open (added before anything is removed) and refuses rules that
+  would deny SSH from everywhere. See ADR 0020.

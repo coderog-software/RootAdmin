@@ -24,6 +24,8 @@ export const jobKinds = [
   'backup.restore',
   'backup.delete',
   'backup.test',
+  'security.scan',
+  'firewall.apply',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

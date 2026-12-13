@@ -11,5 +11,6 @@ import '#app/operations/copilot'
 import '#app/operations/agents'
 import '#app/operations/runbooks'
 import '#app/operations/outside_tools'
+import '#app/operations/security'
 
 export { operations, describe } from '#app/operations/registry'

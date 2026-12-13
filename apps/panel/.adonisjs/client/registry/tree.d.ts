@@ -122,6 +122,9 @@ export interface ApiDefinition {
   mcpServers: {
     index: typeof routes['mcp_servers.index']
   }
+  security: {
+    index: typeof routes['security.index']
+  }
   api: {
     me: typeof routes['api.me']
     operations: {

@@ -25,6 +25,11 @@ export const ALERT_EVENTS = {
   'deploy.failed': { label: 'A deploy fails', stateful: false, threshold: false },
   'cron.failed': { label: 'A cron job fails', stateful: false, threshold: false },
   'backup.failed': { label: 'A backup fails', stateful: false, threshold: false },
+  'security.issue': {
+    label: 'A security scan finds a new critical issue',
+    stateful: false,
+    threshold: false,
+  },
 } as const
 
 export type AlertEventName = keyof typeof ALERT_EVENTS
