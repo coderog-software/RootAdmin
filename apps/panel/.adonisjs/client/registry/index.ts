@@ -122,6 +122,12 @@ const routes = {
     tokens: [[0,"secrets"]],
     types: placeholder as Registry['secrets.index']['types'],
   },
+  'security.build': {
+    methods: ["GET","HEAD"],
+    pattern: '/security/builds/:id',
+    tokens: [[0,"security"],[0,"builds"],[1,"id"]],
+    types: placeholder as Registry['security.build']['types'],
+  },
   'databases.show': {
     methods: ["GET","HEAD"],
     pattern: '/databases/:id',

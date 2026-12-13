@@ -135,3 +135,8 @@ reports within 3 working days.
   API, MCP or copilot tool returns them. They are filled into a container's environment
   only at deploy time, and masked in runtime logs and in logs sent to the copilot. Keep
   the vault key with your backups. See ADR 0022.
+- Dependency and image checks (module M15) never run anything from a repository or an
+  image: the agent reads lockfiles and the image's package database (the image is created
+  stopped, without network, and removed). The panel sends only package names, versions and
+  ecosystems to OSV.dev (or `OSV_API_URL`), and automatic checks are off until an admin
+  turns them on. See ADR 0023.

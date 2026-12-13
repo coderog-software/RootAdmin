@@ -5,6 +5,7 @@ import { connectionEnv } from '#services/addons'
 import Deployment from '#models/deployment'
 import EnvVar from '#models/env_var'
 import { referencesIn } from '#services/vault'
+import { buildToScan, scanOf } from '#services/vuln_scan'
 import CronJob from '#models/cron_job'
 import Process from '#models/process'
 import { nextRun } from '#services/cron'
@@ -149,6 +150,7 @@ export default class ProjectsController {
       'project.undeploy',
       'project.configure',
       'project.env.set',
+      'project.scan',
       'project.env.unset',
       'project.process.set',
       'project.process.remove',
@@ -172,7 +174,19 @@ export default class ProjectsController {
     )
     // Only people who may change the project see the webhook secret.
     const canWrite = catalog.length > 0
+    const watched = await buildToScan(project.id)
+    const scan = watched ? scanOf(watched) : null
     return ctx.inertia.render('projects/show', {
+      // Known vulnerabilities in the build live in production (M15).
+      vulnerabilities: watched
+        ? {
+            buildId: watched.id,
+            buildNumber: watched.number,
+            hasInventory: !!watched.inventory,
+            scannedAt: scan?.scannedAt ?? null,
+            counts: scan?.counts ?? null,
+          }
+        : null,
       project: presentProject(project, server?.name ?? 'Unknown'),
       builds: builds.map(presentBuild),
       deployments: deployments.map((d) => presentDeployment(d, numbers.get(d.buildId) ?? null)),

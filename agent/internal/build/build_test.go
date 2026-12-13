@@ -155,7 +155,12 @@ func TestBuildGeneratesDockerfileAndHidesToken(t *testing.T) {
 	if strings.Contains(log.String(), "s3cret-token") {
 		t.Error("token must be redacted from the log")
 	}
-	docker := calls[len(calls)-1]
+	var docker call
+	for _, c := range calls {
+		if c.name == "docker" && c.args[0] == "build" {
+			docker = c
+		}
+	}
 	joined := strings.Join(docker.args, " ")
 	if docker.name != "docker" || !strings.Contains(joined, "--tag rootadmin/web:1 --tag rootadmin/web:0123456789ab") ||
 		!strings.Contains(joined, ".rootadmin.Dockerfile") {
@@ -196,5 +201,42 @@ func TestLaravelDockerfile(t *testing.T) {
 		if !strings.Contains(p.Dockerfile, want) {
 			t.Errorf("Dockerfile missing %q:\n%s", want, p.Dockerfile)
 		}
+	}
+}
+
+func TestBuildReportsInventory(t *testing.T) {
+	var calls []call
+	b := &Builder{WorkDir: t.TempDir(), Run: fakeStream(map[string]string{
+		"package.json":      `{"name":"web","scripts":{"start":"node server.js"}}`,
+		"package-lock.json": `{"lockfileVersion":3,"packages":{"":{},"node_modules/lodash":{"version":"4.17.20"}}}`,
+	}, &calls)}
+	var log bytes.Buffer
+	res, err := b.Build(context.Background(), good(), &log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := res.Inventory
+	if inv == nil || len(inv.App) != 1 || inv.App[0] != [3]string{"npm", "lodash", "4.17.20"} || inv.Lockfiles[0] != "package-lock.json" {
+		t.Fatalf("inventory = %+v", inv)
+	}
+	// The image is opened without running it, and the container is removed.
+	var created, removed bool
+	for _, c := range calls {
+		j := strings.Join(c.args, " ")
+		if c.name == "docker" && strings.HasPrefix(j, "create --name rootadmin-inventory-") && strings.Contains(j, "--network none") {
+			created = true
+		}
+		if c.name == "docker" && strings.HasPrefix(j, "rm --force rootadmin-inventory-") {
+			removed = true
+		}
+		if c.name == "docker" && (c.args[0] == "run" || c.args[0] == "start") {
+			t.Errorf("image must never run: %v", c.args)
+		}
+	}
+	if !created || !removed {
+		t.Errorf("created=%v removed=%v", created, removed)
+	}
+	if !strings.Contains(log.String(), "Listed 1 app packages from 1 lockfiles") {
+		t.Errorf("log = %s", log.String())
 	}
 }

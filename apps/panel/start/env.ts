@@ -46,6 +46,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   // derived from APP_KEY. Set it to keep secrets apart from session cookies.
   VAULT_KEY: Env.schema.secret.optional(),
 
+  // Vulnerability checks (M15): OSV API, or a mirror of it.
+  OSV_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),
 })

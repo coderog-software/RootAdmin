@@ -16,6 +16,7 @@ import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
 import { presentOperation } from '#app/operations/present'
 import { listSecrets } from '#app/operations/secrets'
+import { buildToScan, scanOf } from '#services/vuln_scan'
 import type { OperationDefinition } from '#app/operations/registry'
 import { history } from '#services/metrics'
 import type { Actor } from '#services/actor'
@@ -144,6 +145,38 @@ const tools: Tool[] = [
     inputSchema: obj({ projectId: idProp('Project (optional)') }),
     async run(input) {
       return listSecrets(input.projectId ? id(input, 'projectId') : null)
+    },
+  },
+  {
+    name: 'list_vulnerabilities',
+    description:
+      'Known vulnerabilities in the build of a project that is live in production (or its latest build): counts by severity and the most severe findings with the version that fixes them. Propose project.scan to check again.',
+    inputSchema: obj({ projectId: idProp('Project') }, ['projectId']),
+    async run(input) {
+      const build = await buildToScan(id(input, 'projectId'))
+      if (!build) return 'This project has no successful build yet.'
+      const scan = scanOf(build)
+      if (!scan) {
+        return build.inventory
+          ? `Build #${build.number} has not been checked yet.`
+          : `Build #${build.number} has no package list; it needs a new build.`
+      }
+      return {
+        build: build.number,
+        scannedAt: scan.scannedAt,
+        packages: scan.packages,
+        os: scan.os,
+        counts: scan.counts,
+        findings: scan.findings.slice(0, 25).map((f) => ({
+          id: f.id,
+          aliases: f.aliases,
+          severity: f.severity,
+          package: `${f.name}@${f.version}`,
+          layer: f.layer,
+          fixedIn: f.fixed,
+          summary: f.summary,
+        })),
+      }
     },
   },
   {

@@ -30,6 +30,11 @@ export const ALERT_EVENTS = {
     stateful: false,
     threshold: false,
   },
+  'security.vulnerable': {
+    label: 'A deployed build has new critical or high vulnerabilities',
+    stateful: false,
+    threshold: false,
+  },
 } as const
 
 export type AlertEventName = keyof typeof ALERT_EVENTS
