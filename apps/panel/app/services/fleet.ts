@@ -45,9 +45,11 @@ interface RegistryState {
   setUpAt: string | null
 }
 
-/** Servers in the mesh, in join order. */
+/** Servers in the mesh, by mesh address (a stable order: join times can tie). */
 export async function meshServers() {
-  return Server.query().whereNotNull('mesh_joined_at').orderBy('mesh_joined_at').orderBy('id')
+  const rows = await Server.query().whereNotNull('mesh_joined_at')
+  const n = (s: Server) => Number(s.meshIp?.split('.').at(-1) ?? 0)
+  return rows.sort((x, y) => n(x) - n(y))
 }
 
 /** Lowest free mesh address. */
