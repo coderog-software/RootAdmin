@@ -49,6 +49,12 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Vulnerability checks (M15): OSV API, or a mirror of it.
   OSV_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
 
+  // Agent mutual TLS (M15): a second listener only for server agents. Off when unset.
+  // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port).
+  AGENT_MTLS_PORT: Env.schema.number.optional(),
+  AGENT_MTLS_HOST: Env.schema.string.optional({ format: 'host' }),
+  AGENT_MTLS_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+
   // Rate limiting (memory for a single node; database when running several)
   LIMITER_STORE: Env.schema.enum(['memory', 'database'] as const),
 })

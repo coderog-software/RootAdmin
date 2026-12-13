@@ -1126,6 +1126,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['heartbeat']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'agent.mtls': {
+    methods: ["POST"]
+    pattern: '/agent/v1/mtls'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').mtlsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').mtlsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'agent.jobs': {
     methods: ["GET","HEAD"]
     pattern: '/agent/v1/jobs'

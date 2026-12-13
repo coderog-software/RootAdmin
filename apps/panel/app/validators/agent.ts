@@ -15,10 +15,16 @@ const facts = vine
   })
   .optional()
 
+const clientCert = vine.string().trim().maxLength(8192)
+
 export const enrollValidator = vine.create({
   code: vine.string().trim().maxLength(100),
   facts,
+  /** PEM of the agent's self-signed client certificate (M15 part 6). */
+  clientCert: clientCert.clone().optional(),
 })
+
+export const mtlsValidator = vine.create({ clientCert })
 
 export const heartbeatValidator = vine.create({
   facts,

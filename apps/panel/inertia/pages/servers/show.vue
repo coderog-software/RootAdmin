@@ -273,6 +273,14 @@ onBeforeUnmount(() => clearInterval(timer))
                 <span class="cr-kv__key">Agent</span><span>{{ s.agentVersion ?? '—' }}</span>
               </div>
               <div class="cr-kv">
+                <span class="cr-kv__key">Connection</span
+                ><span
+                  ><CrBadge :tone="s.mtls ? 'success' : 'warning'">{{
+                    s.mtls ? 'Mutual TLS' : 'Token only'
+                  }}</CrBadge></span
+                >
+              </div>
+              <div class="cr-kv">
                 <span class="cr-kv__key">Connects from</span
                 ><span class="cr-mono">{{ s.remoteIp ?? '—' }}</span>
               </div>

@@ -966,8 +966,12 @@ export class ServerSecuritySchema extends BaseModel {
 }
 
 export class ServerSchema extends BaseModel {
-  static $columns = ['agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['agentCertExpiresAt', 'agentCertPin', 'agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
   $columns = ServerSchema.$columns
+  @column.dateTime()
+  declare agentCertExpiresAt: DateTime | null
+  @column()
+  declare agentCertPin: string | null
   @column()
   declare agentVersion: string | null
   @column()

@@ -28,6 +28,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
+	"github.com/coderog-software/rootadmin/agent/internal/mtls"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
 )
@@ -81,11 +82,18 @@ func run(log *slog.Logger, args []string) error {
 	log.Info("agent started", "version", version, "panel", cfg.ControlPlaneURL,
 		"server", creds.ServerID, "allowed_services", cfg.AllowedServices)
 	runner := jobs.NewRunner(cfg)
+	c := client.New(cfg.ControlPlaneURL, creds.Token, version)
+	tlsm := &mtls.Manager{Config: cfg, Creds: creds, Client: c, Log: log}
+	if err := tlsm.Start(); err != nil {
+		return err
+	}
+	log.Info("connection", "mutual_tls", c.MutualTLS(), "url", c.BaseURL())
 	a := &agent.Agent{
-		Client:  client.New(cfg.ControlPlaneURL, creds.Token, version),
-		Runner:  runner,
-		Log:     log,
-		Version: version,
+		Client:         c,
+		Runner:         runner,
+		Log:            log,
+		Version:        version,
+		AfterHeartbeat: tlsm.AfterHeartbeat,
 	}
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats
@@ -145,17 +153,29 @@ func enroll(log *slog.Logger, args []string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	res, err := client.New(cfg.ControlPlaneURL, "", version).Enroll(ctx, *code, sysinfo.CollectFacts(version))
+	// A fresh key for mutual TLS; the panel pins it if its listener is on.
+	certPEM, keyPEM, err := mtls.NewIdentity("rootadmin-agent", time.Now())
+	if err != nil {
+		return err
+	}
+	res, err := client.New(cfg.ControlPlaneURL, "", version).Enroll(ctx, *code, sysinfo.CollectFacts(version), string(certPEM))
 	if err != nil {
 		return err
 	}
 	if err := cfg.Save(*cfgPath); err != nil {
 		return fmt.Errorf("save config: %w", err)
 	}
-	if err := cfg.SaveCredentials(&config.Credentials{ServerID: res.ServerID, Token: res.Token}); err != nil {
+	creds := &config.Credentials{ServerID: res.ServerID, Token: res.Token}
+	if res.MTLS != nil {
+		if err := mtls.Save(cfg.DataDir, certPEM, keyPEM); err != nil {
+			return fmt.Errorf("save client certificate: %w", err)
+		}
+		creds.MTLSURL, creds.PanelPin = res.MTLS.URL, res.MTLS.Pin
+	}
+	if err := cfg.SaveCredentials(creds); err != nil {
 		return fmt.Errorf("save credentials: %w", err)
 	}
-	log.Info("enrolled", "server", res.Name, "id", res.ServerID, "config", *cfgPath)
+	log.Info("enrolled", "server", res.Name, "id", res.ServerID, "config", *cfgPath, "mutual_tls", res.MTLS != nil)
 	fmt.Printf("Enrolled as %q. Start the agent with: rootadmin-agent run --config %s\n", res.Name, *cfgPath)
 	return nil
 }

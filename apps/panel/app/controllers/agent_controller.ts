@@ -6,8 +6,10 @@ import {
   enrollValidator,
   heartbeatValidator,
   jobResultValidator,
+  mtlsValidator,
   trafficValidator,
 } from '#validators/agent'
+import { mtlsOffer, parseClientCert } from '#services/agent_tls'
 import { ingest } from '#services/traffic'
 import { recordSample } from '#services/metrics'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -57,14 +59,26 @@ const MAX_LOG_CHUNK = 64 * 1024
 export default class AgentController {
   /** POST /agent/v1/enroll: trade a one-time code for a long-lived agent credential. */
   async enroll({ request, response }: HttpContext) {
-    const { code, facts } = await request.validateUsing(enrollValidator)
+    const { code, facts, clientCert } = await request.validateUsing(enrollValidator)
     const server = await Server.findByEnrollCode(code)
     if (!server) return response.unauthorized({ error: 'Enrollment code is invalid or expired' })
+    const offer = await mtlsOffer()
+    let cert = null
+    if (offer && clientCert) {
+      try {
+        cert = parseClientCert(clientCert)
+      } catch (error) {
+        return response.unprocessableEntity({ error: (error as Error).message })
+      }
+    }
 
     const token = server.issueAgentToken()
     server.enrollCodeHash = null
     server.enrollExpiresAt = null
     server.enrolledAt = DateTime.now()
+    // A new enrollment replaces the old identity, certificate included.
+    server.agentCertPin = cert?.pin ?? null
+    server.agentCertExpiresAt = cert ? DateTime.fromJSDate(cert.expiresAt) : null
     applyFacts(server, facts, request.ip())
     await server.save()
     await AuditLog.record({
@@ -72,9 +86,45 @@ export default class AgentController {
       action: 'server.enrolled',
       outcome: 'success',
       target: `server:${server.id}`,
-      meta: { hostname: server.hostname, agentVersion: server.agentVersion },
+      meta: { hostname: server.hostname, agentVersion: server.agentVersion, mtls: Boolean(cert) },
     })
-    return { serverId: server.id, name: server.name, token, heartbeatSeconds: HEARTBEAT_SECONDS }
+    return {
+      serverId: server.id,
+      name: server.name,
+      token,
+      heartbeatSeconds: HEARTBEAT_SECONDS,
+      // Only offered when the agent sent a certificate that is now pinned.
+      ...(cert ? { mtls: offer } : {}),
+    }
+  }
+
+  /**
+   * POST /agent/v1/mtls: pin (or renew) this server's client certificate.
+   * The first time it may come over the bearer credential alone; after that
+   * only over mutual TLS with the current certificate (the middleware checks).
+   */
+  async mtls({ request, response, server }: HttpContext) {
+    const offer = await mtlsOffer()
+    if (!offer) return response.notFound({ error: 'Mutual TLS is not turned on in this panel' })
+    const { clientCert } = await request.validateUsing(mtlsValidator)
+    let cert
+    try {
+      cert = parseClientCert(clientCert)
+    } catch (error) {
+      return response.unprocessableEntity({ error: (error as Error).message })
+    }
+    const first = !server!.agentCertPin
+    server!.agentCertPin = cert.pin
+    server!.agentCertExpiresAt = DateTime.fromJSDate(cert.expiresAt)
+    await server!.save()
+    await AuditLog.record({
+      actor: serverActor(server!, request.ip()),
+      action: first ? 'server.agent_cert_pinned' : 'server.agent_cert_renewed',
+      outcome: 'success',
+      target: `server:${server!.id}`,
+      meta: { expiresAt: cert.expiresAt.toISOString() },
+    })
+    return { mtls: offer }
   }
 
   /** POST /agent/v1/heartbeat: facts and metrics in, settings out. */
@@ -85,7 +135,9 @@ export default class AgentController {
     if (metrics) server!.metrics = JSON.stringify({ ...metrics, containers: undefined })
     await server!.save()
     if (metrics) await recordSample(server!, metrics)
-    return { heartbeatSeconds: HEARTBEAT_SECONDS }
+    // Tells token-only agents that they can (and should) switch to mutual TLS.
+    const offer = await mtlsOffer()
+    return { heartbeatSeconds: HEARTBEAT_SECONDS, ...(offer ? { mtls: offer } : {}) }
   }
 
   /** POST /agent/v1/traffic: per-minute request stats from the edge's access log. */

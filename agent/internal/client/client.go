@@ -5,7 +5,10 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +16,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
@@ -27,10 +31,17 @@ var ErrUnauthorized = errors.New("the panel rejected this agent's credential; en
 
 // Client is a small JSON client for the agent API.
 type Client struct {
-	BaseURL   string
 	Token     string
 	UserAgent string
-	HTTP      *http.Client
+	// conn is swapped as a whole when the agent switches to mutual TLS, so
+	// requests already running keep the connection they started with.
+	conn atomic.Pointer[conn]
+}
+
+type conn struct {
+	base   string
+	http   *http.Client
+	mutual bool
 }
 
 // New returns a client with safe defaults: TLS 1.2+, no proxies from the
@@ -38,14 +49,72 @@ type Client struct {
 func New(baseURL, token, version string) *Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	return &Client{
-		BaseURL:   strings.TrimRight(baseURL, "/"),
-		Token:     token,
-		UserAgent: "rootadmin-agent/" + version,
-		// Long enough for the 25-second job long-poll.
-		HTTP: &http.Client{Transport: tr, Timeout: 40 * time.Second},
+	c := &Client{Token: token, UserAgent: "rootadmin-agent/" + version}
+	c.conn.Store(&conn{base: strings.TrimRight(baseURL, "/"), http: httpClient(tr)})
+	return c
+}
+
+// Long enough for the 25-second job long-poll.
+func httpClient(tr *http.Transport) *http.Client {
+	return &http.Client{Transport: tr, Timeout: 40 * time.Second}
+}
+
+// BaseURL is where requests go now.
+func (c *Client) BaseURL() string { return c.conn.Load().base }
+
+// MutualTLS reports whether requests go over mutual TLS.
+func (c *Client) MutualTLS() bool { return c.conn.Load().mutual }
+
+// UseMutualTLS sends every later request to url, presenting cert and
+// accepting only a panel whose public key matches pin (sha256 of SPKI, hex).
+func (c *Client) UseMutualTLS(url string, cert tls.Certificate, pin string) error {
+	if !strings.HasPrefix(url, "https://") {
+		return fmt.Errorf("mutual TLS address must be https: %q", url)
+	}
+	if _, err := hex.DecodeString(pin); err != nil || len(pin) != 64 {
+		return errors.New("the panel's key pin is malformed")
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = PinnedTLS(cert, pin)
+	tr.ForceAttemptHTTP2 = false
+	c.conn.Store(&conn{base: strings.TrimRight(url, "/"), http: httpClient(tr), mutual: true})
+	return nil
+}
+
+// ErrPinMismatch means the panel presented a key other than the pinned one.
+var ErrPinMismatch = errors.New("the panel's TLS key does not match the pinned key")
+
+// PinnedTLS is TLS 1.3 with a client certificate, trusting exactly one panel
+// key. The panel's certificate is self-signed, so the chain is not checked;
+// the pin is, along with the certificate's dates.
+func PinnedTLS(cert tls.Certificate, pin string) *tls.Config {
+	return &tls.Config{
+		MinVersion:         tls.VersionTLS13,
+		Certificates:       []tls.Certificate{cert},
+		InsecureSkipVerify: true, // replaced by VerifyConnection below
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			if len(cs.PeerCertificates) == 0 {
+				return ErrPinMismatch
+			}
+			return checkPin(cs.PeerCertificates[0], pin, time.Now())
+		},
 	}
 }
+
+func checkPin(leaf *x509.Certificate, pin string, now time.Time) error {
+	sum := sha256.Sum256(leaf.RawSubjectPublicKeyInfo)
+	if hex.EncodeToString(sum[:]) != pin {
+		return ErrPinMismatch
+	}
+	if now.Before(leaf.NotBefore.Add(-5*time.Minute)) || now.After(leaf.NotAfter) {
+		return errors.New("the panel's TLS certificate is not valid now")
+	}
+	return nil
+}
+
+// ErrForbidden means the panel knows this agent but refused this connection,
+// for example because mutual TLS is required.
+var ErrForbidden = errors.New("the panel refused this connection")
 
 func (c *Client) do(ctx context.Context, method, path string, in, out any) error {
 	var body io.Reader
@@ -56,7 +125,8 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 		}
 		body = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, body)
+	cn := c.conn.Load()
+	req, err := http.NewRequestWithContext(ctx, method, cn.base+path, body)
 	if err != nil {
 		return err
 	}
@@ -68,7 +138,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	res, err := c.HTTP.Do(req)
+	res, err := cn.http.Do(req)
 	if err != nil {
 		return err
 	}
@@ -88,6 +158,9 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 		if e.Error == "" {
 			e.Error = http.StatusText(res.StatusCode)
 		}
+		if res.StatusCode == http.StatusForbidden {
+			return fmt.Errorf("%w: %s", ErrForbidden, e.Error)
+		}
 		return fmt.Errorf("%s %s: %d %s", method, path, res.StatusCode, e.Error)
 	}
 	if out != nil {
@@ -96,18 +169,31 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	return nil
 }
 
+// Offer is where and how to reach the panel over mutual TLS.
+type Offer struct {
+	URL string `json:"url"`
+	Pin string `json:"pin"`
+}
+
 // EnrollResult is what the panel returns for a valid enrollment code.
 type EnrollResult struct {
 	ServerID         string `json:"serverId"`
 	Name             string `json:"name"`
 	Token            string `json:"token"`
 	HeartbeatSeconds int    `json:"heartbeatSeconds"`
+	// MTLS is set when the panel pinned the certificate sent with the code.
+	MTLS *Offer `json:"mtls,omitempty"`
 }
 
-// Enroll trades a one-time code for this server's credential.
-func (c *Client) Enroll(ctx context.Context, code string, facts sysinfo.Facts) (*EnrollResult, error) {
+// Enroll trades a one-time code for this server's credential. certPEM is
+// the agent's client certificate; the panel pins it when mutual TLS is on.
+func (c *Client) Enroll(ctx context.Context, code string, facts sysinfo.Facts, certPEM string) (*EnrollResult, error) {
 	var out EnrollResult
-	err := c.do(ctx, http.MethodPost, "/agent/v1/enroll", map[string]any{"code": code, "facts": facts}, &out)
+	in := map[string]any{"code": code, "facts": facts}
+	if certPEM != "" {
+		in["clientCert"] = certPEM
+	}
+	err := c.do(ctx, http.MethodPost, "/agent/v1/enroll", in, &out)
 	if errors.Is(err, ErrUnauthorized) {
 		return nil, errors.New("enrollment code is invalid or expired; create a new one in the panel")
 	}
@@ -117,13 +203,36 @@ func (c *Client) Enroll(ctx context.Context, code string, facts sysinfo.Facts) (
 	return &out, err
 }
 
-// Heartbeat reports facts and metrics. Returns the interval the panel asks for.
-func (c *Client) Heartbeat(ctx context.Context, facts sysinfo.Facts, m sysinfo.Metrics) (int, error) {
-	var out struct {
-		HeartbeatSeconds int `json:"heartbeatSeconds"`
-	}
+// HeartbeatResult is the panel's answer to a heartbeat.
+type HeartbeatResult struct {
+	HeartbeatSeconds int `json:"heartbeatSeconds"`
+	// MTLS is set when the panel runs a mutual TLS listener.
+	MTLS *Offer `json:"mtls,omitempty"`
+	// Forbidden is set (by the agent loop) when the panel refused the
+	// heartbeat, as it does for token-only agents once mutual TLS is required.
+	Forbidden bool `json:"-"`
+}
+
+// Heartbeat reports facts and metrics.
+func (c *Client) Heartbeat(ctx context.Context, facts sysinfo.Facts, m sysinfo.Metrics) (HeartbeatResult, error) {
+	var out HeartbeatResult
 	err := c.do(ctx, http.MethodPost, "/agent/v1/heartbeat", map[string]any{"facts": facts, "metrics": m}, &out)
-	return out.HeartbeatSeconds, err
+	return out, err
+}
+
+// RegisterCert asks the panel to pin a new client certificate. The first time
+// it goes over the bearer credential; after that only over mutual TLS.
+func (c *Client) RegisterCert(ctx context.Context, certPEM string) (*Offer, error) {
+	var out struct {
+		MTLS *Offer `json:"mtls"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/agent/v1/mtls", map[string]string{"clientCert": certPEM}, &out); err != nil {
+		return nil, err
+	}
+	if out.MTLS == nil || out.MTLS.URL == "" || out.MTLS.Pin == "" {
+		return nil, errors.New("panel returned an incomplete mutual TLS answer")
+	}
+	return out.MTLS, nil
 }
 
 // PollJobs waits (long-poll) for work.

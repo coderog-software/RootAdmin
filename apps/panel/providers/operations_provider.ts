@@ -8,6 +8,8 @@ import type { ApplicationService } from '@adonisjs/core/types'
 export default class OperationsProvider {
   constructor(protected app: ApplicationService) {}
 
+  protected agentListener?: import('node:https').Server
+
   async ready() {
     if (this.app.getEnvironment() !== 'web') return
     const { default: engine } = await import('#services/operation_engine')
@@ -15,10 +17,25 @@ export default class OperationsProvider {
     engine.start()
     const { default: scheduler } = await import('#services/scheduler')
     scheduler.start()
+
+    // Agent mutual TLS listener (M15 part 6), only when AGENT_MTLS_PORT is set.
+    const { default: env } = await import('#start/env')
+    const port = env.get('AGENT_MTLS_PORT')
+    if (port) {
+      const { startAgentListener } = await import('#services/agent_tls')
+      const server = await this.app.container.make('server')
+      this.agentListener = await startAgentListener(
+        (req, res) => server.handle(req, res),
+        port,
+        env.get('AGENT_MTLS_HOST') ?? '0.0.0.0'
+      )
+    }
   }
 
   async shutdown() {
     if (this.app.getEnvironment() !== 'web') return
+    this.agentListener?.close()
+    this.agentListener?.closeAllConnections()
     const { default: scheduler } = await import('#services/scheduler')
     scheduler.stop()
     const { default: engine } = await import('#services/operation_engine')

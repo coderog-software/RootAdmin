@@ -151,6 +151,7 @@ export interface ApiDefinition {
   agent: {
     enroll: typeof routes['agent.enroll']
     heartbeat: typeof routes['agent.heartbeat']
+    mtls: typeof routes['agent.mtls']
     jobs: typeof routes['agent.jobs'] & {
       result: typeof routes['agent.jobs.result']
       log: typeof routes['agent.jobs.log']
