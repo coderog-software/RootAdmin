@@ -203,6 +203,7 @@ export class OperationEngine {
     })
     if (approve) this.notify()
     await op.refresh()
+    if (!approve) await this.#emitSettled(op)
     return op
   }
 
@@ -231,6 +232,7 @@ export class OperationEngine {
       target: target(op),
     })
     await op.refresh()
+    await this.#emitSettled(op)
     return op
   }
 
@@ -287,6 +289,20 @@ export class OperationEngine {
     if (this.#timer) clearInterval(this.#timer)
     this.#timer = null
     await Promise.allSettled(this.#active.values())
+  }
+
+  /**
+   * An operation stopped moving (finished, rejected or cancelled): let a
+   * runbook waiting on it (M14) move on. Loaded lazily, as runbooks start
+   * operations themselves.
+   */
+  async #emitSettled(op: Operation) {
+    try {
+      const { onOperationSettled } = await import('#services/runbooks')
+      await onOperationSettled(op)
+    } catch (error) {
+      logger.error({ err: error, operation: op.id }, 'runbook could not move on')
+    }
   }
 
   notify() {
@@ -385,6 +401,7 @@ export class OperationEngine {
         meta: { name: op.name, attempt: op.attempts, error: message },
       })
     }
+    if (op.status !== 'queued') await this.#emitSettled(op)
   }
 }
 

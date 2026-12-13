@@ -67,6 +67,7 @@ export type ScannedRoutes = {
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.index': { paramsTuple?: []; params?: {} }
+    'runbooks.index': { paramsTuple?: []; params?: {} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
@@ -124,6 +125,7 @@ export type ScannedRoutes = {
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.index': { paramsTuple?: []; params?: {} }
+    'runbooks.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -166,6 +168,7 @@ export type ScannedRoutes = {
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.index': { paramsTuple?: []; params?: {} }
+    'runbooks.index': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
