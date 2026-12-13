@@ -140,3 +140,9 @@ reports within 3 working days.
   stopped, without network, and removed). The panel sends only package names, versions and
   ecosystems to OSV.dev (or `OSV_API_URL`), and automatic checks are off until an admin
   turns them on. See ADR 0023.
+- Single sign-on (module M15) uses the OIDC authorization code flow with PKCE, state and
+  nonce, verified with Node's own crypto (no library): asymmetric signatures only, and
+  issuer, audience, expiry and nonce checked. People are linked by provider subject, or once
+  by a verified email; accounts are created only if an admin allows it, never as owner.
+  Two-factor still applies after the provider. When SSO is required, owners keep a
+  password way in. See ADR 0024.

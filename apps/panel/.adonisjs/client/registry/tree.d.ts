@@ -7,6 +7,10 @@ export interface ApiDefinition {
     store: typeof routes['session.store']
     destroy: typeof routes['session.destroy']
   }
+  sso: {
+    start: typeof routes['sso.start']
+    callback: typeof routes['sso.callback']
+  }
   mfa: {
     challenge: typeof routes['mfa.challenge']
     verify: typeof routes['mfa.verify']
@@ -97,6 +101,7 @@ export interface ApiDefinition {
       toggle: typeof routes['settings.team.toggle']
     }
     ai: typeof routes['settings.ai']
+    sso: typeof routes['settings.sso']
   }
   copilot: {
     state: typeof routes['copilot.state']

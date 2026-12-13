@@ -28,15 +28,15 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
   }
 
   get mfaEnabled() {
-    return this.mfaEnabledAt !== null
+    return Boolean(this.mfaEnabledAt)
   }
 
   /** People who may sign in to the web UI. */
   get canSignIn() {
-    return this.kind === 'human' && this.disabledAt === null
+    return this.kind === 'human' && !this.disabledAt
   }
 
   can(min: Role) {
-    return this.disabledAt === null && hasRole(this.role, min)
+    return !this.disabledAt && hasRole(this.role, min)
   }
 }

@@ -20,6 +20,18 @@ const routes = {
     tokens: [[0,"login"]],
     types: placeholder as Registry['session.store']['types'],
   },
+  'sso.start': {
+    methods: ["GET","HEAD"],
+    pattern: '/login/sso',
+    tokens: [[0,"login"],[0,"sso"]],
+    types: placeholder as Registry['sso.start']['types'],
+  },
+  'sso.callback': {
+    methods: ["GET","HEAD"],
+    pattern: '/login/sso/callback',
+    tokens: [[0,"login"],[0,"sso"],[0,"callback"]],
+    types: placeholder as Registry['sso.callback']['types'],
+  },
   'mfa.challenge': {
     methods: ["GET","HEAD"],
     pattern: '/login/verify',
@@ -355,6 +367,12 @@ const routes = {
     pattern: '/settings/ai',
     tokens: [[0,"settings"],[0,"ai"]],
     types: placeholder as Registry['settings.ai']['types'],
+  },
+  'settings.sso': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/sso',
+    tokens: [[0,"settings"],[0,"sso"]],
+    types: placeholder as Registry['settings.sso']['types'],
   },
   'audit.index': {
     methods: ["GET","HEAD"],

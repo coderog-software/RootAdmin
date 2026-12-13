@@ -228,3 +228,19 @@
 .ra-vuln-summary {
   max-width: 48ch;
 }
+
+/* Single sign-on (M15 part 5) */
+.ra-sso {
+  margin-bottom: var(--cr-space-4, 16px);
+}
+.ra-sso__or {
+  display: flex;
+  align-items: center;
+  gap: var(--cr-space-3, 12px);
+}
+.ra-sso__or::before,
+.ra-sso__or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--cr-border, #e5e5e5);
+}

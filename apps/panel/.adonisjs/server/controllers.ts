@@ -32,8 +32,10 @@ export const controllers = {
   settings: {
     Profile: () => import('#controllers/settings/profile_controller'),
     Security: () => import('#controllers/settings/security_controller'),
+    Sso: () => import('#controllers/settings/sso_controller'),
     Team: () => import('#controllers/settings/team_controller'),
     Tokens: () => import('#controllers/settings/tokens_controller'),
   },
   Setup: () => import('#controllers/setup_controller'),
+  Sso: () => import('#controllers/sso_controller'),
 }
