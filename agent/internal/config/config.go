@@ -82,6 +82,21 @@ type Edge struct {
 	// Caddy's access log, for request stats and analytics (M11). Default
 	// 127.0.0.1:2021; "off" disables request logging.
 	AccessLogAddr string `json:"access_log_addr,omitempty"`
+	// WakeAddr is the loopback address of the agent's wake page: requests to
+	// a sleeping project land there and wake it (M16). Default
+	// 127.0.0.1:2022; "off" disables scale to zero on this server.
+	WakeAddr string `json:"wake_addr,omitempty"`
+}
+
+// Wake returns where the wake page listens, or "" when off.
+func (e *Edge) Wake() string {
+	switch e.WakeAddr {
+	case "off":
+		return ""
+	case "":
+		return "127.0.0.1:2022"
+	}
+	return e.WakeAddr
 }
 
 // AccessLog returns where Caddy should send access logs, or "" when off.
@@ -168,6 +183,12 @@ func (e *Edge) validate() error {
 		host, _, err := net.SplitHostPort(a)
 		if err != nil || !isLoopback(host) {
 			return fmt.Errorf("edge.access_log_addr %q must be a loopback host:port or \"off\"", a)
+		}
+	}
+	if a := e.Wake(); a != "" {
+		host, _, err := net.SplitHostPort(a)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.wake_addr %q must be a loopback host:port or \"off\"", a)
 		}
 	}
 	if e.TLSAddr != "" {

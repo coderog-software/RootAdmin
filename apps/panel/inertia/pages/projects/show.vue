@@ -96,6 +96,12 @@ const nodes = ref<string[]>([...props.project.nodes])
 const nodesChanged = computed(
   () => [...nodes.value].sort().join() !== [...props.project.nodes].sort().join()
 )
+// Scale to zero (M16): minutes without requests before the project sleeps.
+const sleepAfter = ref(String(props.project.sleepAfterMinutes ?? 0))
+function applySleep() {
+  op('project.sleep.set', { minutes: Number(sleepAfter.value) })
+}
+
 function applyNodes() {
   op('project.servers.set', { serverIds: nodes.value })
 }
@@ -191,8 +197,30 @@ function addVar() {
                     <CrBadge v-if="d.replicas > 1" tone="info" style="margin-left: 6px"
                       >{{ d.replicas }} copies</CrBadge
                     >
+                    <CrBadge v-if="d.sleeping" tone="magic" style="margin-left: 6px"
+                      >Sleeping</CrBadge
+                    >
                   </td>
                   <td class="is-num">
+                    <CrButton
+                      v-if="can('project.wake') && d.sleeping"
+                      size="sm"
+                      @click="op('project.wake', { deploymentId: d.id })"
+                      >Wake now</CrButton
+                    >
+                    <CrButton
+                      v-if="
+                        can('project.sleep') &&
+                        d.status === 'active' &&
+                        !d.sleeping &&
+                        d.hostname &&
+                        project.sleepAfterMinutes
+                      "
+                      size="sm"
+                      variant="plain"
+                      @click="op('project.sleep', { deploymentId: d.id })"
+                      >Sleep now</CrButton
+                    >
                     <CrButton
                       v-if="can('project.deploy') && d.status === 'superseded'"
                       size="sm"
@@ -390,6 +418,42 @@ function addVar() {
             <div v-if="can('project.scale')">
               <CrButton type="submit" :disabled="Number(scale) === project.replicas && !!production"
                 >Scale</CrButton
+              >
+            </div>
+          </form>
+          <form class="cr-card__section cr-stack" @submit.prevent="applySleep">
+            <div class="cr-field">
+              <label class="cr-field__label" for="set-sleep">Sleep when idle</label>
+              <select
+                id="set-sleep"
+                v-model="sleepAfter"
+                class="cr-select"
+                style="max-width: 240px"
+                :disabled="!can('project.sleep.set')"
+              >
+                <option value="0">Never</option>
+                <option value="15">After 15 minutes without requests</option>
+                <option value="60">After 1 hour</option>
+                <option value="360">After 6 hours</option>
+                <option value="1440">After 1 day</option>
+                <option
+                  v-if="![0, 15, 60, 360, 1440].includes(project.sleepAfterMinutes ?? 0)"
+                  :value="String(project.sleepAfterMinutes)"
+                >
+                  After {{ project.sleepAfterMinutes }} minutes
+                </option>
+              </select>
+              <div class="cr-field__help">
+                Stops every copy when nobody visits, so it uses no memory or CPU. The next visitor
+                sees a short "Starting…" page while it starts again, usually a few seconds. Projects
+                with workers cannot sleep.
+              </div>
+            </div>
+            <div v-if="can('project.sleep.set')">
+              <CrButton
+                type="submit"
+                :disabled="Number(sleepAfter) === (project.sleepAfterMinutes ?? 0)"
+                >Save</CrButton
               >
             </div>
           </form>

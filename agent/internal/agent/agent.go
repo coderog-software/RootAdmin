@@ -30,6 +30,8 @@ type Agent struct {
 	// AfterHeartbeat sees each good heartbeat answer (switch to or renew
 	// mutual TLS). Nil does nothing.
 	AfterHeartbeat func(ctx context.Context, res client.HeartbeatResult)
+	// AccessLog and Wake are reported as facts (scale to zero, M16).
+	AccessLog, Wake bool
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -68,6 +70,7 @@ func (a *Agent) Run(ctx context.Context) error {
 
 func (a *Agent) heartbeats(ctx context.Context) error {
 	facts := sysinfo.CollectFacts(a.Version)
+	facts.AccessLog, facts.Wake = a.AccessLog, a.Wake
 	interval := 30 * time.Second
 	backoff := a.MinBackoff
 	var cpu sysinfo.CPU

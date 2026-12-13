@@ -31,6 +31,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/mtls"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
+	"github.com/coderog-software/rootadmin/agent/internal/wake"
 )
 
 // version is set at build time: -ldflags "-X main.version=v0.1.0"
@@ -97,6 +98,18 @@ func run(log *slog.Logger, args []string) error {
 	}
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats
+	}
+	if cfg.Edge != nil {
+		a.AccessLog = cfg.Edge.AccessLog() != ""
+		if addr := cfg.Edge.Wake(); addr != "" {
+			runner.Waker = wake.New(c.Wake)
+			a.Wake = true
+			go func() {
+				if err := runner.Waker.Run(ctx, addr, log); err != nil {
+					log.Warn("wake page stopped", "err", err)
+				}
+			}()
+		}
 	}
 	if cfg.Edge != nil && cfg.Edge.AccessLog() != "" {
 		col := traffic.New()

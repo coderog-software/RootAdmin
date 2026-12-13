@@ -157,6 +157,7 @@ export interface ApiDefinition {
       log: typeof routes['agent.jobs.log']
     }
     traffic: typeof routes['agent.traffic']
+    wake: typeof routes['agent.wake']
   }
   hooks: {
     git: typeof routes['hooks.git']

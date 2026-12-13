@@ -542,6 +542,12 @@ const routes = {
     tokens: [[0,"agent"],[0,"v1"],[0,"traffic"]],
     types: placeholder as Registry['agent.traffic']['types'],
   },
+  'agent.wake': {
+    methods: ["POST"],
+    pattern: '/agent/v1/wake',
+    tokens: [[0,"agent"],[0,"v1"],[0,"wake"]],
+    types: placeholder as Registry['agent.wake']['types'],
+  },
   'agent.jobs.result': {
     methods: ["POST"],
     pattern: '/agent/v1/jobs/:id',

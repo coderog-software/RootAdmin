@@ -80,6 +80,11 @@ reports within 3 working days.
   own keys and the panel only signs public keys. The CA key is encrypted with APP_KEY.
   Copies on other servers publish only on that server's mesh address. All fleet jobs need
   `"fleet": {"enabled": true}` in the agent config.
+- Scale to zero (module M16): the agent's wake page listens on loopback only, answers only
+  for hostnames the panel marked as sleeping, serves a fixed page with a strict
+  Content-Security-Policy, and asks the panel to wake a hostname at most every 15 seconds;
+  the panel runs at most one wake a minute per deployment. Sleep and wake are operations in
+  the audit trail.
 - Databases and storage (module M10) run on a private Docker network shared only with apps
   on the same server, and publish no host port at all. Images, ports and data paths come
   from a fixed table in the agent, not from the panel. Credentials are random, encrypted at

@@ -8,12 +8,12 @@ import EnvVar from '#models/env_var'
 import Secret from '#models/secret'
 import { fillReferences, referencesIn } from '#services/vault'
 import Process from '#models/process'
-import type Project from '#models/project'
+import Project from '#models/project'
 import { linkedEnv } from '#services/addons'
 import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
-import { meshIps, serversOf, shipImage } from '#services/fleet'
+import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -441,6 +441,9 @@ export async function scaleProduction(project: Project, replicas: number, operat
     .orderBy('number', 'desc')
     .first()
   if (!live) return { replicas, before, live: false, started: 0, stopped: 0 }
+  // A sleeping deployment wakes with the new count (M16).
+  if (live.sleepingAt)
+    return { replicas, before, live: false, sleeping: true, started: 0, stopped: 0 }
 
   const current = replicasOf(live)
   const save = async (list: Replica[]) => {
@@ -530,4 +533,67 @@ export async function scaleProduction(project: Project, replicas: number, operat
     return { replicas, before, live: true, started: 0, stopped: drop.length }
   }
   return { replicas, before, live: true, started: 0, stopped: 0 }
+}
+
+/**
+ * Scale to zero (M16 part 3). A sleeping deployment keeps its record, ports
+ * and route; its containers are removed and the edge sends its hostname to
+ * the agent's wake page. The first request there wakes it again.
+ */
+export async function sleepDeployment(d: Deployment, operationId: string) {
+  if (d.status !== 'active' || d.sleepingAt) return { slept: false }
+  const project = await Project.findOrFail(d.projectId)
+  d.sleepingAt = DateTime.now()
+  d.wakeRequestedAt = null
+  await d.save()
+  try {
+    if (d.hostname) await applyEdge(project.serverId, operationId) // traffic first
+  } catch (error) {
+    d.sleepingAt = null
+    await d.save()
+    throw error
+  }
+  for (const c of placedOf(d)) await removeContainer(c.serverId, c.name, operationId)
+  return { slept: true, deployment: d.number, environment: d.environment }
+}
+
+/** Start a sleeping deployment's copies again, then send traffic back to them. */
+export async function wakeDeployment(d: Deployment, operationId: string) {
+  if (d.status !== 'active' || !d.sleepingAt) return { woken: false }
+  const project = await Project.findOrFail(d.projectId)
+  const build = await Build.findOrFail(d.buildId)
+  const containerPort = containerPortFor(project, build)
+  const env = await envFor(project, d.environment as Environment, containerPort)
+  const labels = {
+    'rootadmin.project': project.id,
+    'rootadmin.deployment': d.id,
+    'rootadmin.environment': d.environment,
+  }
+  const copies = replicasOf(d)
+  const remote = copies.some((r) => r.serverId && r.serverId !== project.serverId)
+  const image = remote ? await registryImage(build) : undefined
+  const started: Replica[] = []
+  for (const r of copies) {
+    try {
+      await runWeb(project, build, r, {
+        env,
+        labels,
+        containerPort,
+        operationId,
+        remoteImage: image,
+      })
+      started.push(r)
+    } catch (error) {
+      for (const s of started) {
+        await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
+      }
+      d.wakeRequestedAt = null
+      await d.save()
+      throw new Error(`Copy ${r.name} did not start: ${(error as Error).message}`)
+    }
+  }
+  d.merge({ sleepingAt: null, wokenAt: DateTime.now(), wakeRequestedAt: null })
+  await d.save()
+  if (d.hostname) await applyEdge(project.serverId, operationId)
+  return { woken: true, deployment: d.number, environment: d.environment, copies: started.length }
 }

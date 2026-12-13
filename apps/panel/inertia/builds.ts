@@ -35,6 +35,7 @@ export type ProjectView = {
   cpus: number | null
   replicas: number
   nodes: string[]
+  sleepAfterMinutes: number | null
   createdAt: string
 }
 
@@ -65,6 +66,7 @@ export type DeploymentView = {
   url: string | null
   port: number
   replicas: number
+  sleeping: boolean
   error: string | null
   operationId: string | null
   createdAt: string
