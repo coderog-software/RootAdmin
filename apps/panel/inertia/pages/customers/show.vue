@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Head, router } from '@inertiajs/vue3'
+import { Head, router, usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
@@ -21,6 +21,14 @@ const props = defineProps<{
   }[]
   addons: { id: string; name: string; kind: string; memoryMb: number | null }[]
   unassigned: { id: string; name: string }[]
+  people: {
+    id: number
+    email: string
+    fullName: string | null
+    disabled: boolean
+    lastLoginAt: string | null
+  }[]
+  invites: { id: number; email: string; expiresAt: string | null }[]
 }>()
 
 const op = (name: string, input: Record<string, Json>) =>
@@ -55,6 +63,11 @@ function save() {
 }
 
 const suspend = reactive({ reason: '', asking: false })
+const page = usePage()
+const invite = reactive({ email: '' })
+const sendInvite = () =>
+  router.post(urlFor('customers.invite', { id: props.customer.id }), { email: invite.email.trim() })
+const toggle = (id: number) => router.post(urlFor('settings.team.toggle', { id }), {})
 const assign = ref('')
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const suspended = computed(() => props.customer.status === 'suspended')
@@ -202,6 +215,47 @@ const suspended = computed(() => props.customer.status === 'suspended')
             </select>
             <CrButton type="submit" :disabled="!assign">Add</CrButton>
           </form>
+        </CrCard>
+
+        <CrCard title="Portal access">
+          <div class="cr-card__section cr-stack">
+            <p class="cr-text-sm cr-text-secondary">
+              People you invite sign in to a portal that shows only this customer's projects. They
+              can build, deploy, scale, set environment variables and read logs; domains, servers
+              and new projects stay with you.
+            </p>
+            <div v-for="u in people" :key="u.id" class="cr-inline ra-spread">
+              <span>
+                {{ u.fullName ?? u.email }}
+                <span class="cr-text-muted"> · {{ u.email }}</span>
+                <CrBadge v-if="u.disabled" tone="warning">Turned off</CrBadge>
+              </span>
+              <CrButton size="sm" variant="plain" @click="toggle(u.id)">{{
+                u.disabled ? 'Turn on' : 'Turn off'
+              }}</CrButton>
+            </div>
+            <div v-for="i in invites" :key="'i' + i.id" class="cr-text-sm cr-text-muted">
+              Invited {{ i.email }}, link valid until {{ when(i.expiresAt) }}
+            </div>
+            <div v-if="page.flash.inviteLink" class="cr-stack">
+              <div class="cr-text-sm">Send this link to them. It works once, for 7 days:</div>
+              <code class="cr-mono ra-secret">{{ page.flash.inviteLink }}</code>
+            </div>
+            <form class="cr-inline" @submit.prevent="sendInvite">
+              <input
+                v-model="invite.email"
+                type="email"
+                class="cr-input"
+                placeholder="name@customer.example"
+                aria-label="Email to invite"
+                required
+              />
+              <CrButton type="submit" size="sm">Invite</CrButton>
+            </form>
+            <p v-if="page.props.errors?.email" class="cr-field__error">
+              {{ page.props.errors.email }}
+            </p>
+          </div>
         </CrCard>
 
         <CrCard v-if="addons.length" title="Add-ons">

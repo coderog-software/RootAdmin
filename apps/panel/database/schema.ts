@@ -595,12 +595,14 @@ export class EnvVarSchema extends BaseModel {
 }
 
 export class InviteSchema extends BaseModel {
-  static $columns = ['acceptedAt', 'createdAt', 'email', 'expiresAt', 'id', 'invitedById', 'role', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['acceptedAt', 'createdAt', 'customerId', 'email', 'expiresAt', 'id', 'invitedById', 'role', 'tokenHash', 'updatedAt'] as const
   $columns = InviteSchema.$columns
   @column.dateTime()
   declare acceptedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare customerId: string | null
   @column()
   declare email: string
   @column.dateTime()
@@ -1186,10 +1188,12 @@ export class UptimeResultSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'ssoSubject', 'updatedAt'] as const
+  static $columns = ['createdAt', 'customerId', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'ssoSubject', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare customerId: string | null
   @column()
   declare description: string | null
   @column.dateTime()

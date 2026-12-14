@@ -34,7 +34,8 @@ export default class SessionController {
 
     // With single sign-on enforced, only owners keep a password way in (break-glass).
     const sso = await ssoConfig()
-    if (sso.enabled && sso.enforce && user.role !== 'owner') {
+    // Customers (M17) are not in the provider's directory, so they keep their password.
+    if (sso.enabled && sso.enforce && user.role !== 'owner' && !user.isCustomer) {
       await audit(ctx, 'auth.login', {
         outcome: 'failure',
         actor: actorFromUser(user, 'ui', request.ip()),
@@ -50,7 +51,7 @@ export default class SessionController {
       return response.redirect().toRoute('mfa.challenge')
     }
     await completeSignIn(user, ctx, 'password')
-    return response.redirect().toRoute('overview')
+    return response.redirect().toRoute(user.isCustomer ? 'portal.index' : 'overview')
   }
 
   async challenge({ inertia, session, response }: HttpContext) {
@@ -77,7 +78,7 @@ export default class SessionController {
     }
     session.forget(PENDING_KEY)
     await completeSignIn(user, ctx, pending.method ?? 'password')
-    return response.redirect().toRoute('overview')
+    return response.redirect().toRoute(user.isCustomer ? 'portal.index' : 'overview')
   }
 
   async destroy(ctx: HttpContext) {

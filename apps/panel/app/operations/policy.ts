@@ -1,6 +1,7 @@
 import { hasRole } from '#app/access'
 import type { Actor } from '#services/actor'
 import type { OperationDefinition } from '#app/operations/registry'
+import { denyCustomerOperation } from '#app/operations/customer_access'
 
 /**
  * Approval policy. Pure functions, so the rules are easy to read and test.
@@ -52,6 +53,8 @@ export function denyByPolicy(
 /** Why `actor` may not request `def`, or null when allowed. */
 export function denyRequest(def: OperationDefinition, actor: Actor): string | null {
   if (actor.kind === 'anonymous') return 'Sign in first'
+  // Hosting customers (M17): an allow-list instead of roles; inputs are checked next.
+  if (actor.customerId) return denyCustomerOperation(def, actor)
   if (!hasRole(actor.role, def.minRole)) return `Needs the ${def.minRole} role or higher`
   if (actor.scopes && !actor.scopes.includes(def.scope)) {
     return `Token is missing the "${def.scope}" scope`

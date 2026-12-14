@@ -31,6 +31,11 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
     return Boolean(this.mfaEnabledAt)
   }
 
+  /** A hosting customer's person (M17): the portal only, their customer's projects only. */
+  get isCustomer() {
+    return Boolean(this.customerId)
+  }
+
   /** People who may sign in to the web UI. */
   get canSignIn() {
     return this.kind === 'human' && !this.disabledAt

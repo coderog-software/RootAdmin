@@ -137,6 +137,20 @@ export interface ApiDefinition {
   customers: {
     index: typeof routes['customers.index']
     show: typeof routes['customers.show']
+    invite: typeof routes['customers.invite']
+  }
+  portal: {
+    index: typeof routes['portal.index']
+    projects: {
+      show: typeof routes['portal.projects.show']
+    }
+    builds: {
+      log: typeof routes['portal.builds.log']
+    }
+    logs: typeof routes['portal.logs']
+    operations: {
+      show: typeof routes['portal.operations.show']
+    }
   }
   api: {
     me: typeof routes['api.me']

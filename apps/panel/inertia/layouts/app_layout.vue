@@ -34,39 +34,46 @@ const nav = [
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
 
 const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
+// A hosting customer's person (M17) sees only the portal.
+const isCustomer = computed(() => Boolean(page.props.user?.customerId))
+const portalNav = [
+  { route: 'portal.index', href: '/portal', label: 'Projects', icon: 'folder' as const },
+]
 const navItems = computed(() =>
-  isAdmin.value
-    ? [
-        ...nav,
-        {
-          route: 'approvals.index',
-          href: '/approvals',
-          label: 'Approvals',
-          icon: 'inbox' as const,
-        },
-        {
-          route: 'security.index',
-          href: '/security',
-          label: 'Security',
-          icon: 'lock' as const,
-        },
-        {
-          route: 'customers.index',
-          href: '/customers',
-          label: 'Customers',
-          icon: 'users' as const,
-        },
-        { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
-        {
-          route: 'mcp_servers.index',
-          href: '/mcp-tools',
-          label: 'MCP tools',
-          icon: 'puzzle' as const,
-        },
-        { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
-        { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
-      ]
-    : nav
+  isCustomer.value
+    ? portalNav
+    : isAdmin.value
+      ? [
+          ...nav,
+          {
+            route: 'approvals.index',
+            href: '/approvals',
+            label: 'Approvals',
+            icon: 'inbox' as const,
+          },
+          {
+            route: 'security.index',
+            href: '/security',
+            label: 'Security',
+            icon: 'lock' as const,
+          },
+          {
+            route: 'customers.index',
+            href: '/customers',
+            label: 'Customers',
+            icon: 'users' as const,
+          },
+          { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
+          {
+            route: 'mcp_servers.index',
+            href: '/mcp-tools',
+            label: 'MCP tools',
+            icon: 'puzzle' as const,
+          },
+          { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
+          { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
+        ]
+      : nav
 )
 
 const isActive = (href: string) =>
@@ -153,7 +160,7 @@ const user = computed(() => page.props.user)
     </CrBanner>
     <slot />
 
-    <template #assistant>
+    <template v-if="!isCustomer" #assistant>
       <CopilotDrawer :title="title" />
     </template>
   </CrAppShell>

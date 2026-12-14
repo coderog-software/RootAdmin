@@ -18,6 +18,7 @@ import { AuditLog } from '#services/audit_log'
 import { canonicalJson, sha256 } from '#services/canonical'
 import type { Actor } from '#services/actor'
 import { OperationError } from '#app/operations/errors'
+import { denyCustomerInput } from '#app/operations/customer_access'
 
 export { OperationError }
 
@@ -113,7 +114,8 @@ export class OperationEngine {
     }
 
     const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
-    const unauthorized = def.authorize?.(input, actor) ?? null
+    const unauthorized =
+      def.authorize?.(input, actor) ?? (await denyCustomerInput(name, input, actor))
     if (unauthorized) {
       await AuditLog.record({
         actor,

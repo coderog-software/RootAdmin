@@ -261,11 +261,18 @@ defineOperation({
       db.from('projects').where('customer_id', customer.id).count('* as n').first(),
       db.from('addons').where('customer_id', customer.id).count('* as n').first(),
     ])
+    const people = await db.from('users').where('customer_id', customer.id).count('* as n').first()
+    if (Number(people?.n)) {
+      throw new Error(
+        `${customer.name} still has ${Number(people?.n)} portal accounts; disable them instead`
+      )
+    }
     if (Number(projects?.n) || Number(addons?.n)) {
       throw new Error(
         `${customer.name} still has ${Number(projects?.n)} projects and ${Number(addons?.n)} add-ons`
       )
     }
+    await db.from('invites').where('customer_id', customer.id).delete()
     await customer.delete()
     return { removed: true }
   },
