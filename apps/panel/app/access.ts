@@ -9,6 +9,8 @@ export type Role = (typeof roles)[number]
  * it everywhere, so it reaches only what is opened to customers on purpose.
  */
 export const CUSTOMER_ROLE = 'customer'
+/** A reseller's people (M17 part 3): also outside the staff ladder. */
+export const RESELLER_ROLE = 'reseller'
 
 const rank: Record<Role, number> = { viewer: 0, member: 1, admin: 2, owner: 3 }
 

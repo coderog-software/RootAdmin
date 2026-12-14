@@ -36,6 +36,23 @@ export default class User extends compose(UserSchema, withAuthFinder(hash)) {
     return Boolean(this.customerId)
   }
 
+  /** A reseller's person (M17): their reseller's customers, packages and brand only. */
+  get isReseller() {
+    return Boolean(this.resellerId)
+  }
+
+  /** Customer or reseller people: outside the provider's staff, default deny. */
+  get isTenant() {
+    return this.isCustomer || this.isReseller
+  }
+
+  /** Where this person lands after signing in. */
+  get homeRoute() {
+    if (this.isCustomer) return 'portal.index'
+    if (this.isReseller) return 'reseller.index'
+    return 'overview'
+  }
+
   /** People who may sign in to the web UI. */
   get canSignIn() {
     return this.kind === 'human' && !this.disabledAt

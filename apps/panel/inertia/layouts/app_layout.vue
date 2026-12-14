@@ -14,6 +14,7 @@ import {
 } from '@rootadmin/ui'
 import FlashToasts from '~/components/flash_toasts.vue'
 import CopilotDrawer from '~/components/copilot_drawer.vue'
+import BrandMark from '~/components/brand_mark.vue'
 
 defineProps<{ title?: string }>()
 
@@ -34,46 +35,70 @@ const nav = [
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
 
 const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
-// A hosting customer's person (M17) sees only the portal.
+// A hosting customer's person (M17) sees only the portal, a reseller's person only its area.
 const isCustomer = computed(() => Boolean(page.props.user?.customerId))
+const isReseller = computed(() => Boolean(page.props.user?.resellerId))
+const isTenant = computed(() => isCustomer.value || isReseller.value)
 const portalNav = [
   { route: 'portal.index', href: '/portal', label: 'Projects', icon: 'folder' as const },
+]
+const resellerNav = [
+  { route: 'reseller.index', href: '/reseller', label: 'Customers', icon: 'users' as const },
+  {
+    route: 'reseller.account',
+    href: '/reseller/account',
+    label: 'Team and brand',
+    icon: 'store' as const,
+  },
 ]
 const navItems = computed(() =>
   isCustomer.value
     ? portalNav
-    : isAdmin.value
-      ? [
-          ...nav,
-          {
-            route: 'approvals.index',
-            href: '/approvals',
-            label: 'Approvals',
-            icon: 'inbox' as const,
-          },
-          {
-            route: 'security.index',
-            href: '/security',
-            label: 'Security',
-            icon: 'lock' as const,
-          },
-          {
-            route: 'customers.index',
-            href: '/customers',
-            label: 'Customers',
-            icon: 'users' as const,
-          },
-          { route: 'runbooks.index', href: '/runbooks', label: 'Runbooks', icon: 'list' as const },
-          {
-            route: 'mcp_servers.index',
-            href: '/mcp-tools',
-            label: 'MCP tools',
-            icon: 'puzzle' as const,
-          },
-          { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
-          { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
-        ]
-      : nav
+    : isReseller.value
+      ? resellerNav
+      : isAdmin.value
+        ? [
+            ...nav,
+            {
+              route: 'approvals.index',
+              href: '/approvals',
+              label: 'Approvals',
+              icon: 'inbox' as const,
+            },
+            {
+              route: 'security.index',
+              href: '/security',
+              label: 'Security',
+              icon: 'lock' as const,
+            },
+            {
+              route: 'customers.index',
+              href: '/customers',
+              label: 'Customers',
+              icon: 'users' as const,
+            },
+            {
+              route: 'resellers.index',
+              href: '/resellers',
+              label: 'Resellers',
+              icon: 'store' as const,
+            },
+            {
+              route: 'runbooks.index',
+              href: '/runbooks',
+              label: 'Runbooks',
+              icon: 'list' as const,
+            },
+            {
+              route: 'mcp_servers.index',
+              href: '/mcp-tools',
+              label: 'MCP tools',
+              icon: 'puzzle' as const,
+            },
+            { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
+            { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
+          ]
+        : nav
 )
 
 const isActive = (href: string) =>
@@ -109,6 +134,7 @@ const user = computed(() => page.props.user)
 
 <template>
   <CrAppShell brand="RootAdmin" brand-mark="RA" :title="title">
+    <template #brand><BrandMark /></template>
     <template #nav>
       <CrNavItem
         v-for="n in navItems"
@@ -160,7 +186,7 @@ const user = computed(() => page.props.user)
     </CrBanner>
     <slot />
 
-    <template v-if="!isCustomer" #assistant>
+    <template v-if="!isTenant" #assistant>
       <CopilotDrawer :title="title" />
     </template>
   </CrAppShell>

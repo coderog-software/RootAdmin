@@ -13,14 +13,15 @@ export default class Invite extends InviteSchema {
     email: string,
     role: string,
     invitedById: number,
-    customerId: string | null = null
+    owner: { customerId?: string | null; resellerId?: string | null } = {}
   ) {
     const token = randomBytes(32).toString('base64url')
     const invite = await Invite.create({
       email,
       role,
       invitedById,
-      customerId,
+      customerId: owner.customerId ?? null,
+      resellerId: owner.resellerId ?? null,
       tokenHash: Invite.hashToken(token),
       expiresAt: DateTime.now().plus({ days: 7 }),
     })

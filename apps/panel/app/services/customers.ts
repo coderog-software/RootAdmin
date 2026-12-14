@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
-import type Customer from '#models/customer'
+import Customer from '#models/customer'
+import type Reseller from '#models/reseller'
 import Deployment from '#models/deployment'
 import Project from '#models/project'
 import { applyEdge } from '#services/edge'
@@ -74,4 +75,44 @@ export async function unsuspendCustomer(customer: Customer, operationId: string)
     }
   }
   return { status: 'active', projects: projects.length, started, errors }
+}
+
+/**
+ * Suspend a reseller (M17 part 3): every active customer of it is suspended
+ * too, marked so that unsuspending the reseller brings back only those.
+ */
+export async function suspendReseller(reseller: Reseller, reason: string, operationId: string) {
+  reseller.merge({ status: 'suspended', suspendedAt: DateTime.now(), suspendReason: reason })
+  await reseller.save()
+  const customers = await Customer.query()
+    .where('reseller_id', reseller.id)
+    .where('status', 'active')
+  const errors: string[] = []
+  for (const c of customers) {
+    c.suspendedWithReseller = true
+    const out = await suspendCustomer(c, `Reseller suspended: ${reason}`, operationId)
+    errors.push(...out.errors.map((e) => `${c.name}: ${e}`))
+  }
+  await emit(
+    'reseller.suspended',
+    `reseller:${reseller.id}`,
+    null,
+    `${reseller.name} was suspended: ${reason}`
+  )
+  return { status: 'suspended', customers: customers.length, errors }
+}
+
+export async function unsuspendReseller(reseller: Reseller, operationId: string) {
+  reseller.merge({ status: 'active', suspendedAt: null, suspendReason: null })
+  await reseller.save()
+  const customers = await Customer.query()
+    .where('reseller_id', reseller.id)
+    .where('suspended_with_reseller', true)
+  const errors: string[] = []
+  for (const c of customers) {
+    c.suspendedWithReseller = false
+    const out = await unsuspendCustomer(c, operationId)
+    errors.push(...out.errors.map((e) => `${c.name}: ${e}`))
+  }
+  return { status: 'active', customers: customers.length, errors }
 }

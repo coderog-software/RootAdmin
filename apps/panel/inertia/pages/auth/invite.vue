@@ -8,8 +8,10 @@ defineProps<{ email: string; role: string; token: string }>()
 </script>
 
 <template>
-  <Head title="Join RootAdmin" />
-  <h1 class="cr-h2">Join the team</h1>
+  <Head title="Join" />
+  <h1 class="cr-h2">
+    {{ role === 'customer' || role === 'reseller' ? 'Create your account' : 'Join the team' }}
+  </h1>
   <p class="cr-text-secondary" style="margin-bottom: 16px">
     You were invited as <b>{{ role }}</b> with {{ email }}.
   </p>

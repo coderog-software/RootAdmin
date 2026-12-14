@@ -3,10 +3,12 @@ import db from '@adonisjs/lucid/services/db'
 import Customer from '#models/customer'
 import Package from '#models/package'
 import Project from '#models/project'
+import Reseller from '#models/reseller'
 import { defineOperation, type FieldSpec } from '#app/operations/registry'
 import {
   LIMITS,
   assertCustomerActive,
+  assertPoolRoom,
   assertRoom,
   overLimits,
   projectUsage,
@@ -50,6 +52,7 @@ const packageFields: FieldSpec[] = [
 
 type PackageInput = {
   packageId?: string
+  resellerId?: string | null
   name: string
   description?: string | null
   maxProjects?: number | null
@@ -64,6 +67,7 @@ type PackageInput = {
 
 export type PackageView = {
   packageId: string
+  resellerId: string | null
   name: string
   copyMemoryMb: number
   copyCpus: number
@@ -73,6 +77,7 @@ export type PackageView = {
 function presentPackage(p: Package): PackageView {
   const out: PackageView = {
     packageId: p.id,
+    resellerId: p.resellerId ?? null,
     name: p.name,
     copyMemoryMb: p.copyMemoryMb,
     copyCpus: Number(p.copyCpus),
@@ -92,6 +97,8 @@ defineOperation({
   risk: 'medium',
   input: vine.create({
     packageId: vine.string().uuid().optional(),
+    // M17 part 3: a reseller's own package (only when creating; resellers always get theirs).
+    resellerId: vine.string().uuid().nullable().optional(),
     name: vine.string().trim().minLength(1).maxLength(80),
     description: vine.string().trim().maxLength(300).nullable().optional(),
     maxProjects: limit(),
@@ -114,8 +121,20 @@ defineOperation({
   async run(input: PackageInput) {
     const pkg = input.packageId ? await Package.find(input.packageId) : new Package()
     if (!pkg) throw new Error('Package not found')
+    const owner = pkg.$isPersisted ? (pkg.resellerId ?? null) : (input.resellerId ?? null)
+    if (input.resellerId !== undefined && (input.resellerId ?? null) !== owner) {
+      throw new Error('A package cannot move to another owner')
+    }
+    if (owner && !(await Reseller.find(owner))) throw new Error('Reseller not found')
+    pkg.resellerId = owner
+    // Names are unique per owner: the provider and each reseller.
     const clash = await Package.query()
       .where('name', input.name)
+      .if(
+        owner,
+        (q) => q.where('reseller_id', owner!),
+        (q) => q.whereNull('reseller_id')
+      )
       .if(pkg.id, (q) => q.whereNot('id', pkg.id))
       .first()
     if (clash) throw new Error(`A package named "${input.name}" already exists`)
@@ -158,6 +177,8 @@ defineOperation({
     if (!pkg) return { removed: false }
     const used = await Customer.query().where('package_id', pkg.id).first()
     if (used) throw new Error(`${used.name} uses this package; move it to another first`)
+    const pool = await Reseller.query().where('package_id', pkg.id).first()
+    if (pool) throw new Error(`Reseller ${pool.name} uses this package as its pool`)
     await pkg.delete()
     return { removed: true }
   },
@@ -176,6 +197,8 @@ defineOperation({
     customerId: vine.string().uuid().optional(),
     name: vine.string().trim().minLength(1).maxLength(120),
     packageId: vine.string().uuid(),
+    // M17 part 3: the reseller it belongs to (null = the provider's own).
+    resellerId: vine.string().uuid().nullable().optional(),
     email: vine.string().trim().email().maxLength(254).nullable().optional(),
     externalRef: vine
       .string()
@@ -208,14 +231,28 @@ defineOperation({
     email?: string | null
     externalRef?: string | null
     notes?: string | null
+    resellerId?: string | null
   }) {
     const customer = input.customerId ? await Customer.find(input.customerId) : new Customer()
     if (!customer) throw new Error('Customer not found')
     const pkg = await Package.find(input.packageId)
     if (!pkg) throw new Error('Package not found')
+    const was = customer.$isPersisted ? (customer.resellerId ?? null) : null
+    const owner = input.resellerId === undefined ? was : input.resellerId
+    if ((pkg.resellerId ?? null) !== owner) {
+      throw new Error(
+        owner ? "Pick one of the reseller's packages" : "Pick one of the provider's packages"
+      )
+    }
     if (input.externalRef) {
+      // Billing references are unique per owner, so resellers cannot probe each other's.
       const clash = await Customer.query()
         .where('external_ref', input.externalRef)
+        .if(
+          owner,
+          (q) => q.where('reseller_id', owner!),
+          (q) => q.whereNull('reseller_id')
+        )
         .if(customer.id, (q) => q.whereNot('id', customer.id))
         .first()
       if (clash) throw new Error(`Billing reference ${input.externalRef} is used by ${clash.name}`)
@@ -226,7 +263,12 @@ defineOperation({
       email: input.email ?? null,
       externalRef: input.externalRef ?? null,
       notes: input.notes ?? null,
+      resellerId: owner,
     })
+    // A new customer, or one moving to a reseller, must fit the reseller's pool.
+    if (owner && (!customer.$isPersisted || owner !== was)) {
+      await assertPoolRoom(owner, customer.$isPersisted ? await usageOf(customer, pkg) : {})
+    }
     if (!customer.status) customer.status = 'active'
     await customer.save()
     const usage = await usageOf(customer, pkg)
@@ -301,6 +343,8 @@ defineOperation({
   async run(input: { customerId: string; reason: string }, ctx) {
     const customer = await Customer.find(input.customerId)
     if (!customer) throw new Error('Customer not found')
+    // Suspended on its own now: unsuspending its reseller will not bring it back.
+    customer.suspendedWithReseller = false
     return suspendCustomer(customer, input.reason, ctx.operationId)
   },
 })
@@ -322,6 +366,11 @@ defineOperation({
   async run(input: { customerId: string }, ctx) {
     const customer = await Customer.find(input.customerId)
     if (!customer) throw new Error('Customer not found')
+    if (customer.resellerId) {
+      const reseller = await Reseller.find(customer.resellerId)
+      if (reseller?.status === 'suspended') throw new Error(`Unsuspend ${reseller.name} first`)
+    }
+    customer.suspendedWithReseller = false
     return unsuspendCustomer(customer, ctx.operationId)
   },
 })
@@ -385,11 +434,20 @@ defineOperation({
 })
 
 /** Customers with their package and usage, for the UI, API and MCP. */
-export async function listCustomers() {
-  const packages = await Package.query().orderBy('name')
-  const byId = new Map(packages.map((p) => [p.id, p]))
+export async function listCustomers(scope: { resellerId?: string } = {}) {
+  const only = scope.resellerId
+  const packages = await Package.query()
+    .if(only, (q) => q.where('reseller_id', only!))
+    .orderBy('name')
+  const all = only ? packages : await Package.query()
+  const byId = new Map(all.map((p) => [p.id, p]))
+  const resellerRows = await Reseller.query()
+  const resellers = new Map(resellerRows.map((r) => [r.id, r.name]))
   const out = []
-  for (const c of await Customer.query().orderBy('name')) {
+  const rows = await Customer.query()
+    .if(only, (q) => q.where('reseller_id', only!))
+    .orderBy('name')
+  for (const c of rows) {
     const pkg = byId.get(c.packageId)!
     const usage = await usageOf(c, pkg)
     out.push({
@@ -403,6 +461,8 @@ export async function listCustomers() {
       suspendReason: c.suspendReason,
       packageId: pkg.id,
       package: pkg.name,
+      resellerId: c.resellerId ?? null,
+      reseller: c.resellerId ? (resellers.get(c.resellerId) ?? null) : null,
       usage,
       overLimits: overLimits(pkg, usage).map((o) => o.text),
     })

@@ -14,13 +14,14 @@ const base = [
   { route: 'settings.team', href: '/settings/team', label: 'Team' },
 ] as const
 const tabs = computed(() =>
-  page.props.user?.customerId
-    ? base.slice(0, 2) // customers (M17): their own profile and security only
+  page.props.user?.customerId || page.props.user?.resellerId
+    ? base.slice(0, 2) // customers and resellers (M17): their own profile and security only
     : isAdmin.value
       ? [
           ...base,
           { route: 'settings.ai' as const, href: '/settings/ai', label: 'AI copilot' },
           { route: 'settings.sso' as const, href: '/settings/sso', label: 'Single sign-on' },
+          { route: 'settings.branding' as const, href: '/settings/branding', label: 'Branding' },
         ]
       : base
 )

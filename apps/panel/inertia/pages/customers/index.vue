@@ -2,17 +2,33 @@
 import { computed, reactive } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
-import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
+import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
+import UsageRows from '~/components/usage_rows.vue'
 import { urlFor } from '~/client'
 import type { Json } from '~/operations'
-import { type CustomerView, type Limit, type PackageView, limitOf, usedOf } from '~/customers'
+import {
+  type Area,
+  type CustomerView,
+  type Limit,
+  type PackageView,
+  type PoolView,
+  limitOf,
+  usedOf,
+} from '~/customers'
 
 const props = defineProps<{
+  area: Area
   packages: PackageView[]
   customers: CustomerView[]
   limits: Limit[]
+  // A reseller's own area (M17 part 3).
+  reseller?: { name: string; status: string; suspendReason: string | null }
+  pool?: PoolView
 }>()
+const mine = computed(() => props.area === 'reseller')
+const suspended = computed(() => props.reseller?.status === 'suspended')
+const showReseller = computed(() => !mine.value && props.customers.some((c) => c.reseller))
 
 const op = (name: string, input: Record<string, Json>) =>
   router.post(urlFor('operations.store'), { name, input })
@@ -83,16 +99,38 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
   <AppLayout title="Customers">
     <div class="cr-page-header">
       <div>
-        <h1 class="cr-h1">Customers</h1>
+        <h1 class="cr-h1">{{ mine ? reseller?.name : 'Customers' }}</h1>
         <div class="cr-page-header__meta ra-wrap-line">
-          Hosting customers and the packages that limit them. A customer's projects and add-ons
-          count against its package; suspending a customer stops its sites until you unsuspend it.
+          <template v-if="mine">
+            Your customers and the packages that limit them. Together they stay within your
+            {{ pool?.name ? `${pool.name} pool` : 'pool' }}; suspending a customer stops its sites
+            until you unsuspend it.
+          </template>
+          <template v-else>
+            Hosting customers and the packages that limit them. A customer's projects and add-ons
+            count against its package; suspending a customer stops its sites until you unsuspend it.
+          </template>
         </div>
       </div>
     </div>
 
+    <CrBanner v-if="suspended" tone="critical" class="ra-gap">
+      Your reseller account is suspended: {{ reseller?.suspendReason }}. Your customers' sites show
+      an "unavailable" page and nothing can be changed until it is unsuspended.
+    </CrBanner>
+
     <div class="ra-ops-grid">
       <div class="cr-stack cr-stack--loose">
+        <CrCard v-if="mine && pool" :title="pool.name ? `Your pool: ${pool.name}` : 'Your pool'">
+          <div class="cr-card__section cr-stack">
+            <UsageRows :rows="pool.rows" />
+            <p v-if="pool.overLimits.length" class="cr-text-sm ra-text-critical">
+              Over your pool: {{ pool.overLimits.join(', ') }}. Customers cannot grow until you are
+              back under.
+            </p>
+          </div>
+        </CrCard>
+
         <CrCard title="Customers">
           <div v-if="!customers.length" class="cr-card__section">
             <CrEmptyState title="No customers yet" icon="users" center>{{
@@ -104,6 +142,7 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
               <thead>
                 <tr>
                   <th>Customer</th>
+                  <th v-if="showReseller">Reseller</th>
                   <th>Package</th>
                   <th>Projects</th>
                   <th>Memory</th>
@@ -113,12 +152,32 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
               <tbody>
                 <tr v-for="c in customers" :key="c.id">
                   <td>
-                    <Link route="customers.show" :params="{ id: c.id }" class="cr-text-strong">{{
-                      c.name
-                    }}</Link>
+                    <Link
+                      v-if="mine"
+                      route="reseller.customers.show"
+                      :params="{ id: c.id }"
+                      class="cr-text-strong"
+                      >{{ c.name }}</Link
+                    >
+                    <Link
+                      v-else
+                      route="customers.show"
+                      :params="{ id: c.id }"
+                      class="cr-text-strong"
+                      >{{ c.name }}</Link
+                    >
                     <div v-if="c.externalRef" class="cr-text-muted cr-text-sm">
                       Billing ref <code class="cr-mono">{{ c.externalRef }}</code>
                     </div>
+                  </td>
+                  <td v-if="showReseller">
+                    <Link
+                      v-if="c.resellerId"
+                      route="resellers.show"
+                      :params="{ id: c.resellerId }"
+                      >{{ c.reseller }}</Link
+                    >
+                    <span v-else class="cr-text-muted">Yours</span>
                   </td>
                   <td>{{ c.package }}</td>
                   <td>
@@ -176,7 +235,7 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
       </div>
 
       <div class="cr-stack cr-stack--loose">
-        <CrCard v-if="packages.length" title="Add a customer">
+        <CrCard v-if="packages.length && !suspended" title="Add a customer">
           <form class="cr-card__section cr-stack" @submit.prevent="addCustomer">
             <div class="cr-field">
               <label class="cr-field__label" for="customer-name">Name</label>
@@ -226,7 +285,11 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
           </form>
         </CrCard>
 
-        <CrCard id="package-editor" :title="pkg.packageId ? `Edit ${pkg.name}` : 'Add a package'">
+        <CrCard
+          v-if="!suspended"
+          id="package-editor"
+          :title="pkg.packageId ? `Edit ${pkg.name}` : 'Add a package'"
+        >
           <form class="cr-card__section cr-stack" @submit.prevent="savePackage">
             <div class="cr-field">
               <label class="cr-field__label" for="package-name">Name</label>

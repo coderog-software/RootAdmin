@@ -19,8 +19,8 @@ export default class AuthMiddleware {
     const user = ctx.auth.user!
     const viaSession = ctx.auth.authenticatedViaGuard === 'web'
 
-    // Hosting customers' people (M17) use the web portal only: no API tokens.
-    const customerToken = !viaSession && user.isCustomer
+    // Customers' and resellers' people (M17) use the web UI only: no API tokens.
+    const customerToken = !viaSession && user.isTenant
     if (user.disabledAt !== null || (viaSession && user.kind !== 'human') || customerToken) {
       if (viaSession) await ctx.auth.use('web').logout()
       throw new errors.E_UNAUTHORIZED_ACCESS('Account is disabled', {

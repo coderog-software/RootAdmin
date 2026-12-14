@@ -40,6 +40,11 @@ export const ALERT_EVENTS = {
     stateful: false,
     threshold: false,
   },
+  'reseller.suspended': {
+    label: 'A reseller (and its customers) is suspended',
+    stateful: false,
+    threshold: false,
+  },
 } as const
 
 export type AlertEventName = keyof typeof ALERT_EVENTS

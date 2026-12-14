@@ -19,6 +19,7 @@ import { canonicalJson, sha256 } from '#services/canonical'
 import type { Actor } from '#services/actor'
 import { OperationError } from '#app/operations/errors'
 import { denyCustomerInput } from '#app/operations/customer_access'
+import { denyResellerInput } from '#app/operations/reseller_access'
 
 export { OperationError }
 
@@ -114,8 +115,12 @@ export class OperationEngine {
     }
 
     const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
+    // Customers' and resellers' people (M17): allow-listed fields and ids first.
     const unauthorized =
-      def.authorize?.(input, actor) ?? (await denyCustomerInput(name, input, actor))
+      (await denyCustomerInput(name, input, actor)) ??
+      (await denyResellerInput(name, input, actor)) ??
+      def.authorize?.(input, actor) ??
+      null
     if (unauthorized) {
       await AuditLog.record({
         actor,

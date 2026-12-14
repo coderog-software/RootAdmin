@@ -60,7 +60,7 @@ export default class McpController {
       return response.unauthorized(err(null, -32000, 'A RootAdmin API token is required'))
     }
     const user = auth.use('api').user!
-    if (user.disabledAt !== null || user.isCustomer) {
+    if (user.disabledAt !== null || user.isTenant) {
       return response.forbidden(err(null, -32000, 'This account cannot use MCP'))
     }
     const actor = actorFromUser(user, 'mcp', request.ip())

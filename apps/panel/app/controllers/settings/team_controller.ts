@@ -13,9 +13,14 @@ export default class TeamController {
     const { inertia, auth } = ctx
     const me = auth.getUserOrFail()
     // Customers' people (M17) are managed on their customer's page, not here.
-    const people = await User.query().where('kind', 'human').whereNull('customer_id').orderBy('id')
+    const people = await User.query()
+      .where('kind', 'human')
+      .whereNull('customer_id')
+      .whereNull('reseller_id')
+      .orderBy('id')
     const invites = await Invite.query()
       .whereNull('customer_id')
+      .whereNull('reseller_id')
       .whereNull('accepted_at')
       .where('expires_at', '>', DateTime.now().toSQL()!)
       .orderBy('id', 'desc')
@@ -75,6 +80,7 @@ export default class TeamController {
       .where('id', params.id)
       .where('kind', 'human')
       .whereNull('customer_id')
+      .whereNull('reseller_id')
       .firstOrFail()
     const { role } = await request.validateUsing(roleChangeValidator)
     if (!this.#canManage(me, target) || !assignableRoles(me.role).includes(role as Role)) {

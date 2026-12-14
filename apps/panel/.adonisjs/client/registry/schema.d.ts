@@ -8,6 +8,32 @@ import type { routes } from './index.ts'
 export type ParamValue = string | number | bigint | boolean
 
 export interface Registry {
+  'brand.logo': {
+    methods: ["GET","HEAD"]
+    pattern: '/brand/logo'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+    }
+  }
+  'brand.reseller_logo': {
+    methods: ["GET","HEAD"]
+    pattern: '/brand/logo/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+    }
+  }
   'session.create': {
     methods: ["GET","HEAD"]
     pattern: '/login'
@@ -970,6 +996,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
     }
   }
+  'resellers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/resellers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+    }
+  }
+  'resellers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/resellers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+    }
+  }
+  'resellers.invite': {
+    methods: ["POST"]
+    pattern: '/resellers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+    }
+  }
+  'settings.branding': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/branding'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'
@@ -1085,6 +1163,136 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+    }
+  }
+  'reseller.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+    }
+  }
+  'reseller.customers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/customers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+    }
+  }
+  'reseller.customers.invite': {
+    methods: ["POST"]
+    pattern: '/reseller/customers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+    }
+  }
+  'reseller.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+    }
+  }
+  'reseller.builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+    }
+  }
+  'reseller.logs': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/deployments/:id/logs'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+    }
+  }
+  'reseller.account': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/account'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+    }
+  }
+  'reseller.invite': {
+    methods: ["POST"]
+    pattern: '/reseller/invites'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+    }
+  }
+  'reseller.people.toggle': {
+    methods: ["POST"]
+    pattern: '/reseller/people/:id/toggle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+    }
+  }
+  'reseller.operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
     }
   }
   'session.destroy': {

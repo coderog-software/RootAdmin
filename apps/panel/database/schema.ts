@@ -465,7 +465,7 @@ export class CronJobSchema extends BaseModel {
 }
 
 export class CustomerSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'status', 'suspendReason', 'suspendedAt', 'updatedAt'] as const
+  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'resellerId', 'status', 'suspendReason', 'suspendedAt', 'suspendedWithReseller', 'updatedAt'] as const
   $columns = CustomerSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -482,11 +482,15 @@ export class CustomerSchema extends BaseModel {
   @column()
   declare packageId: string
   @column()
+  declare resellerId: string | null
+  @column()
   declare status: string
   @column()
   declare suspendReason: string | null
   @column.dateTime()
   declare suspendedAt: DateTime | null
+  @column()
+  declare suspendedWithReseller: boolean
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -542,6 +546,29 @@ export class DeploymentSchema extends BaseModel {
   declare workers: string | null
 }
 
+export class DomainClaimSchema extends BaseModel {
+  static $columns = ['checkedAt', 'createdAt', 'hostname', 'id', 'lastError', 'resellerId', 'token', 'updatedAt', 'verifiedAt'] as const
+  $columns = DomainClaimSchema.$columns
+  @column.dateTime()
+  declare checkedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare resellerId: string
+  @column()
+  declare token: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare verifiedAt: DateTime | null
+}
+
 export class DomainSchema extends BaseModel {
   static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'projectId', 'protection', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
   $columns = DomainSchema.$columns
@@ -595,7 +622,7 @@ export class EnvVarSchema extends BaseModel {
 }
 
 export class InviteSchema extends BaseModel {
-  static $columns = ['acceptedAt', 'createdAt', 'customerId', 'email', 'expiresAt', 'id', 'invitedById', 'role', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['acceptedAt', 'createdAt', 'customerId', 'email', 'expiresAt', 'id', 'invitedById', 'resellerId', 'role', 'tokenHash', 'updatedAt'] as const
   $columns = InviteSchema.$columns
   @column.dateTime()
   declare acceptedAt: DateTime | null
@@ -611,6 +638,8 @@ export class InviteSchema extends BaseModel {
   declare id: number
   @column()
   declare invitedById: number | null
+  @column()
+  declare resellerId: string | null
   @column()
   declare role: string
   @column()
@@ -727,7 +756,7 @@ export class OperationSchema extends BaseModel {
 }
 
 export class PackageSchema extends BaseModel {
-  static $columns = ['copyCpus', 'copyMemoryMb', 'createdAt', 'description', 'id', 'maxAddons', 'maxCopies', 'maxCpus', 'maxMemoryMb', 'maxPreviews', 'maxProjects', 'name', 'updatedAt'] as const
+  static $columns = ['copyCpus', 'copyMemoryMb', 'createdAt', 'description', 'id', 'maxAddons', 'maxCopies', 'maxCpus', 'maxMemoryMb', 'maxPreviews', 'maxProjects', 'name', 'resellerId', 'updatedAt'] as const
   $columns = PackageSchema.$columns
   @column()
   declare copyCpus: number
@@ -753,6 +782,8 @@ export class PackageSchema extends BaseModel {
   declare maxProjects: number | null
   @column()
   declare name: string
+  @column()
+  declare resellerId: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }
@@ -928,6 +959,54 @@ export class RequestTopSchema extends BaseModel {
   declare projectId: string | null
   @column()
   declare value: string
+}
+
+export class ResellerServerSchema extends BaseModel {
+  static $columns = ['resellerId', 'serverId'] as const
+  $columns = ResellerServerSchema.$columns
+  @column({ isPrimary: true })
+  declare resellerId: string
+  @column()
+  declare serverId: string
+}
+
+export class ResellerSchema extends BaseModel {
+  static $columns = ['brandColor', 'brandLogo', 'brandLogoType', 'brandName', 'createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'status', 'supportEmail', 'supportUrl', 'suspendReason', 'suspendedAt', 'updatedAt'] as const
+  $columns = ResellerSchema.$columns
+  @column()
+  declare brandColor: string | null
+  @column()
+  declare brandLogo: string | null
+  @column()
+  declare brandLogoType: string | null
+  @column()
+  declare brandName: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string | null
+  @column()
+  declare externalRef: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare packageId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare supportEmail: string | null
+  @column()
+  declare supportUrl: string | null
+  @column()
+  declare suspendReason: string | null
+  @column.dateTime()
+  declare suspendedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
 }
 
 export class RunbookRunSchema extends BaseModel {
@@ -1188,7 +1267,7 @@ export class UptimeResultSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'customerId', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'ssoSubject', 'updatedAt'] as const
+  static $columns = ['createdAt', 'customerId', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'resellerId', 'role', 'ssoSubject', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -1218,6 +1297,8 @@ export class UserSchema extends BaseModel {
   declare mfaSecret: string | null
   @column({ serializeAs: null })
   declare password: string
+  @column()
+  declare resellerId: string | null
   @column()
   declare role: string
   @column()

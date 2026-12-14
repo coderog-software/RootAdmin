@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import Customer from '#models/customer'
 import Package from '#models/package'
 import Project from '#models/project'
+import Reseller from '#models/reseller'
 
 /**
  * Hosting customers (M17): package limits and the suspended check. Every
@@ -117,6 +118,36 @@ export async function assertRoom(customerId: string | null, delta: Partial<Usage
   if (over.length) {
     const what = over.map((o) => o.text).join(', ')
     throw new Error(`${customer.name} would go over the ${pkg.name} package: ${what}`)
+  }
+  if (customer.resellerId) await assertPoolRoom(customer.resellerId, delta)
+}
+
+/** What all of a reseller's customers use together, against its pool package. */
+export async function resellerUsage(reseller: Reseller): Promise<Usage> {
+  const total = zero()
+  for (const c of await Customer.query().where('reseller_id', reseller.id)) {
+    const u = await usageOf(c)
+    for (const k of Object.keys(total) as (keyof Usage)[]) total[k] += u[k]
+  }
+  total.cpus = Math.round(total.cpus * 100) / 100
+  return total
+}
+
+/**
+ * Refuse a change that would take a reseller's customers, together, over the
+ * pool the provider set (M17 part 3). Only limits the change grows count.
+ */
+export async function assertPoolRoom(resellerId: string, delta: Partial<Usage>) {
+  const reseller = await Reseller.findOrFail(resellerId)
+  if (reseller.status === 'suspended') throw new Error(`${reseller.name} is suspended`)
+  if (!reseller.packageId) return
+  const pool = await Package.findOrFail(reseller.packageId)
+  const after = await resellerUsage(reseller)
+  for (const [k, v] of Object.entries(delta) as [keyof Usage, number][]) after[k] += v
+  const over = overLimits(pool, after).filter((o) => (delta[o.key] ?? 0) > 0)
+  if (over.length) {
+    const what = over.map((o) => o.text.replace('package allows', 'pool allows')).join(', ')
+    throw new Error(`${reseller.name}'s customers would go over their pool: ${what}`)
   }
 }
 
