@@ -26,6 +26,7 @@ declare module '@adonisjs/inertia/types' {
     'domains/index': ExtractProps<(typeof import('../../inertia/pages/domains/index.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>
+    'imports/index': ExtractProps<(typeof import('../../inertia/pages/imports/index.vue'))['default']>
     'mcp_servers/index': ExtractProps<(typeof import('../../inertia/pages/mcp_servers/index.vue'))['default']>
     'monitoring/index': ExtractProps<(typeof import('../../inertia/pages/monitoring/index.vue'))['default']>
     'operations/audit': ExtractProps<(typeof import('../../inertia/pages/operations/audit.vue'))['default']>

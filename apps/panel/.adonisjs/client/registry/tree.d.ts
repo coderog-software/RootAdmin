@@ -81,6 +81,10 @@ export interface ApiDefinition {
   catalogue: {
     index: typeof routes['catalogue.index']
   }
+  imports: {
+    index: typeof routes['imports.index']
+    preview: typeof routes['imports.preview']
+  }
   deployments: {
     index: typeof routes['deployments.index']
   }

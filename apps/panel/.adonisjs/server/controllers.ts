@@ -22,6 +22,7 @@ export const controllers = {
   Customers: () => import('#controllers/customers_controller'),
   Domains: () => import('#controllers/domains_controller'),
   GitHooks: () => import('#controllers/git_hooks_controller'),
+  Imports: () => import('#controllers/imports_controller'),
   Invites: () => import('#controllers/invites_controller'),
   LoginLinks: () => import('#controllers/login_links_controller'),
   Mcp: () => import('#controllers/mcp_controller'),
