@@ -107,6 +107,11 @@ reports within 3 working days.
   secrets; generated values such as Laravel's `APP_KEY` are fresh per project and stored
   encrypted. Deploying a template applies the same role, scope and customer-limit checks as
   creating the project and add-ons by hand. See ADR 0034.
+- Catalogue apps (module M18): the panel can only name an app on the agent's allow-list; the
+  agent picks the image itself, mounts only named volumes at the paths listed for that app,
+  and refuses custom commands. Images follow a major tag and are pulled on each deploy. The
+  first visitor of a new app creates its admin account, so set a domain and finish setup
+  right away. See ADR 0035.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

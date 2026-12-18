@@ -15,6 +15,7 @@ import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
 import { assertActive, assertRoom, previewDelta } from '#services/customer_limits'
+import { findTemplate } from '#app/catalogue/templates'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -124,18 +125,62 @@ async function allocatePorts(serverId: string, count: number, also: number[] = [
 export const replicaCount = (project: Project, environment: Environment) =>
   environment === 'production' ? Math.min(Math.max(project.replicas ?? 1, 1), MAX_REPLICAS) : 1
 
-const LINK_REF = /\$\{link:([A-Za-z_][A-Za-z0-9_]{0,127})\}/g
+const LINK_REF =
+  /\$\{link:([A-Za-z_][A-Za-z0-9_]{0,127})(?::(host|port|hostport|user|password|database))?\}/g
+const PROJECT_URL = /\$\{project:url\}/g
 
-/** Replace each ${link:NAME} with a linked add-on's variable; unknown names fail the deploy. */
-export function fillLinks(value: string, linked: Record<string, string>): string {
-  return value.replace(LINK_REF, (_m, name: string) => {
-    const v = linked[name]
-    if (v === undefined) throw new Error(`No linked add-on provides ${name}`)
-    return v
-  })
+type LinkPart = 'host' | 'port' | 'hostport' | 'user' | 'password' | 'database'
+
+/** One part of a connection URL, for apps that want host, user and so on apart (M18). */
+function partOf(name: string, value: string, part: LinkPart) {
+  let u: URL
+  try {
+    u = new URL(value)
+  } catch {
+    throw new Error(`${name} is not a URL, so it has no ${part}`)
+  }
+  switch (part) {
+    case 'host':
+      return u.hostname
+    case 'port':
+      return u.port
+    case 'hostport':
+      return u.host
+    case 'user':
+      return decodeURIComponent(u.username)
+    case 'password':
+      return decodeURIComponent(u.password)
+    case 'database':
+      return decodeURIComponent(u.pathname.replace(/^\//, ''))
+  }
 }
 
-export async function envFor(project: Project, environment: Environment, containerPort: number) {
+/**
+ * Replace each ${link:NAME} (or ${link:NAME:part}) with a linked add-on's
+ * variable, and ${project:url} with where the deployment is served. Unknown
+ * names fail the deploy.
+ */
+export function fillLinks(value: string, linked: Record<string, string>, projectUrl = ''): string {
+  return value
+    .replace(LINK_REF, (_m, name: string, part?: LinkPart) => {
+      const v = linked[name]
+      if (v === undefined) throw new Error(`No linked add-on provides ${name}`)
+      return part ? partOf(name, v, part) : v
+    })
+    .replace(PROJECT_URL, () => projectUrl)
+}
+
+/** The public address of a deployment: its hostname, or its loopback port. */
+export function urlFor(hostname: string | null, port: number) {
+  return hostname ? `https://${hostname}` : `http://127.0.0.1:${port}`
+}
+
+export async function envFor(
+  project: Project,
+  environment: Environment,
+  containerPort: number,
+  projectUrl = ''
+) {
   const vars = await EnvVar.query()
     .where('project_id', project.id)
     .where('environment', environment)
@@ -150,8 +195,22 @@ export async function envFor(project: Project, environment: Environment, contain
   // ${link:NAME} (M18) copies a linked add-on's variable under another name,
   // e.g. Laravel's DB_URL from DATABASE_URL, so it follows the add-on.
   const linked = { ...env }
-  for (const [key, value] of raw) env[key] = fillLinks(fillReferences(value, secrets), linked)
+  for (const [key, value] of raw) {
+    env[key] = fillLinks(fillReferences(value, secrets), linked, projectUrl)
+  }
   return env
+}
+
+/** The named volume a catalogue app keeps its data in (M18 part 2). */
+export function appVolumes(project: Project) {
+  const app = project.app ? findTemplate(project.app)?.app : null
+  if (!app) return []
+  return [{ name: `ra-vol-${project.slug}-data`.slice(0, 70), path: app.volumePath }]
+}
+
+/** Apps run one copy on their own server: their data volume is not shared. */
+export function assertNotApp(project: Project, what: string) {
+  if (project.app) throw new Error(`${project.name} runs a catalogue app, which ${what}`)
 }
 
 async function removeContainer(serverId: string, name: string, operationId: string) {
@@ -209,12 +268,16 @@ function runWeb(
 ) {
   const remote = !!replica.serverId && replica.serverId !== project.serverId
   if (remote && !opts.remoteImage) throw new Error('No registry image for a copy on another server')
+  // A catalogue app is named, never its image: the agent's allow-list picks it.
+  const source = project.app
+    ? { app: project.app, image: '', volumes: appVolumes(project), healthSeconds: 300 }
+    : { image: remote ? opts.remoteImage : build.image }
   return runOnServer(
     replica.serverId ?? project.serverId,
     'container.run',
     {
       name: replica.name,
-      image: remote ? opts.remoteImage : build.image,
+      ...source,
       port: replica.port,
       ...(remote ? { bindIp: replica.addr } : {}),
       containerPort: opts.containerPort,
@@ -240,6 +303,9 @@ export async function deploy(
     throw new Error(`Build #${build.number} did not succeed, so it cannot be deployed`)
   }
   const { environment, operationId } = opts
+  if (project.app && environment !== 'production') {
+    assertNotApp(project, 'runs in production only')
+  }
   const branch = environment === 'production' ? project.branch : build.branch
   const hostname = hostnameFor(project, environment, branch)
   await assertActive(project)
@@ -268,10 +334,11 @@ export async function deploy(
   const number = Number(last?.n ?? 0) + 1
   const containerPort = containerPortFor(project, build)
   const tag = environment === 'production' ? 'prod' : `pv-${branchSlug(branch).slice(0, 20)}`
-  const count = replicaCount(project, environment)
+  const count = project.app ? 1 : replicaCount(project, environment)
   const container = `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-')
   // Production copies go round-robin over the project's servers (M16), the primary first.
-  const servers = environment === 'production' ? serversOf(project) : [project.serverId]
+  const servers =
+    environment === 'production' && !project.app ? serversOf(project) : [project.serverId]
   const addrs = await meshIps(servers.slice(1))
   const portsBy = new Map<string, number[]>()
   for (const id of servers) {
@@ -324,7 +391,13 @@ export async function deploy(
     return error
   }
 
-  const env = await envFor(project, environment, containerPort)
+  const url = urlFor(hostname, plan[0].port)
+  let env: Record<string, string>
+  try {
+    env = await envFor(project, environment, containerPort, url)
+  } catch (error) {
+    throw await fail(error)
+  }
   const labels = {
     'rootadmin.project': project.id,
     'rootadmin.deployment': deployment.id,
@@ -341,6 +414,21 @@ export async function deploy(
     }
   }
 
+  // A catalogue app's data volume is not safe to share between two copies,
+  // so the old copy stops first (a short outage instead of blue/green).
+  const stopped: Deployment[] = []
+  if (project.app) {
+    const running = await Deployment.query()
+      .where('project_id', project.id)
+      .where('environment', environment)
+      .where('status', 'active')
+      .whereNot('id', deployment.id)
+    for (const old of running) {
+      for (const c of placedOf(old)) await removeContainer(c.serverId, c.name, operationId)
+      stopped.push(old)
+    }
+  }
+
   // Every copy must start and pass its health check before traffic moves.
   const started: Replica[] = []
   for (const r of replicasOf(deployment)) {
@@ -351,13 +439,14 @@ export async function deploy(
       for (const s of started) {
         await removeContainer(s.serverId ?? project.serverId, s.name, operationId)
       }
+      for (const old of stopped) await restoreApp(old, operationId)
       throw await fail(count > 1 ? new Error(`Copy ${r.name}: ${(error as Error).message}`) : error)
     }
   }
 
   // Workers (production only) start before traffic moves, so a broken
   // worker fails the deploy and the live version keeps running.
-  if (environment === 'production') {
+  if (environment === 'production' && !project.app) {
     try {
       deployment.workers = JSON.stringify(
         await startWorkers(project, build, deployment, env, labels, operationId)
@@ -431,6 +520,7 @@ export async function undeploy(
  * removed copies stop getting traffic before they are stopped.
  */
 export async function scaleProduction(project: Project, replicas: number, operationId: string) {
+  if (replicas > 1) assertNotApp(project, 'runs one copy')
   if (replicas < 1 || replicas > MAX_REPLICAS) {
     throw new Error(`Replicas must be between 1 and ${MAX_REPLICAS}`)
   }
@@ -604,6 +694,22 @@ export async function sleepDeployment(d: Deployment, operationId: string) {
   return { slept: true, deployment: d.number, environment: d.environment }
 }
 
+/**
+ * A catalogue app's new version did not start after its old one was stopped:
+ * start the old one again. If that fails too it is left asleep, so the edge
+ * shows the wake page and the next visit tries once more.
+ */
+async function restoreApp(old: Deployment, operationId: string) {
+  old.merge({ sleepingAt: DateTime.now(), wakeRequestedAt: null })
+  await old.save()
+  try {
+    await wakeDeployment(old, operationId)
+  } catch (error) {
+    logger.warn({ err: error, deployment: old.id }, 'could not restart the previous app version')
+    if (old.hostname) await applyEdge(old.serverId, operationId).catch(() => {})
+  }
+}
+
 /** Start a sleeping deployment's copies again, then send traffic back to them. */
 export async function wakeDeployment(d: Deployment, operationId: string) {
   if (d.status !== 'active' || !d.sleepingAt) return { woken: false }
@@ -611,7 +717,12 @@ export async function wakeDeployment(d: Deployment, operationId: string) {
   await assertActive(project)
   const build = await Build.findOrFail(d.buildId)
   const containerPort = containerPortFor(project, build)
-  const env = await envFor(project, d.environment as Environment, containerPort)
+  const env = await envFor(
+    project,
+    d.environment as Environment,
+    containerPort,
+    urlFor(d.hostname, d.port)
+  )
   const labels = {
     'rootadmin.project': project.id,
     'rootadmin.deployment': d.id,

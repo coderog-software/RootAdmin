@@ -27,6 +27,8 @@ export async function createProject(
     rootDir?: string
     gitToken?: string
     customerId?: string
+    /** A catalogue app (M18 part 2): no repository, the agent runs its image. */
+    app?: { id: string; containerPort: number }
   },
   actorId: number | null
 ) {
@@ -41,12 +43,13 @@ export async function createProject(
   project.merge({
     name: input.name,
     slug: await uniqueSlug(input.name),
-    repoUrl: normalizeRepoUrl(input.repoUrl)!,
+    repoUrl: input.app ? '' : normalizeRepoUrl(input.repoUrl)!,
     branch: input.branch,
     rootDir: input.rootDir ?? '',
     serverId: server.id,
     createdById: actorId,
     customerId: input.customerId ?? null,
+    ...(input.app ? { app: input.app.id, containerPort: input.app.containerPort } : {}),
     ...limits,
   })
   project.rotateWebhookSecret()

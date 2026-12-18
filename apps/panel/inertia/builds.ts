@@ -20,6 +20,8 @@ export type ProjectView = {
   id: string
   name: string
   slug: string
+  /** A catalogue app (M18): no repository; it runs an allow-listed image. */
+  app: string | null
   repoUrl: string
   branch: string
   rootDir: string

@@ -12,13 +12,14 @@ type TemplateView = {
   description: string
   category: string
   mark: string
-  repoUrl: string
-  branch: string
+  repoUrl: string | null
+  branch: string | null
   rootDir: string
   healthPath: string | null
   addons: string[]
   variables: string[]
   docsUrl: string
+  app: { image: string; volumePath: string } | null
 }
 
 const props = defineProps<{
@@ -48,10 +49,17 @@ const categories = computed(() => {
 const colorOf = (t: TemplateView) => MARK_COLORS[props.templates.indexOf(t) % MARK_COLORS.length]
 const addonsOf = (t: TemplateView) => t.addons.map((a) => ADDON_LABELS[a] ?? a).join(', ')
 const sourceOf = (t: TemplateView) =>
-  `${t.repoUrl.replace(/^https:\/\//, '')}@${t.branch}${t.rootDir ? ` /${t.rootDir}` : ''}`
+  t.app
+    ? t.app.image
+    : `${(t.repoUrl ?? '').replace(/^https:\/\//, '')}@${t.branch}${t.rootDir ? ` /${t.rootDir}` : ''}`
 
 const selected = ref<TemplateView | null>(null)
-const draft = reactive({ name: '', serverId: props.servers[0]?.id ?? '', customerId: '' })
+const draft = reactive({
+  name: '',
+  serverId: props.servers[0]?.id ?? '',
+  customerId: '',
+  domain: '',
+})
 
 function pick(t: TemplateView) {
   selected.value = t
@@ -66,6 +74,7 @@ function deploy() {
     serverId: draft.serverId,
   }
   if (draft.customerId) input.customerId = draft.customerId
+  if (draft.domain.trim()) input.productionDomain = draft.domain.trim()
   router.post(urlFor('operations.store'), { name: 'template.deploy', input })
 }
 </script>
@@ -77,7 +86,7 @@ function deploy() {
       <div>
         <h1 class="cr-h1">Catalogue</h1>
         <div class="cr-page-header__meta">
-          Starters and frameworks you can deploy in one step, with their databases set up.
+          Starters, frameworks and apps you can deploy in one step, with their databases set up.
         </div>
       </div>
     </div>
@@ -115,7 +124,7 @@ function deploy() {
           <div class="cr-card__section cr-stack">
             <p style="margin: 0">{{ selected.description }}</p>
             <dl class="ra-kv">
-              <dt>Code</dt>
+              <dt>{{ selected.app ? 'Image' : 'Code' }}</dt>
               <dd class="cr-mono ra-wrap-line">{{ sourceOf(selected) }}</dd>
               <dt>Add-ons</dt>
               <dd>
@@ -126,6 +135,10 @@ function deploy() {
                 </template>
                 <span v-else class="cr-text-muted">None</span>
               </dd>
+              <template v-if="selected.app">
+                <dt>Data</dt>
+                <dd class="cr-mono">{{ selected.app.volumePath }}</dd>
+              </template>
               <dt>Variables</dt>
               <dd>
                 <span v-if="selected.variables.length" class="cr-mono ra-wrap-line">{{
@@ -144,7 +157,12 @@ function deploy() {
                 >
               </dd>
             </dl>
-            <p class="cr-text-muted cr-text-sm" style="margin: 0">
+            <CrBanner v-if="selected.app" tone="warning">
+              The first person to open {{ selected.name }} creates its admin account. Set a domain,
+              then open it and finish setup right after the deploy. Each redeploy pulls the latest
+              {{ selected.name }} of this version line; data stays in a volume on the server.
+            </CrBanner>
+            <p v-else class="cr-text-muted cr-text-sm" style="margin: 0">
               The project follows this code. To change it, fork it and point the project at your
               copy.
             </p>
@@ -170,6 +188,17 @@ function deploy() {
               <select id="tpl-server" v-model="draft.serverId" class="cr-select" required>
                 <option v-for="s in servers" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="tpl-domain">Domain (optional)</label>
+              <input
+                id="tpl-domain"
+                v-model="draft.domain"
+                class="cr-input"
+                placeholder="blog.example.com"
+                maxlength="253"
+              />
+              <div class="cr-field__help">Point its DNS at the server; HTTPS is set up for it.</div>
             </div>
             <div v-if="isAdmin && customers.length" class="cr-field">
               <label class="cr-field__label" for="tpl-customer">Hosting customer</label>

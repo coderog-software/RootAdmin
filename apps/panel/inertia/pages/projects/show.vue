@@ -123,7 +123,11 @@ function addVar() {
       <div>
         <h1 class="cr-h1">{{ project.name }}</h1>
         <div class="cr-page-header__meta ra-wrap-line">
-          {{ project.repoUrl }} <span class="cr-mono">@{{ project.branch }}</span> · on
+          <template v-if="project.app">App: {{ project.app }}</template>
+          <template v-else
+            >{{ project.repoUrl }} <span class="cr-mono">@{{ project.branch }}</span></template
+          >
+          · on
           {{ project.serverName }}
           <template v-if="production?.url">
             ·
@@ -137,7 +141,16 @@ function addVar() {
         <Link route="projects.traffic" :params="{ id: project.id }" class="cr-btn cr-btn--plain"
           >Traffic</Link
         >
-        <CrButton v-if="can('project.build')" variant="primary" @click="op('project.build')"
+        <CrButton
+          v-if="project.app && builds[0] && can('project.deploy')"
+          variant="primary"
+          @click="op('project.deploy', { buildId: builds[0].id, environment: 'production' })"
+          >Redeploy</CrButton
+        >
+        <CrButton
+          v-else-if="!project.app && can('project.build')"
+          variant="primary"
+          @click="op('project.build')"
           >Build and deploy</CrButton
         >
         <CrButton v-if="can('project.delete')" variant="plain" @click="op('project.delete')"
@@ -314,7 +327,7 @@ function addVar() {
               />
               <div class="cr-field__help">Point its DNS at the server. HTTPS is automatic.</div>
             </div>
-            <div class="cr-field">
+            <div v-if="!project.app" class="cr-field">
               <label class="cr-field__label" for="set-preview">Preview domain</label>
               <input
                 id="set-preview"
@@ -376,7 +389,7 @@ function addVar() {
                 />
               </div>
             </div>
-            <label class="cr-check">
+            <label v-if="!project.app" class="cr-check">
               <input
                 v-model="settings.autoDeploy"
                 type="checkbox"
@@ -390,7 +403,7 @@ function addVar() {
           </form>
         </CrCard>
 
-        <CrCard title="Scaling">
+        <CrCard v-if="!project.app" title="Scaling">
           <form class="cr-card__section cr-stack" @submit.prevent="applyScale">
             <p class="cr-text-secondary cr-text-sm" style="margin: 0">
               Production runs this many copies of the web container, on the project's server and any
@@ -497,7 +510,7 @@ function addVar() {
           </form>
         </CrCard>
 
-        <CrCard title="Workers">
+        <CrCard v-if="!project.app" title="Workers">
           <div class="cr-card__section cr-stack">
             <p v-if="!processes.length" class="cr-text-secondary" style="margin: 0">
               Long-running processes from the same image, such as a queue worker. They deploy and
@@ -538,7 +551,7 @@ function addVar() {
           </div>
         </CrCard>
 
-        <CrCard title="Cron jobs">
+        <CrCard v-if="!project.app" title="Cron jobs">
           <div class="cr-card__section cr-stack">
             <p v-if="!cronJobs.length" class="cr-text-secondary" style="margin: 0">
               Commands on a schedule (UTC), each in a fresh container from the live production
@@ -715,7 +728,7 @@ function addVar() {
           </div>
         </CrCard>
 
-        <CrCard title="Push to deploy">
+        <CrCard v-if="!project.app" title="Push to deploy">
           <div class="cr-card__section cr-stack">
             <p class="cr-text-secondary" style="margin: 0">
               Add a push webhook in GitHub, GitLab or Gitea with this URL and secret (content type

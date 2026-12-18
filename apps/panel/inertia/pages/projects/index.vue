@@ -47,7 +47,10 @@ defineProps<{
                     >{{ p.name }}</Link
                   >
                   <div class="cr-text-muted ra-wrap-line">
-                    {{ p.repoUrl }} <span class="cr-mono">@{{ p.branch }}</span>
+                    <template v-if="p.app">App: {{ p.app }}</template>
+                    <template v-else
+                      >{{ p.repoUrl }} <span class="cr-mono">@{{ p.branch }}</span></template
+                    >
                   </div>
                 </td>
                 <td>{{ p.serverName }}</td>
