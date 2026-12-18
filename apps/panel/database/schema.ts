@@ -648,6 +648,25 @@ export class InviteSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class LoginLinkSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'expiresAt', 'id', 'tokenHash', 'usedAt', 'userId'] as const
+  $columns = LoginLinkSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare tokenHash: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
 export class McpServerSchema extends BaseModel {
   static $columns = ['approved', 'createdAt', 'createdById', 'enabled', 'id', 'lastError', 'lastSyncedAt', 'name', 'serverName', 'token', 'tools', 'updatedAt', 'url'] as const
   $columns = McpServerSchema.$columns

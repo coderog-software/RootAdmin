@@ -80,6 +80,18 @@ const routes = {
     tokens: [[0,"invite"],[1,"token"]],
     types: placeholder as Registry['invite.accept']['types'],
   },
+  'login_link.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/login/link/:token',
+    tokens: [[0,"login"],[0,"link"],[1,"token"]],
+    types: placeholder as Registry['login_link.show']['types'],
+  },
+  'login_link.store': {
+    methods: ["POST"],
+    pattern: '/login/link/:token',
+    tokens: [[0,"login"],[0,"link"],[1,"token"]],
+    types: placeholder as Registry['login_link.store']['types'],
+  },
   'overview': {
     methods: ["GET","HEAD"],
     pattern: '/overview',
@@ -655,6 +667,12 @@ const routes = {
     pattern: '/api/v1/operations/:id/cancel',
     tokens: [[0,"api"],[0,"v1"],[0,"operations"],[1,"id"],[0,"cancel"]],
     types: placeholder as Registry['api.operations.cancel']['types'],
+  },
+  'api.billing.login_links': {
+    methods: ["POST"],
+    pattern: '/api/v1/billing/login-links',
+    tokens: [[0,"api"],[0,"v1"],[0,"billing"],[0,"login-links"]],
+    types: placeholder as Registry['api.billing.login_links']['types'],
   },
   'agent.enroll': {
     methods: ["POST"],

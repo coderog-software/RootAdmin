@@ -164,6 +164,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/invites_controller').default['accept']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'login_link.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/link/:token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+    }
+  }
+  'login_link.store': {
+    methods: ["POST"]
+    pattern: '/login/link/:token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+    }
+  }
   'overview': {
     methods: ["GET","HEAD"]
     pattern: '/overview'
@@ -1410,6 +1436,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
+    }
+  }
+  'api.billing.login_links': {
+    methods: ["POST"]
+    pattern: '/api/v1/billing/login-links'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
     }
   }
   'agent.enroll': {

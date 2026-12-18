@@ -13,6 +13,7 @@ declare module '@adonisjs/inertia/types' {
     'agents/show': ExtractProps<(typeof import('../../inertia/pages/agents/show.vue'))['default']>
     'approvals/index': ExtractProps<(typeof import('../../inertia/pages/approvals/index.vue'))['default']>
     'auth/invite': ExtractProps<(typeof import('../../inertia/pages/auth/invite.vue'))['default']>
+    'auth/link': ExtractProps<(typeof import('../../inertia/pages/auth/link.vue'))['default']>
     'auth/login': ExtractProps<(typeof import('../../inertia/pages/auth/login.vue'))['default']>
     'auth/mfa': ExtractProps<(typeof import('../../inertia/pages/auth/mfa.vue'))['default']>
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>

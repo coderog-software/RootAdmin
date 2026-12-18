@@ -6,7 +6,7 @@ import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import { urlFor } from '~/client'
 import type { Json } from '~/operations'
-import { type Usage } from '~/customers'
+import { statusLabel, type Usage } from '~/customers'
 
 defineProps<{
   resellers: {
@@ -78,7 +78,9 @@ function add() {
                 <td>{{ r.customers }}</td>
                 <td>{{ r.usage.memoryMb }} MB</td>
                 <td>
-                  <CrBadge v-if="r.status === 'suspended'" tone="critical">Suspended</CrBadge>
+                  <CrBadge v-if="r.status !== 'active'" tone="critical">{{
+                    statusLabel(r.status)
+                  }}</CrBadge>
                   <CrBadge v-else-if="r.overLimits.length" tone="warning">Over pool</CrBadge>
                   <CrBadge v-else tone="success">Active</CrBadge>
                 </td>

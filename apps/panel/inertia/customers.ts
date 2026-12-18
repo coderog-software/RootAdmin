@@ -49,3 +49,7 @@ export const limitOf = (pkg: PackageView | undefined, l: Limit) => {
 /** "3 of 5", or just "3" with no limit. */
 export const usedOf = (used: number, max: number | null) =>
   max === null ? `${used}` : `${used} of ${max}`
+
+/** Badge text for a customer's or reseller's status (M17 part 4 adds "terminated"). */
+export const statusLabel = (status: string) =>
+  status === 'terminated' ? 'Terminated' : status === 'suspended' ? 'Suspended' : status

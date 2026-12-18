@@ -15,6 +15,7 @@ import {
   type PoolView,
   limitOf,
   usedOf,
+  statusLabel,
 } from '~/customers'
 
 const props = defineProps<{
@@ -185,7 +186,9 @@ const inUse = (p: PackageView) => props.customers.some((c) => c.packageId === p.
                   </td>
                   <td>{{ usedOf(c.usage.memoryMb, maxOf(c, 'memoryMb')) }} MB</td>
                   <td>
-                    <CrBadge v-if="c.status === 'suspended'" tone="critical">Suspended</CrBadge>
+                    <CrBadge v-if="c.status !== 'active'" tone="critical">{{
+                      statusLabel(c.status)
+                    }}</CrBadge>
                     <CrBadge v-else-if="c.overLimits.length" tone="warning">Over limits</CrBadge>
                     <CrBadge v-else tone="success">Active</CrBadge>
                   </td>

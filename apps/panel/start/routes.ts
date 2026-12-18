@@ -51,6 +51,17 @@ router
   })
   .use(middleware.guest())
 
+// One-click sign-in from a billing system (M17 part 4). Not guest-only: the
+// link signs in its own person even when another session is open.
+router
+  .get('login/link/:token', [controllers.LoginLinks, 'show'])
+  .as('login_link.show')
+  .use(appThrottle)
+router
+  .post('login/link/:token', [controllers.LoginLinks, 'store'])
+  .as('login_link.store')
+  .use(authThrottle)
+
 // Authenticated app.
 router
   .group(() => {
@@ -367,6 +378,11 @@ router
       .post('/operations/:id/cancel', [controllers.api.Operations, 'cancel'])
       .as('api.operations.cancel')
       .where('id', router.matchers.uuid())
+    // Billing systems (M17 part 4): sign-in links for their clients.
+    router
+      .post('/billing/login-links', [controllers.api.Billing, 'loginLink'])
+      .as('api.billing.login_links')
+      .use(middleware.scope({ scope: 'customers:write' }))
   })
   .prefix('/api/v1')
   .use([middleware.auth({ guards: ['api'] }), apiThrottle])
