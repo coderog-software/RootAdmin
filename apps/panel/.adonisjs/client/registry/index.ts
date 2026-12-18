@@ -194,6 +194,18 @@ const routes = {
     tokens: [[0,"catalogue"]],
     types: placeholder as Registry['catalogue.index']['types'],
   },
+  'imports.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/imports',
+    tokens: [[0,"imports"]],
+    types: placeholder as Registry['imports.index']['types'],
+  },
+  'imports.preview': {
+    methods: ["POST"],
+    pattern: '/imports/preview',
+    tokens: [[0,"imports"],[0,"preview"]],
+    types: placeholder as Registry['imports.preview']['types'],
+  },
   'deployments.index': {
     methods: ["GET","HEAD"],
     pattern: '/deployments',

@@ -57,6 +57,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   CATALOGUE_REPO_URL: Env.schema.string.optional({ format: 'url', tld: false }),
   CATALOGUE_BRANCH: Env.schema.string.optional(),
 
+  // Imports (M18): Vercel and Netlify API addresses, for a proxy or mirror.
+  IMPORT_VERCEL_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  IMPORT_NETLIFY_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+
   // Agent mutual TLS (M15): a second listener only for server agents. Off when unset.
   // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port);
   // several https URLs, comma separated, when panels share one database (M16).

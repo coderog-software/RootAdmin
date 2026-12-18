@@ -112,6 +112,10 @@ reports within 3 working days.
   and refuses custom commands. Images follow a major tag and are pulled on each deploy. The
   first visitor of a new app creates its admin account, so set a domain and finish setup
   right away. See ADR 0035.
+- Imports (module M18): the Vercel or Netlify token is used only for the request it comes
+  with; it is encrypted in the operation's stored input like any sensitive field and sent
+  only to the provider. Results list variable names, never values. Values the provider
+  hides are not guessed: they are listed for the person to set. See ADR 0036.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

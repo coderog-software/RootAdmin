@@ -305,3 +305,15 @@ scaling, extra servers, workers and cron jobs are refused for them. `template.de
 takes an optional `productionDomain`. Variables may use `${link:NAME:part}` (part is `host`,
 `port`, `hostport`, `user`, `password` or `database` of the add-on's URL) and
 `${project:url}`.
+
+## Imports from Vercel and Netlify (M18)
+
+`import.preview` (`{provider: "vercel"|"netlify", token, teamId?}`, member with
+`projects:write`) lists the account's projects: `repoUrl`, `branch`, `rootDir`, `framework`,
+`domains`, `variables` (names only), `hidden` (values the provider will not reveal),
+`skipped` and `notes`. `import.run` (`{provider, token, teamId?, sourceIds, serverId,
+gitToken?, customerId?, domains?, build?}`) creates one project per id with its variables and,
+unless `build` is false, requests its first build. `domains: true` attaches the first custom
+domain; do that only once its DNS points at the server. The token is used for that request
+only and stored nowhere else.
+

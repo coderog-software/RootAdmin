@@ -114,6 +114,9 @@ router
     router.get('/projects', [controllers.Projects, 'index']).as('projects.index')
     // Template catalogue (M18).
     router.get('/catalogue', [controllers.Catalogue, 'index']).as('catalogue.index')
+    // Imports from Vercel and Netlify (M18).
+    router.get('/imports', [controllers.Imports, 'index']).as('imports.index')
+    router.post('/imports/preview', [controllers.Imports, 'preview']).as('imports.preview')
     router.get('/deployments', [controllers.Projects, 'deployments']).as('deployments.index')
     router
       .get('/projects/:id', [controllers.Projects, 'show'])

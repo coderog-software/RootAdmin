@@ -25,6 +25,7 @@ const nav = [
   { route: 'overview', href: '/overview', label: 'Overview', icon: 'home' },
   { route: 'projects.index', href: '/projects', label: 'Projects', icon: 'folder' },
   { route: 'catalogue.index', href: '/catalogue', label: 'Catalogue', icon: 'store' },
+  { route: 'imports.index', href: '/imports', label: 'Import', icon: 'download' },
   { route: 'deployments.index', href: '/deployments', label: 'Deployments', icon: 'rocket' },
   { route: 'servers.index', href: '/servers', label: 'Servers', icon: 'server' },
   { route: 'domains.index', href: '/domains', label: 'Domains', icon: 'globe' },
