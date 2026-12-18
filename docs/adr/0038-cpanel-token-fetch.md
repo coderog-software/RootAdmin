@@ -34,6 +34,10 @@ text files.
 - `cpanel.import` now refuses an upload made by someone else unless the requester is an
   admin.
 
+- **From a link** (added with this ADR): `cpanel.fetch_url` downloads a backup from an https
+  link with `safeDownload` (the `safe_http` address guard, applied again on each of at most
+  3 redirects, size cap, no cookies or auth). The link is a sensitive field.
+
 ## Consequences
 - The cPanel account must have the FTP feature and FTPS (TLS) enabled; most do. The host
   name must match the server's certificate, so use the server name you sign in to cPanel

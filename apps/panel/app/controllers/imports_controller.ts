@@ -31,6 +31,7 @@ export default class ImportsController {
     const run = operations.get('import.run')
     const cpanel = operations.get('cpanel.import')
     const fetchOp = operations.get('cpanel.fetch')
+    const urlOp = operations.get('cpanel.fetch_url')
     const admin = hasRole(actor.role, 'admin')
     const servers = await Server.query().orderBy('name')
     const customers = admin ? await Customer.query().orderBy('name') : []
@@ -44,6 +45,7 @@ export default class ImportsController {
       canImport: !!run && denyRequest(run, actor) === null,
       canImportCpanel: !!cpanel && denyRequest(cpanel, actor) === null,
       canFetchCpanel: !!fetchOp && denyRequest(fetchOp, actor) === null,
+      canFetchUrl: !!urlOp && denyRequest(urlOp, actor) === null,
       maxUploadMb: maxUploadMb(),
       isAdmin: admin,
     })
@@ -153,11 +155,29 @@ export default class ImportsController {
     }
   }
 
+  /** POST /imports/cpanel/url: starts cpanel.fetch_url and answers its id at once. */
+  async cpanelUrl(ctx: HttpContext) {
+    try {
+      const { operation } = await engine.request(
+        'cpanel.fetch_url',
+        { url: ctx.request.input('url') },
+        actorFrom(ctx)
+      )
+      return { operationId: operation.id }
+    } catch (error) {
+      if (error instanceof vineErrors.E_VALIDATION_ERROR) {
+        return ctx.response.badRequest({ error: 'Paste the https link of the backup' })
+      }
+      if (error instanceof OperationError) return ctx.response.badRequest({ error: error.message })
+      throw error
+    }
+  }
+
   /** GET /imports/cpanel/fetch/:id: how a fetch started by this person is going. */
   async cpanelFetchStatus(ctx: HttpContext) {
     const op = await Operation.find(ctx.params.id)
     const actor = actorFrom(ctx)
-    if (!op || op.name !== 'cpanel.fetch' || op.actorId === null || op.actorId !== actor.id) {
+    if (!op || !FETCHES.includes(op.name) || op.actorId === null || op.actorId !== actor.id) {
       return ctx.response.notFound({ error: 'No such fetch' })
     }
     if (op.status === 'succeeded') {
@@ -186,6 +206,8 @@ export default class ImportsController {
     }
   }
 }
+
+const FETCHES = ['cpanel.fetch', 'cpanel.fetch_url']
 
 function cleanName(name: string) {
   let decoded = name

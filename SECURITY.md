@@ -127,6 +127,10 @@ reports within 3 working days.
   FTPS with certificate checks on both connections, never plain FTP, through a temporary FTP
   account limited to a folder holding only the backup; the account, its folder and the backup
   are always deleted from cPanel afterwards. See ADR 0038.
+- cPanel backup from a link (module M18): only https links without credentials are fetched,
+  only from public addresses (checked at connect time, again on every redirect, at most 3),
+  with a size cap; no cookies or auth are sent, errors never repeat the link, and the link is
+  kept encrypted in the stored input.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
