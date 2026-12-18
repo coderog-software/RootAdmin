@@ -16,6 +16,8 @@ export type ScannedRoutes = {
     'setup.store': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'invite.accept': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'login_link.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'login_link.store': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.store': { paramsTuple?: []; params?: {} }
@@ -112,6 +114,7 @@ export type ScannedRoutes = {
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.billing.login_links': { paramsTuple?: []; params?: {} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.mtls': { paramsTuple?: []; params?: {} }
@@ -134,6 +137,7 @@ export type ScannedRoutes = {
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'login_link.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -203,6 +207,7 @@ export type ScannedRoutes = {
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'login_link.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'overview': { paramsTuple?: []; params?: {} }
     'operations.index': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -268,6 +273,7 @@ export type ScannedRoutes = {
     'mfa.verify': { paramsTuple?: []; params?: {} }
     'setup.store': { paramsTuple?: []; params?: {} }
     'invite.accept': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
+    'login_link.store': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.mfa.start': { paramsTuple?: []; params?: {} }
@@ -298,6 +304,7 @@ export type ScannedRoutes = {
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.operations.store': { paramsTuple?: []; params?: {} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.billing.login_links': { paramsTuple?: []; params?: {} }
     'agent.enroll': { paramsTuple?: []; params?: {} }
     'agent.heartbeat': { paramsTuple?: []; params?: {} }
     'agent.mtls': { paramsTuple?: []; params?: {} }

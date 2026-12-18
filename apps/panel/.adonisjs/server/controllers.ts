@@ -8,6 +8,7 @@ export const controllers = {
   Agent: () => import('#controllers/agent_controller'),
   Agents: () => import('#controllers/agents_controller'),
   api: {
+    Billing: () => import('#controllers/api/billing_controller'),
     Me: () => import('#controllers/api/me_controller'),
     Operations: () => import('#controllers/api/operations_controller'),
     Servers: () => import('#controllers/api/servers_controller'),
@@ -21,6 +22,7 @@ export const controllers = {
   Domains: () => import('#controllers/domains_controller'),
   GitHooks: () => import('#controllers/git_hooks_controller'),
   Invites: () => import('#controllers/invites_controller'),
+  LoginLinks: () => import('#controllers/login_links_controller'),
   Mcp: () => import('#controllers/mcp_controller'),
   McpServers: () => import('#controllers/mcp_servers_controller'),
   Monitoring: () => import('#controllers/monitoring_controller'),

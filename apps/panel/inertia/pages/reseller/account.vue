@@ -22,7 +22,7 @@ const props = defineProps<{
   invites: { id: number; email: string; expiresAt: string | null }[]
 }>()
 const page = usePage()
-const suspended = computed(() => props.reseller.status === 'suspended')
+const suspended = computed(() => props.reseller.status !== 'active')
 </script>
 
 <template>

@@ -10,7 +10,7 @@ import BrandForm, { type BrandView } from '~/components/brand_form.vue'
 import DomainClaimsCard from '~/components/domain_claims_card.vue'
 import { urlFor } from '~/client'
 import { type Json, when } from '~/operations'
-import type { CustomerView, PackageView, PoolView } from '~/customers'
+import { statusLabel, type CustomerView, type PackageView, type PoolView } from '~/customers'
 
 const props = defineProps<{
   reseller: {
@@ -45,7 +45,7 @@ const props = defineProps<{
 
 const op = (name: string, input: Record<string, Json>) =>
   router.post(urlFor('operations.store'), { name, input })
-const suspended = computed(() => props.reseller.status === 'suspended')
+const suspended = computed(() => props.reseller.status !== 'active')
 const suspend = reactive({ reason: '', asking: false })
 
 const edit = reactive({
@@ -80,7 +80,7 @@ const empty = computed(
         <Link route="resellers.index" class="cr-text-muted cr-text-sm">← Resellers</Link>
         <h1 class="cr-h1">
           {{ reseller.name }}
-          <CrBadge v-if="suspended" tone="critical">Suspended</CrBadge>
+          <CrBadge v-if="suspended" tone="critical">{{ statusLabel(reseller.status) }}</CrBadge>
           <CrBadge v-else tone="success">Active</CrBadge>
         </h1>
         <div class="cr-page-header__meta">
@@ -174,7 +174,9 @@ const empty = computed(
                   <td>{{ c.package }}</td>
                   <td>{{ c.usage.projects }}</td>
                   <td>
-                    <CrBadge v-if="c.status === 'suspended'" tone="critical">Suspended</CrBadge>
+                    <CrBadge v-if="c.status !== 'active'" tone="critical">{{
+                      statusLabel(c.status)
+                    }}</CrBadge>
                     <CrBadge v-else tone="success">Active</CrBadge>
                   </td>
                 </tr>

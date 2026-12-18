@@ -8,7 +8,14 @@ import PeopleCard from '~/components/people_card.vue'
 import UsageRows from '~/components/usage_rows.vue'
 import { urlFor } from '~/client'
 import { type Json, when } from '~/operations'
-import { type Area, type CustomerView, type Limit, type PackageView, limitOf } from '~/customers'
+import {
+  type Area,
+  type CustomerView,
+  type Limit,
+  type PackageView,
+  limitOf,
+  statusLabel,
+} from '~/customers'
 
 const props = defineProps<{
   area: Area
@@ -98,7 +105,7 @@ function createProject() {
   op('project.create', input)
 }
 const assign = ref('')
-const suspended = computed(() => props.customer.status === 'suspended')
+const suspended = computed(() => props.customer.status !== 'active')
 </script>
 
 <template>
@@ -112,7 +119,7 @@ const suspended = computed(() => props.customer.status === 'suspended')
         <Link v-else route="customers.index" class="cr-text-muted cr-text-sm">← Customers</Link>
         <h1 class="cr-h1">
           {{ customer.name }}
-          <CrBadge v-if="suspended" tone="critical">Suspended</CrBadge>
+          <CrBadge v-if="suspended" tone="critical">{{ statusLabel(customer.status) }}</CrBadge>
           <CrBadge v-else tone="success">Active</CrBadge>
         </h1>
         <div class="cr-page-header__meta">

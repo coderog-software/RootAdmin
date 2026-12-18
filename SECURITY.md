@@ -95,6 +95,13 @@ reports within 3 working days.
   and set only domains they proved with a DNS TXT record. Brand logos are PNG, JPEG or WebP
   (no SVG), at most 64 KB, checked by content, and served with `nosniff` and a `default-src
   'none'` policy. See ADR 0032.
+- Billing systems (module M17, WHMCS): billing operations need an admin token with
+  `customers:write` and reach only the provider's own accounts by reference. An email that
+  already signs in anywhere is refused, so billing can't take over a staff account.
+  Termination never deletes data. Sign-in links work once, within 60 seconds, only for a
+  customer's or reseller's person; only their hash is stored, a POST is needed to use one,
+  and two-factor still applies. The WHMCS module verifies TLS and masks the token,
+  passwords and links in its log. See ADR 0033.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

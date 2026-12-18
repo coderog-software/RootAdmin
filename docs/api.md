@@ -13,7 +13,7 @@ Send `Authorization: Bearer <token>`.
 | --- | --- | --- | --- |
 | GET | `/me` | any | Who the token belongs to |
 | GET | `/operations/catalog` | any | Operations this token may request, with JSON Schema inputs |
-| POST | `/operations` | the operation's scope | `{ "name", "input" }`; optional `Idempotency-Key` header. 202 when created, 200 on replay, 409 if the key was used for a different request |
+| POST | `/operations` | the operation's scope | `{ "name", "input" }`; optional `Idempotency-Key` header. 202 when created, 200 on replay, 409 if the key was used for a different request. `?wait=N` (seconds, max 30) answers once it finishes or needs a person |
 | GET | `/operations` | `operations:read` | `?status=` and `?limit=` (max 100) |
 | GET | `/operations/:id` | own, or `operations:read` | |
 | POST | `/operations/:id/cancel` | requester or admin | Only while waiting |
@@ -277,3 +277,13 @@ session only and can request, for their own records: `package.set`/`remove`,
 `productionDomain`/`previewDomain` (covered by a verified claim), and the customer project
 operations above. A claim is verified by a TXT record `_rootadmin-challenge.<host>` with value
 `rootadmin-verify=<token>`. Logos are served at `/brand/logo` and `/brand/logo/:resellerId`.
+
+Billing systems (M17 part 4, WHMCS module in `plugins/whmcs`). Accounts are named by the
+billing reference `ref` (e.g. `whmcs:42`): `billing.account.set` (`{ref, kind?:
+customer|reseller, package, name, email, password?}`; creates or updates the account on a
+provider package by name, with one person who signs in by email), `billing.account.get`,
+`billing.account.suspend` (`{ref, reason}`), `billing.account.unsuspend`,
+`billing.account.terminate` (keeps all data; people turned off; status `terminated`) and
+`billing.account.password` (`{ref, password}`, 12+ characters). `POST
+/api/v1/billing/login-links` (`{ref}`, admin token with `customers:write`) returns `{url,
+expiresAt}`: a sign-in link for the account's person that works once within 60 seconds.

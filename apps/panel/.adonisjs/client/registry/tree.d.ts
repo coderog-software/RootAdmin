@@ -27,6 +27,10 @@ export interface ApiDefinition {
     show: typeof routes['invite.show']
     accept: typeof routes['invite.accept']
   }
+  loginLink: {
+    show: typeof routes['login_link.show']
+    store: typeof routes['login_link.store']
+  }
   overview: typeof routes['overview']
   operations: {
     index: typeof routes['operations.index']
@@ -196,6 +200,9 @@ export interface ApiDefinition {
     servers: {
       index: typeof routes['api.servers.index']
       show: typeof routes['api.servers.show']
+    }
+    billing: {
+      loginLinks: typeof routes['api.billing.login_links']
     }
   }
   agent: {
