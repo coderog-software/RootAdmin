@@ -836,8 +836,10 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['app', 'autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
+  @column()
+  declare app: string | null
   @column()
   declare autoDeploy: boolean
   @column()

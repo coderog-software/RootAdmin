@@ -7,7 +7,7 @@ import Process from '#models/process'
 import Project from '#models/project'
 import { defineOperation } from '#app/operations/registry'
 import { splitCommand, validCron } from '#services/cron'
-import { NETWORK, envFor, limitsFor } from '#services/deploys'
+import { NETWORK, assertNotApp, envFor, limitsFor } from '#services/deploys'
 import { runOnServer } from '#services/server_jobs'
 import { emit } from '#services/alerts'
 import { assertActive, assertRoom, oneMore } from '#services/customer_limits'
@@ -70,6 +70,7 @@ defineOperation({
   async run(input: { projectId: string; name: string; command: string }) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
+    assertNotApp(project, 'runs its image as it is, without extra processes')
     const existing = await Process.query()
       .where('project_id', project.id)
       .where('name', input.name)
@@ -149,6 +150,7 @@ defineOperation({
   }) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
+    assertNotApp(project, 'runs its image as it is, without cron jobs')
     const existing = await CronJob.query()
       .where('project_id', project.id)
       .where('name', input.name)

@@ -364,6 +364,9 @@ defineOperation({
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
     if (input.productionDomain !== undefined) project.productionDomain = input.productionDomain
+    if (input.previewDomain && project.app) {
+      throw new Error(`${project.name} runs a catalogue app, which has no previews`)
+    }
     if (input.previewDomain !== undefined) project.previewDomain = input.previewDomain
     if (input.containerPort !== undefined) project.containerPort = input.containerPort
     if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy

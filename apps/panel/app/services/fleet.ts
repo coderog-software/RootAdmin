@@ -301,6 +301,9 @@ export const serversOf = (project: Project) => [project.serverId, ...nodesOf(pro
 /** Check and save the extra servers of a project. */
 export async function setProjectServers(project: Project, serverIds: string[]) {
   const ids = [...new Set(serverIds)].filter((id) => id !== project.serverId)
+  if (ids.length && project.app) {
+    throw new Error(`${project.name} runs a catalogue app, which keeps its data on its own server`)
+  }
   if (ids.length) {
     const links = await AddonLink.query().where('project_id', project.id).first()
     if (links) {

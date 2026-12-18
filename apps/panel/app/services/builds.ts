@@ -68,6 +68,11 @@ export async function runBuild(
   }
 ) {
   await assertActive(project)
+  if (project.app) {
+    throw new Error(
+      `${project.name} runs a catalogue app, which has no code to build; redeploy it instead`
+    )
+  }
   const last = await db.from('builds').where('project_id', project.id).max('number as n').first()
   const build = await Build.create({
     projectId: project.id,

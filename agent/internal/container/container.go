@@ -60,6 +60,10 @@ type RunArgs struct {
 	// loopback, so the edge on another server can reach it (M16). It must be
 	// the address this server joined the mesh with.
 	BindIP string `json:"bindIp,omitempty"`
+	// App names a catalogue app (M18): its image comes from Apps, not from
+	// the panel, and Volumes may mount named volumes at the app's data paths.
+	App     string   `json:"app,omitempty"`
+	Volumes []Volume `json:"volumes,omitempty"`
 }
 
 // privateRegistry reports whether an image name's registry prefix, if any,
@@ -155,7 +159,12 @@ func (a *RunArgs) Validate() error {
 	if !name.MatchString(a.Name) {
 		return fmt.Errorf("invalid container name %q", a.Name)
 	}
-	if !image.MatchString(a.Image) || !privateRegistry(a.Image) {
+	if err := a.validateApp(); err != nil {
+		return err
+	}
+	if a.App != "" {
+		a.Image = Apps[a.App].Image
+	} else if !image.MatchString(a.Image) || !privateRegistry(a.Image) {
 		return fmt.Errorf("invalid image %q", a.Image)
 	}
 	if a.Worker {
@@ -321,6 +330,16 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	sort.Strings(keys)
 	for _, k := range keys {
 		args = append(args, "--label", k+"="+a.Labels[k])
+	}
+	for _, v := range a.Volumes {
+		args = append(args, "--mount", "type=volume,source="+v.Name+",target="+v.Path)
+	}
+	if a.App != "" {
+		// Catalogue apps follow their tag: pull so a redeploy picks up fixes.
+		fmt.Fprintf(log, "==> Pulling %s\n", a.Image)
+		if out, code, err := m.Exec(ctx, "docker", "pull", "--quiet", "--", a.Image); err != nil || code != 0 {
+			return nil, fmt.Errorf("docker pull failed (exit %d): %s", code, clip(out))
+		}
 	}
 	args = append(args, "--", a.Image)
 	args = append(args, a.Command...)

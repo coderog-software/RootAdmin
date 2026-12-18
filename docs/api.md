@@ -297,3 +297,11 @@ the template has add-ons) creates the project, add-ons, links and variables, the
 `project.build` (its id is `buildOperationId` in the result). A variable value may contain
 `${link:NAME}`, filled at each deploy from a linked add-on's variable (e.g. `DB_URL` =
 `${link:DATABASE_URL}`).
+
+Apps (part 2: `wordpress`, `ghost`, `n8n`, `uptime-kuma`, `gitea`) have no code to build:
+`template.deploy` deploys their allow-listed image straight away (`deployOperationId` in the
+result) with a data volume. They run one copy in production only, so builds, previews,
+scaling, extra servers, workers and cron jobs are refused for them. `template.deploy` also
+takes an optional `productionDomain`. Variables may use `${link:NAME:part}` (part is `host`,
+`port`, `hostport`, `user`, `password` or `database` of the add-on's URL) and
+`${project:url}`.

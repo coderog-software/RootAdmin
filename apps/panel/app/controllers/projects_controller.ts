@@ -49,6 +49,7 @@ function presentProject(p: Project, serverName: string) {
     id: p.id,
     name: p.name,
     slug: p.slug,
+    app: p.app,
     repoUrl: p.repoUrl,
     branch: p.branch,
     rootDir: p.rootDir,
