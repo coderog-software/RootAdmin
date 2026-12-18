@@ -362,3 +362,29 @@ func (c *Client) AppendLog(ctx context.Context, id, text string) error {
 	}
 	return c.do(ctx, http.MethodPost, "/agent/v1/jobs/"+id+"/log", map[string]string{"text": text}, nil)
 }
+
+// Download streams a panel path (a cPanel backup for an import, M18) into w.
+func (c *Client) Download(ctx context.Context, path string, w io.Writer) error {
+	cn := c.conn.Load()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cn.base()+path, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	if c.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	}
+	// The shared client has a short timeout; a large backup needs longer.
+	hc := *cn.http
+	hc.Timeout = 0
+	res, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("GET %s: %d", path, res.StatusCode)
+	}
+	_, err = io.Copy(w, res.Body)
+	return err
+}

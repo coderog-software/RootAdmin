@@ -22,6 +22,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
+	"github.com/coderog-software/rootadmin/agent/internal/cpanel"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
@@ -54,6 +55,8 @@ type Runner struct {
 	Addons *addon.Manager
 	// Backups runs backup.* jobs (module M12).
 	Backups *backup.Manager
+	// CPanel imports sites from cPanel backups (M18).
+	CPanel *cpanel.Manager
 	// Shield keeps the edge routes and rate-limit blocks (M15).
 	Shield *edge.Shield
 	// Waker serves the wake page of sleeping projects (M16), or nil.
@@ -108,7 +111,7 @@ func NewRunner(cfg *config.Config) *Runner {
 		CertsDir: "/etc/docker/certs.d",
 		Dial:     container.TCPDial,
 	}
-	return &Runner{
+	r := &Runner{
 		Fleet:   fl,
 		Config:  cfg,
 		Exec:    systemExec,
@@ -133,6 +136,13 @@ func NewRunner(cfg *config.Config) *Runner {
 			Dir:  filepath.Join(cfg.DataDir, "backups"),
 		},
 	}
+	r.CPanel = &cpanel.Manager{
+		Pipe:       backup.SystemPipe,
+		Exec:       container.Exec(systemExec),
+		Containers: r.Containers,
+		Dir:        filepath.Join(cfg.DataDir, "imports"),
+	}
+	return r
 }
 
 type serviceArgs struct {
@@ -348,6 +358,20 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return r.Backups.Create(ctx, a, log)
 		}
 		return r.Backups.Restore(ctx, a, log)
+
+	case "cpanel.site":
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
+		var a cpanel.Args
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		log := r.openLog(j.ID)
+		defer log.Close()
+		ctx, cancel := context.WithTimeout(ctx, BackupTimeout)
+		defer cancel()
+		return r.CPanel.Site(ctx, a, log)
 
 	case "backup.delete", "backup.test":
 		var a backup.Args

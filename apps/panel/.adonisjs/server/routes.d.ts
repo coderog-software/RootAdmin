@@ -37,6 +37,7 @@ export type ScannedRoutes = {
     'catalogue.index': { paramsTuple?: []; params?: {} }
     'imports.index': { paramsTuple?: []; params?: {} }
     'imports.preview': { paramsTuple?: []; params?: {} }
+    'imports.cpanel': { paramsTuple?: []; params?: {} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -124,6 +125,7 @@ export type ScannedRoutes = {
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.wake': { paramsTuple?: []; params?: {} }
+    'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -201,6 +203,7 @@ export type ScannedRoutes = {
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
+    'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'mcp.get': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
@@ -273,6 +276,7 @@ export type ScannedRoutes = {
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
+    'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'mcp.get': { paramsTuple?: []; params?: {} }
   }
   POST: {
@@ -284,6 +288,7 @@ export type ScannedRoutes = {
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'imports.preview': { paramsTuple?: []; params?: {} }
+    'imports.cpanel': { paramsTuple?: []; params?: {} }
     'settings.mfa.start': { paramsTuple?: []; params?: {} }
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }

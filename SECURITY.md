@@ -116,6 +116,12 @@ reports within 3 working days.
   with; it is encrypted in the operation's stored input like any sensitive field and sent
   only to the provider. Results list variable names, never values. Values the provider
   hides are not guessed: they are listed for the person to set. See ADR 0036.
+- cPanel import (module M18): uploads are stored mode 0600 under `tmp/imports`, expire after
+  a day and are deleted after the import. Only the agent of the chosen server can download
+  one, only while it is being imported, and it checks the sha256. Only the chosen document
+  roots and dumps are used: links, devices and set-id bits are dropped, files go into a new
+  volume through a container with no network, and DEFINER clauses are removed from dumps.
+  See ADR 0037.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

@@ -60,6 +60,8 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Imports (M18): Vercel and Netlify API addresses, for a proxy or mirror.
   IMPORT_VERCEL_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
   IMPORT_NETLIFY_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  // Largest cPanel backup accepted for upload, in MB (default 8192).
+  CPANEL_IMPORT_MAX_MB: Env.schema.number.optional(),
 
   // Agent mutual TLS (M15): a second listener only for server agents. Off when unset.
   // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port);

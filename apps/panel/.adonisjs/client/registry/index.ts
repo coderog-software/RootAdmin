@@ -206,6 +206,12 @@ const routes = {
     tokens: [[0,"imports"],[0,"preview"]],
     types: placeholder as Registry['imports.preview']['types'],
   },
+  'imports.cpanel': {
+    methods: ["POST"],
+    pattern: '/imports/cpanel',
+    tokens: [[0,"imports"],[0,"cpanel"]],
+    types: placeholder as Registry['imports.cpanel']['types'],
+  },
   'deployments.index': {
     methods: ["GET","HEAD"],
     pattern: '/deployments',
@@ -727,6 +733,12 @@ const routes = {
     pattern: '/agent/v1/wake',
     tokens: [[0,"agent"],[0,"v1"],[0,"wake"]],
     types: placeholder as Registry['agent.wake']['types'],
+  },
+  'agent.imports.archive': {
+    methods: ["GET","HEAD"],
+    pattern: '/agent/v1/imports/:id/archive',
+    tokens: [[0,"agent"],[0,"v1"],[0,"imports"],[1,"id"],[0,"archive"]],
+    types: placeholder as Registry['agent.imports.archive']['types'],
   },
   'agent.jobs.result': {
     methods: ["POST"],

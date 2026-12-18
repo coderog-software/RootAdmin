@@ -25,12 +25,34 @@ const props = defineProps<{
   servers: { id: string; name: string }[]
   customers: { id: string; name: string }[]
   canImport: boolean
+  canImportCpanel: boolean
+  maxUploadMb: number
   isAdmin: boolean
 }>()
 
+type CpanelSite = {
+  domain: string
+  docRoot: string
+  aliases: string[]
+  wordpress: boolean
+  dbName: string | null
+}
+type CpanelUpload = {
+  importId: string
+  fileName: string
+  size: number
+  summary: {
+    user: string | null
+    mainDomain: string | null
+    sites: CpanelSite[]
+    databases: { dump: string; name: string; size: number }[]
+  }
+}
+type SitePick = { on: boolean; name: string; database: string }
+
 // The token lives only in this page: it is sent with each request and never stored.
 const form = reactive({
-  provider: 'vercel' as 'vercel' | 'netlify',
+  provider: 'vercel' as 'vercel' | 'netlify' | 'cpanel',
   token: '',
   teamId: '',
   serverId: props.servers[0]?.id ?? '',
@@ -44,7 +66,94 @@ const picked = ref<string[]>([])
 const busy = ref(false)
 const error = ref('')
 
-const label = computed(() => (form.provider === 'vercel' ? 'Vercel' : 'Netlify'))
+const label = computed(() =>
+  form.provider === 'vercel' ? 'Vercel' : form.provider === 'netlify' ? 'Netlify' : 'cPanel'
+)
+
+// cPanel: the backup file is uploaded once; the sites in it are picked below.
+const backup = ref<File | null>(null)
+const uploaded = ref<CpanelUpload | null>(null)
+const progress = ref(0)
+const picks = ref<Record<string, SitePick>>({})
+const mb = (n: number) => `${Math.max(1, Math.round(n / 1024 / 1024))} MB`
+const chosenSites = computed(() =>
+  uploaded.value ? uploaded.value.summary.sites.filter((s) => picks.value[s.docRoot]?.on) : []
+)
+
+function pickFile(event: Event) {
+  backup.value = (event.target as HTMLInputElement).files?.[0] ?? null
+  error.value = ''
+}
+
+function upload() {
+  const file = backup.value
+  if (!file) return
+  if (file.size > props.maxUploadMb * 1024 * 1024) {
+    error.value = `The backup is larger than ${props.maxUploadMb} MB`
+    return
+  }
+  busy.value = true
+  error.value = ''
+  uploaded.value = null
+  progress.value = 0
+  const xhr = new XMLHttpRequest()
+  xhr.open('POST', urlFor('imports.cpanel'))
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+  xhr.setRequestHeader('Accept', 'application/json')
+  xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest')
+  xhr.setRequestHeader('X-XSRF-TOKEN', xsrf())
+  xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) progress.value = Math.round((e.loaded / e.total) * 100)
+  }
+  xhr.onload = () => {
+    busy.value = false
+    let data: any = {}
+    try {
+      data = JSON.parse(xhr.responseText)
+    } catch {}
+    if (xhr.status !== 200) {
+      error.value = data.error ?? `Upload failed (${xhr.status})`
+      return
+    }
+    uploaded.value = data as CpanelUpload
+    const dumps = uploaded.value.summary.databases
+    picks.value = Object.fromEntries(
+      uploaded.value.summary.sites.map((s) => [
+        s.docRoot,
+        {
+          on: true,
+          name: s.domain.endsWith('.invalid') ? 'Site' : s.domain,
+          database: dumps.find((d) => d.name === s.dbName)?.dump ?? '',
+        },
+      ])
+    )
+  }
+  xhr.onerror = () => {
+    busy.value = false
+    error.value = 'The upload was interrupted'
+  }
+  xhr.send(file)
+}
+
+function importCpanel() {
+  if (!uploaded.value) return
+  const sites = chosenSites.value.map((s) => {
+    const p = picks.value[s.docRoot]
+    const site: Record<string, Json> = { docRoot: s.docRoot, name: p.name.trim() }
+    if (!s.domain.endsWith('.invalid')) site.domain = s.domain
+    if (p.database) site.database = p.database
+    return site
+  })
+  const input: Record<string, Json> = {
+    importId: uploaded.value.importId,
+    serverId: form.serverId,
+    domains: form.domains,
+    sites,
+  }
+  if (form.customerId) input.customerId = form.customerId
+  router.post(urlFor('operations.store'), { name: 'cpanel.import', input })
+}
 const tokenHelp = computed(() =>
   form.provider === 'vercel'
     ? 'Create one under Vercel > Account settings > Tokens, scoped to the team that owns the projects.'
@@ -111,8 +220,8 @@ function runImport() {
       <div>
         <h1 class="cr-h1">Import</h1>
         <div class="cr-page-header__meta">
-          Bring projects over from Vercel or Netlify: repository, branch, root directory and
-          variables.
+          Bring projects over from Vercel or Netlify (repository, branch and variables), or sites
+          from a cPanel backup (files and MySQL databases).
         </div>
       </div>
     </div>
@@ -124,15 +233,44 @@ function runImport() {
     <div class="ra-ops-grid">
       <div class="cr-stack">
         <CrCard title="1. Connect">
-          <form class="cr-card__section cr-stack" @submit.prevent="find">
+          <form
+            class="cr-card__section cr-stack"
+            @submit.prevent="form.provider === 'cpanel' ? upload() : find()"
+          >
             <div class="cr-field">
               <label class="cr-field__label" for="imp-provider">From</label>
               <select id="imp-provider" v-model="form.provider" class="cr-select">
                 <option value="vercel">Vercel</option>
                 <option value="netlify">Netlify</option>
+                <option value="cpanel">cPanel backup</option>
               </select>
             </div>
-            <div class="cr-field">
+            <template v-if="form.provider === 'cpanel'">
+              <div class="cr-field">
+                <label class="cr-field__label" for="imp-file">Full backup (.tar.gz)</label>
+                <input
+                  id="imp-file"
+                  class="cr-input"
+                  type="file"
+                  accept=".gz,.tgz,application/gzip"
+                  @change="pickFile"
+                />
+                <div class="cr-field__help">
+                  In cPanel: Files > Backup > Download a Full Account Backup. Up to
+                  {{ maxUploadMb }} MB; it is deleted after the import, or after a day.
+                </div>
+              </div>
+              <div>
+                <CrButton
+                  type="button"
+                  variant="primary"
+                  :disabled="busy || !backup || !canImportCpanel"
+                  @click="upload"
+                  >{{ busy ? `Uploading ${progress}%` : 'Upload and read' }}</CrButton
+                >
+              </div>
+            </template>
+            <div v-if="form.provider !== 'cpanel'" class="cr-field">
               <label class="cr-field__label" for="imp-token">{{ label }} API token</label>
               <input
                 id="imp-token"
@@ -152,7 +290,7 @@ function runImport() {
               <label class="cr-field__label" for="imp-team">Team id (optional)</label>
               <input id="imp-team" v-model="form.teamId" class="cr-input cr-mono" maxlength="100" />
             </div>
-            <div>
+            <div v-if="form.provider !== 'cpanel'">
               <CrButton type="submit" variant="primary" :disabled="busy">{{
                 busy ? 'Looking…' : 'Find projects'
               }}</CrButton>
@@ -161,7 +299,64 @@ function runImport() {
           </form>
         </CrCard>
 
-        <CrCard v-if="found" :title="`2. Choose (${found.length} found)`">
+        <CrCard
+          v-if="form.provider === 'cpanel' && uploaded"
+          :title="`2. Choose (${uploaded.summary.sites.length} sites, ${uploaded.summary.databases.length} databases)`"
+        >
+          <div
+            v-for="s in uploaded.summary.sites"
+            :key="s.docRoot"
+            class="cr-card__section cr-stack cr-stack--tight"
+          >
+            <label class="cr-check">
+              <input v-model="picks[s.docRoot].on" type="checkbox" />
+              <span class="cr-text-strong">{{ s.domain }}</span>
+              <CrBadge v-if="s.wordpress" tone="info">WordPress</CrBadge>
+            </label>
+            <div class="cr-text-secondary cr-text-sm ra-wrap-line">
+              <span class="cr-mono">~/{{ s.docRoot }}</span>
+              <template v-if="s.aliases.length"> · {{ s.aliases.join(', ') }}</template>
+            </div>
+            <div v-if="picks[s.docRoot].on" class="cr-grid cr-grid--2">
+              <div class="cr-field">
+                <label class="cr-field__label" :for="`n-${s.docRoot}`">Project name</label>
+                <input
+                  :id="`n-${s.docRoot}`"
+                  v-model="picks[s.docRoot].name"
+                  class="cr-input"
+                  minlength="2"
+                  maxlength="80"
+                  required
+                />
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" :for="`d-${s.docRoot}`">Database</label>
+                <select
+                  :id="`d-${s.docRoot}`"
+                  v-model="picks[s.docRoot].database"
+                  class="cr-select"
+                >
+                  <option value="">None</option>
+                  <option v-for="d in uploaded.summary.databases" :key="d.dump" :value="d.dump">
+                    {{ d.name }} ({{ mb(d.size) }})
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="cr-card__section">
+            <p class="cr-text-muted cr-text-sm" style="margin: 0">
+              Each site runs on PHP 8.4 with Apache, so .htaccess rules keep working. Its files are
+              kept in a volume on the server. Email accounts, cron jobs and DNS zones are not
+              carried over.
+            </p>
+          </div>
+        </CrCard>
+
+        <CrCard
+          v-if="found && form.provider !== 'cpanel'"
+          :title="`2. Choose (${found.length} found)`"
+        >
           <div v-if="!found.length" class="cr-card__section">
             <p class="cr-text-secondary" style="margin: 0">No projects on this account.</p>
           </div>
@@ -196,9 +391,9 @@ function runImport() {
 
       <CrCard title="3. Import">
         <form
-          v-if="canImport && servers.length"
+          v-if="(form.provider === 'cpanel' ? canImportCpanel : canImport) && servers.length"
           class="cr-card__section cr-stack"
-          @submit.prevent="runImport"
+          @submit.prevent="form.provider === 'cpanel' ? importCpanel() : runImport()"
         >
           <div class="cr-field">
             <label class="cr-field__label" for="imp-server">Server</label>
@@ -206,7 +401,7 @@ function runImport() {
               <option v-for="s in servers" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
-          <div class="cr-field">
+          <div v-if="form.provider !== 'cpanel'" class="cr-field">
             <label class="cr-field__label" for="imp-git">Git token (private repositories)</label>
             <input
               id="imp-git"
@@ -225,7 +420,7 @@ function runImport() {
               <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
-          <label class="cr-check">
+          <label v-if="form.provider !== 'cpanel'" class="cr-check">
             <input v-model="form.build" type="checkbox" />
             <span>Build and deploy now</span>
           </label>
@@ -238,7 +433,15 @@ function runImport() {
             {{ label }}.
           </div>
           <div>
-            <CrButton type="submit" variant="primary" :disabled="!picked.length"
+            <CrButton
+              v-if="form.provider === 'cpanel'"
+              type="submit"
+              variant="primary"
+              :disabled="!chosenSites.length"
+              >Import {{ chosenSites.length || '' }}
+              {{ chosenSites.length === 1 ? 'site' : 'sites' }}</CrButton
+            >
+            <CrButton v-else type="submit" variant="primary" :disabled="!picked.length"
               >Import {{ picked.length || '' }}
               {{ picked.length === 1 ? 'project' : 'projects' }}</CrButton
             >
