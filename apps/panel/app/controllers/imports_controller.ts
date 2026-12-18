@@ -7,9 +7,10 @@ import { pipeline } from 'node:stream/promises'
 import { DateTime } from 'luxon'
 import { errors as vineErrors } from '@vinejs/vine'
 import type { HttpContext } from '@adonisjs/core/http'
-import env from '#start/env'
 import CpanelImport from '#models/cpanel_import'
+import Operation from '#models/operation'
 import { summarize } from '#services/cpanel_backup'
+import { maxUploadMb, removeExpired } from '#services/cpanel_uploads'
 import Server from '#models/server'
 import Customer from '#models/customer'
 import { hasRole } from '#app/access'
@@ -29,6 +30,7 @@ export default class ImportsController {
     const actor = actorFrom(ctx)
     const run = operations.get('import.run')
     const cpanel = operations.get('cpanel.import')
+    const fetchOp = operations.get('cpanel.fetch')
     const admin = hasRole(actor.role, 'admin')
     const servers = await Server.query().orderBy('name')
     const customers = admin ? await Customer.query().orderBy('name') : []
@@ -41,6 +43,7 @@ export default class ImportsController {
         .map((c) => ({ id: c.id, name: c.name })),
       canImport: !!run && denyRequest(run, actor) === null,
       canImportCpanel: !!cpanel && denyRequest(cpanel, actor) === null,
+      canFetchCpanel: !!fetchOp && denyRequest(fetchOp, actor) === null,
       maxUploadMb: maxUploadMb(),
       isAdmin: admin,
     })
@@ -129,6 +132,41 @@ export default class ImportsController {
     return response.stream(createReadStream(file))
   }
 
+  /**
+   * POST /imports/cpanel/fetch: starts cpanel.fetch (cPanel makes a backup,
+   * which takes minutes) and answers its id at once. The token stays in the
+   * request body and the operation's encrypted input.
+   */
+  async cpanelFetch(ctx: HttpContext) {
+    const body = ctx.request.only(['host', 'port', 'user', 'token'])
+    const input: Record<string, unknown> = { host: body.host, user: body.user, token: body.token }
+    if (body.port) input.port = Number(body.port)
+    try {
+      const { operation } = await engine.request('cpanel.fetch', input, actorFrom(ctx))
+      return { operationId: operation.id }
+    } catch (error) {
+      if (error instanceof vineErrors.E_VALIDATION_ERROR) {
+        return ctx.response.badRequest({ error: 'Enter the cPanel host, user name and API token' })
+      }
+      if (error instanceof OperationError) return ctx.response.badRequest({ error: error.message })
+      throw error
+    }
+  }
+
+  /** GET /imports/cpanel/fetch/:id: how a fetch started by this person is going. */
+  async cpanelFetchStatus(ctx: HttpContext) {
+    const op = await Operation.find(ctx.params.id)
+    const actor = actorFrom(ctx)
+    if (!op || op.name !== 'cpanel.fetch' || op.actorId === null || op.actorId !== actor.id) {
+      return ctx.response.notFound({ error: 'No such fetch' })
+    }
+    if (op.status === 'succeeded') {
+      return { status: 'done', upload: JSON.parse(op.result ?? '{}') }
+    }
+    if (['queued', 'running'].includes(op.status)) return { status: 'running' }
+    return { status: 'failed', error: op.error ?? `The fetch ${op.status}` }
+  }
+
   async preview(ctx: HttpContext) {
     const body = ctx.request.only(['provider', 'token', 'teamId'])
     const input: Record<string, unknown> = { provider: body.provider, token: body.token }
@@ -149,23 +187,10 @@ export default class ImportsController {
   }
 }
 
-function maxUploadMb() {
-  return env.get('CPANEL_IMPORT_MAX_MB') ?? 8192
-}
-
 function cleanName(name: string) {
   let decoded = name
   try {
     decoded = decodeURIComponent(name)
   } catch {}
   return decoded.replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 200) || 'backup.tar.gz'
-}
-
-/** Uploaded backups older than a day are deleted, imported or not. */
-export async function removeExpired() {
-  const old = await CpanelImport.query().where('expires_at', '<', DateTime.now().toSQL()!)
-  for (const row of old) {
-    await rm(row.archivePath, { force: true })
-    await row.delete()
-  }
 }

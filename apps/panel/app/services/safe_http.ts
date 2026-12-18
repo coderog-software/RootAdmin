@@ -151,3 +151,23 @@ export function safeRequest(
     req.end()
   })
 }
+
+/**
+ * One address for a host name, refused when any of its addresses is private
+ * (unless MONITOR_ALLOW_PRIVATE or privateOk). For protocols other than
+ * HTTP: connect to the returned address, never to the name again.
+ */
+export async function publicAddress(host: string, privateOk = false) {
+  if (net.isIP(host)) {
+    if (!privateOk && !allowPrivate() && isPrivateAddress(host)) {
+      throw new Error(`${host} is a private address`)
+    }
+    return host
+  }
+  const addresses = await dns.promises.lookup(host, { all: true })
+  if (!addresses.length) throw new Error(`${host} has no address`)
+  if (!privateOk && !allowPrivate() && addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new Error(`${host} resolves to a private address`)
+  }
+  return addresses[0].address
+}

@@ -329,3 +329,11 @@ Uploads expire after a day; the cap is `CPANEL_IMPORT_MAX_MB` (default 8192).
 database?}]}`, member with `projects:write`, plus `databases:write` when a site has a
 database) creates a PHP 8.4 project per site, a MariaDB add-on for its dump, copies the files
 and deploys. The archive is deleted when the import ends.
+
+`cpanel.fetch` (`{host, port?, user, token}`, member with `projects:write`) gets the backup from
+the cPanel account itself: cPanel makes a full backup, RootAdmin downloads it over FTPS through
+a temporary FTP account that sees only that file, and removes the account and the backup from
+cPanel afterwards. Its result has the same shape as an upload (`importId`, `fileName`, `size`,
+`summary`) for `cpanel.import`. In the browser: `POST /imports/cpanel/fetch` answers
+`{operationId}`; `GET /imports/cpanel/fetch/:id` answers `{status: "running"|"done"|"failed",
+upload?, error?}` to the person who started it.

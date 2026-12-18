@@ -7,6 +7,7 @@ import EnvVar from '#models/env_var'
 import Project from '#models/project'
 import User from '#models/user'
 import { defineOperation } from '#app/operations/registry'
+import { hasRole } from '#app/access'
 import { denyCustomer } from '#app/operations/policy'
 import { RUNTIME_APPS } from '#app/catalogue/templates'
 import type { BackupSummary } from '#services/cpanel_backup'
@@ -116,6 +117,9 @@ defineOperation({
     const upload = await CpanelImport.find(input.importId)
     if (!upload || upload.expiresAt < DateTime.now()) {
       throw new Error('That upload is gone (uploads are kept for 24 hours); upload it again')
+    }
+    if (upload.createdById !== ctx.actor.id && !hasRole(ctx.actor.role, 'admin')) {
+      throw new Error('That upload belongs to someone else')
     }
     if (upload.status === 'importing') throw new Error('That upload is being imported already')
     if (upload.status === 'done') throw new Error('That upload was imported already')

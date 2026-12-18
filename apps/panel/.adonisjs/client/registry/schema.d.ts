@@ -450,6 +450,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
     }
   }
+  'imports.cpanel.fetch': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel/fetch'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+    }
+  }
+  'imports.cpanel.fetch.status': {
+    methods: ["GET","HEAD"]
+    pattern: '/imports/cpanel/fetch/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+    }
+  }
   'deployments.index': {
     methods: ["GET","HEAD"]
     pattern: '/deployments'

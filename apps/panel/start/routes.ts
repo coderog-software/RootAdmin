@@ -118,6 +118,12 @@ router
     router.get('/imports', [controllers.Imports, 'index']).as('imports.index')
     router.post('/imports/preview', [controllers.Imports, 'preview']).as('imports.preview')
     router.post('/imports/cpanel', [controllers.Imports, 'cpanelUpload']).as('imports.cpanel')
+    router
+      .post('/imports/cpanel/fetch', [controllers.Imports, 'cpanelFetch'])
+      .as('imports.cpanel.fetch')
+    router
+      .get('/imports/cpanel/fetch/:id', [controllers.Imports, 'cpanelFetchStatus'])
+      .as('imports.cpanel.fetch.status')
     router.get('/deployments', [controllers.Projects, 'deployments']).as('deployments.index')
     router
       .get('/projects/:id', [controllers.Projects, 'show'])

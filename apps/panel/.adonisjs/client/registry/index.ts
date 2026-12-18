@@ -212,6 +212,18 @@ const routes = {
     tokens: [[0,"imports"],[0,"cpanel"]],
     types: placeholder as Registry['imports.cpanel']['types'],
   },
+  'imports.cpanel.fetch': {
+    methods: ["POST"],
+    pattern: '/imports/cpanel/fetch',
+    tokens: [[0,"imports"],[0,"cpanel"],[0,"fetch"]],
+    types: placeholder as Registry['imports.cpanel.fetch']['types'],
+  },
+  'imports.cpanel.fetch.status': {
+    methods: ["GET","HEAD"],
+    pattern: '/imports/cpanel/fetch/:id',
+    tokens: [[0,"imports"],[0,"cpanel"],[0,"fetch"],[1,"id"]],
+    types: placeholder as Registry['imports.cpanel.fetch.status']['types'],
+  },
   'deployments.index': {
     methods: ["GET","HEAD"],
     pattern: '/deployments',

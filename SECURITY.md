@@ -122,6 +122,11 @@ reports within 3 working days.
   roots and dumps are used: links, devices and set-id bits are dropped, files go into a new
   volume through a container with no network, and DEFINER clauses are removed from dumps.
   See ADR 0037.
+- cPanel fetch (module M18): the cPanel token is used only for that fetch, only towards the
+  host given (public addresses only) and is encrypted in the stored input. The download uses
+  FTPS with certificate checks on both connections, never plain FTP, through a temporary FTP
+  account limited to a folder holding only the backup; the account, its folder and the backup
+  are always deleted from cPanel afterwards. See ADR 0038.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
