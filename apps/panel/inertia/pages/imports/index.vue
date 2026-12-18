@@ -26,6 +26,7 @@ const props = defineProps<{
   customers: { id: string; name: string }[]
   canImport: boolean
   canImportCpanel: boolean
+  canFetchCpanel: boolean
   maxUploadMb: number
   isAdmin: boolean
 }>()
@@ -52,7 +53,11 @@ type SitePick = { on: boolean; name: string; database: string }
 
 // The token lives only in this page: it is sent with each request and never stored.
 const form = reactive({
-  provider: 'vercel' as 'vercel' | 'netlify' | 'cpanel',
+  provider: 'vercel' as 'vercel' | 'netlify' | 'cpanel' | 'cpanel-api',
+  cpHost: '',
+  cpPort: '2083',
+  cpUser: '',
+  cpToken: '',
   token: '',
   teamId: '',
   serverId: props.servers[0]?.id ?? '',
@@ -69,6 +74,7 @@ const error = ref('')
 const label = computed(() =>
   form.provider === 'vercel' ? 'Vercel' : form.provider === 'netlify' ? 'Netlify' : 'cPanel'
 )
+const isCpanel = computed(() => form.provider === 'cpanel' || form.provider === 'cpanel-api')
 
 // cPanel: the backup file is uploaded once; the sites in it are picked below.
 const backup = ref<File | null>(null)
@@ -116,24 +122,84 @@ function upload() {
       error.value = data.error ?? `Upload failed (${xhr.status})`
       return
     }
-    uploaded.value = data as CpanelUpload
-    const dumps = uploaded.value.summary.databases
-    picks.value = Object.fromEntries(
-      uploaded.value.summary.sites.map((s) => [
-        s.docRoot,
-        {
-          on: true,
-          name: s.domain.endsWith('.invalid') ? 'Site' : s.domain,
-          database: dumps.find((d) => d.name === s.dbName)?.dump ?? '',
-        },
-      ])
-    )
+    chooseFrom(data as CpanelUpload)
   }
   xhr.onerror = () => {
     busy.value = false
     error.value = 'The upload was interrupted'
   }
   xhr.send(file)
+}
+
+function chooseFrom(data: CpanelUpload) {
+  uploaded.value = data
+  const dumps = data.summary.databases
+  picks.value = Object.fromEntries(
+    data.summary.sites.map((s) => [
+      s.docRoot,
+      {
+        on: true,
+        name: s.domain.endsWith('.invalid') ? 'Site' : s.domain,
+        database: dumps.find((d) => d.name === s.dbName)?.dump ?? '',
+      },
+    ])
+  )
+}
+
+// cPanel with a token: cPanel makes the backup (minutes), the panel fetches it.
+const fetchState = ref('')
+
+async function jsonCall(url: string, init: RequestInit = {}) {
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    ...init,
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-XSRF-TOKEN': xsrf(),
+    },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`)
+  return data
+}
+
+async function fetchBackup() {
+  busy.value = true
+  error.value = ''
+  uploaded.value = null
+  fetchState.value = 'Asking cPanel for a full backup…'
+  try {
+    const started = await jsonCall(urlFor('imports.cpanel.fetch'), {
+      method: 'POST',
+      body: JSON.stringify({
+        host: form.cpHost.trim(),
+        port: form.cpPort.trim(),
+        user: form.cpUser.trim(),
+        token: form.cpToken.trim(),
+      }),
+    })
+    form.cpToken = ''
+    fetchState.value =
+      'cPanel is making the backup. This can take several minutes for a big account.'
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 5000))
+      const s = await jsonCall(
+        urlFor('imports.cpanel.fetch.status', { id: started.operationId as string })
+      )
+      if (s.status === 'done') {
+        chooseFrom(s.upload as CpanelUpload)
+        break
+      }
+      if (s.status === 'failed') throw new Error(s.error)
+    }
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    busy.value = false
+    fetchState.value = ''
+  }
 }
 
 function importCpanel() {
@@ -235,14 +301,21 @@ function runImport() {
         <CrCard title="1. Connect">
           <form
             class="cr-card__section cr-stack"
-            @submit.prevent="form.provider === 'cpanel' ? upload() : find()"
+            @submit.prevent="
+              form.provider === 'cpanel'
+                ? upload()
+                : form.provider === 'cpanel-api'
+                  ? fetchBackup()
+                  : find()
+            "
           >
             <div class="cr-field">
               <label class="cr-field__label" for="imp-provider">From</label>
               <select id="imp-provider" v-model="form.provider" class="cr-select">
                 <option value="vercel">Vercel</option>
                 <option value="netlify">Netlify</option>
-                <option value="cpanel">cPanel backup</option>
+                <option value="cpanel">cPanel backup file</option>
+                <option value="cpanel-api">cPanel account (API token)</option>
               </select>
             </div>
             <template v-if="form.provider === 'cpanel'">
@@ -270,7 +343,65 @@ function runImport() {
                 >
               </div>
             </template>
-            <div v-if="form.provider !== 'cpanel'" class="cr-field">
+            <template v-if="form.provider === 'cpanel-api'">
+              <div class="cr-grid cr-grid--2">
+                <div class="cr-field">
+                  <label class="cr-field__label" for="cp-host">cPanel host</label>
+                  <input
+                    id="cp-host"
+                    v-model="form.cpHost"
+                    class="cr-input cr-mono"
+                    placeholder="server1.example.com"
+                    maxlength="253"
+                    required
+                  />
+                </div>
+                <div class="cr-field">
+                  <label class="cr-field__label" for="cp-port">Port</label>
+                  <input
+                    id="cp-port"
+                    v-model="form.cpPort"
+                    class="cr-input cr-mono"
+                    maxlength="5"
+                  />
+                </div>
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" for="cp-user">cPanel user name</label>
+                <input
+                  id="cp-user"
+                  v-model="form.cpUser"
+                  class="cr-input cr-mono"
+                  autocomplete="off"
+                  maxlength="32"
+                  required
+                />
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" for="cp-token">API token</label>
+                <input
+                  id="cp-token"
+                  v-model="form.cpToken"
+                  class="cr-input cr-mono"
+                  type="password"
+                  autocomplete="off"
+                  maxlength="64"
+                  required
+                />
+                <div class="cr-field__help">
+                  In cPanel: Security > Manage API Tokens. RootAdmin asks cPanel for a full backup,
+                  downloads it over FTPS with a temporary FTP account, then deletes that account and
+                  the backup from cPanel. Delete the token afterwards.
+                </div>
+              </div>
+              <div>
+                <CrButton type="submit" variant="primary" :disabled="busy || !canFetchCpanel">{{
+                  busy ? 'Fetching…' : 'Fetch backup'
+                }}</CrButton>
+              </div>
+              <CrBanner v-if="fetchState" tone="info">{{ fetchState }}</CrBanner>
+            </template>
+            <div v-if="!isCpanel" class="cr-field">
               <label class="cr-field__label" for="imp-token">{{ label }} API token</label>
               <input
                 id="imp-token"
@@ -290,7 +421,7 @@ function runImport() {
               <label class="cr-field__label" for="imp-team">Team id (optional)</label>
               <input id="imp-team" v-model="form.teamId" class="cr-input cr-mono" maxlength="100" />
             </div>
-            <div v-if="form.provider !== 'cpanel'">
+            <div v-if="!isCpanel">
               <CrButton type="submit" variant="primary" :disabled="busy">{{
                 busy ? 'Looking…' : 'Find projects'
               }}</CrButton>
@@ -300,7 +431,7 @@ function runImport() {
         </CrCard>
 
         <CrCard
-          v-if="form.provider === 'cpanel' && uploaded"
+          v-if="isCpanel && uploaded"
           :title="`2. Choose (${uploaded.summary.sites.length} sites, ${uploaded.summary.databases.length} databases)`"
         >
           <div
@@ -353,10 +484,7 @@ function runImport() {
           </div>
         </CrCard>
 
-        <CrCard
-          v-if="found && form.provider !== 'cpanel'"
-          :title="`2. Choose (${found.length} found)`"
-        >
+        <CrCard v-if="found && !isCpanel" :title="`2. Choose (${found.length} found)`">
           <div v-if="!found.length" class="cr-card__section">
             <p class="cr-text-secondary" style="margin: 0">No projects on this account.</p>
           </div>
@@ -391,9 +519,9 @@ function runImport() {
 
       <CrCard title="3. Import">
         <form
-          v-if="(form.provider === 'cpanel' ? canImportCpanel : canImport) && servers.length"
+          v-if="(isCpanel ? canImportCpanel : canImport) && servers.length"
           class="cr-card__section cr-stack"
-          @submit.prevent="form.provider === 'cpanel' ? importCpanel() : runImport()"
+          @submit.prevent="isCpanel ? importCpanel() : runImport()"
         >
           <div class="cr-field">
             <label class="cr-field__label" for="imp-server">Server</label>
@@ -401,7 +529,7 @@ function runImport() {
               <option v-for="s in servers" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </div>
-          <div v-if="form.provider !== 'cpanel'" class="cr-field">
+          <div v-if="!isCpanel" class="cr-field">
             <label class="cr-field__label" for="imp-git">Git token (private repositories)</label>
             <input
               id="imp-git"
@@ -420,7 +548,7 @@ function runImport() {
               <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
           </div>
-          <label v-if="form.provider !== 'cpanel'" class="cr-check">
+          <label v-if="!isCpanel" class="cr-check">
             <input v-model="form.build" type="checkbox" />
             <span>Build and deploy now</span>
           </label>
@@ -434,7 +562,7 @@ function runImport() {
           </div>
           <div>
             <CrButton
-              v-if="form.provider === 'cpanel'"
+              v-if="isCpanel"
               type="submit"
               variant="primary"
               :disabled="!chosenSites.length"

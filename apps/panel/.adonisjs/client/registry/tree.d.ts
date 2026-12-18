@@ -84,7 +84,11 @@ export interface ApiDefinition {
   imports: {
     index: typeof routes['imports.index']
     preview: typeof routes['imports.preview']
-    cpanel: typeof routes['imports.cpanel']
+    cpanel: typeof routes['imports.cpanel'] & {
+      fetch: typeof routes['imports.cpanel.fetch'] & {
+        status: typeof routes['imports.cpanel.fetch.status']
+      }
+    }
   }
   deployments: {
     index: typeof routes['deployments.index']

@@ -38,6 +38,8 @@ export type ScannedRoutes = {
     'imports.index': { paramsTuple?: []; params?: {} }
     'imports.preview': { paramsTuple?: []; params?: {} }
     'imports.cpanel': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.fetch': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.fetch.status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -159,6 +161,7 @@ export type ScannedRoutes = {
     'projects.index': { paramsTuple?: []; params?: {} }
     'catalogue.index': { paramsTuple?: []; params?: {} }
     'imports.index': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.fetch.status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -232,6 +235,7 @@ export type ScannedRoutes = {
     'projects.index': { paramsTuple?: []; params?: {} }
     'catalogue.index': { paramsTuple?: []; params?: {} }
     'imports.index': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.fetch.status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'projects.traffic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -289,6 +293,7 @@ export type ScannedRoutes = {
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'imports.preview': { paramsTuple?: []; params?: {} }
     'imports.cpanel': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.fetch': { paramsTuple?: []; params?: {} }
     'settings.mfa.start': { paramsTuple?: []; params?: {} }
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }
