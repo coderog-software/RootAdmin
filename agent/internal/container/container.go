@@ -335,10 +335,8 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 		args = append(args, "--mount", "type=volume,source="+v.Name+",target="+v.Path)
 	}
 	if a.App != "" {
-		// Catalogue apps follow their tag: pull so a redeploy picks up fixes.
-		fmt.Fprintf(log, "==> Pulling %s\n", a.Image)
-		if out, code, err := m.Exec(ctx, "docker", "pull", "--quiet", "--", a.Image); err != nil || code != 0 {
-			return nil, fmt.Errorf("docker pull failed (exit %d): %s", code, clip(out))
+		if _, err := m.EnsureAppImage(ctx, a.App, log); err != nil {
+			return nil, err
 		}
 	}
 	args = append(args, "--", a.Image)

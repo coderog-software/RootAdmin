@@ -117,6 +117,7 @@ router
     // Imports from Vercel and Netlify (M18).
     router.get('/imports', [controllers.Imports, 'index']).as('imports.index')
     router.post('/imports/preview', [controllers.Imports, 'preview']).as('imports.preview')
+    router.post('/imports/cpanel', [controllers.Imports, 'cpanelUpload']).as('imports.cpanel')
     router.get('/deployments', [controllers.Projects, 'deployments']).as('deployments.index')
     router
       .get('/projects/:id', [controllers.Projects, 'show'])
@@ -404,6 +405,10 @@ router
     router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
     router.post('/traffic', [controllers.Agent, 'traffic']).as('agent.traffic')
     router.post('/wake', [controllers.Agent, 'wake']).as('agent.wake')
+    router
+      .get('/imports/:id/archive', [controllers.Imports, 'archive'])
+      .as('agent.imports.archive')
+      .where('id', router.matchers.uuid())
     router
       .post('/jobs/:id', [controllers.Agent, 'result'])
       .as('agent.jobs.result')

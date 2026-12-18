@@ -437,6 +437,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['preview']>>>
     }
   }
+  'imports.cpanel': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+    }
+  }
   'deployments.index': {
     methods: ["GET","HEAD"]
     pattern: '/deployments'
@@ -1566,6 +1579,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.imports.archive': {
+    methods: ["GET","HEAD"]
+    pattern: '/agent/v1/imports/:id/archive'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
     }
   }
   'agent.jobs.result': {

@@ -84,6 +84,7 @@ export interface ApiDefinition {
   imports: {
     index: typeof routes['imports.index']
     preview: typeof routes['imports.preview']
+    cpanel: typeof routes['imports.cpanel']
   }
   deployments: {
     index: typeof routes['deployments.index']
@@ -222,6 +223,9 @@ export interface ApiDefinition {
     }
     traffic: typeof routes['agent.traffic']
     wake: typeof routes['agent.wake']
+    imports: {
+      archive: typeof routes['agent.imports.archive']
+    }
   }
   hooks: {
     git: typeof routes['hooks.git']

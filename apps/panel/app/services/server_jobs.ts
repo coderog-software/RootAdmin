@@ -35,6 +35,7 @@ export const jobKinds = [
   'registry.run',
   'image.push',
   'image.pull',
+  'cpanel.site',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

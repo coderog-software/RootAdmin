@@ -13,7 +13,7 @@ import Operation from '#models/operation'
 import engine from '#services/operation_engine'
 import { actorFromUser } from '#services/actor'
 import { fillLinks, urlFor } from '#services/deploys'
-import { TEMPLATES } from '#app/catalogue/templates'
+import { RUNTIME_APPS, TEMPLATES } from '#app/catalogue/templates'
 import '#app/operations/index'
 
 /** M18 part 2: catalogue apps run an allow-listed image with a data volume. */
@@ -94,13 +94,16 @@ test.group('Catalogue apps (M18)', (group) => {
       'utf8'
     )
     const agent = new Map(
-      [
-        ...go.matchAll(/"([a-z0-9-]+)":\s*\{Image: "([^"]+)", Paths: \[\]string\{"([^"]+)"\}\}/g),
-      ].map((m) => [m[1], { image: m[2], path: m[3] }])
+      [...go.matchAll(/"([a-z0-9-]+)":\s*\{Image: "([^"]+)", Paths: \[\]string\{"([^"]+)"\}/g)].map(
+        (m) => [m[1], { image: m[2], path: m[3] }]
+      )
     )
     const apps = TEMPLATES.filter((t) => t.app)
     a.isAbove(apps.length, 3)
-    a.equal(agent.size, apps.length)
+    a.equal(agent.size, apps.length + Object.keys(RUNTIME_APPS).length)
+    for (const r of Object.values(RUNTIME_APPS)) {
+      a.deepEqual(agent.get(r.id), { image: r.image, path: r.volumePath }, r.id)
+    }
     for (const t of apps) {
       a.deepEqual(agent.get(t.app!.id), { image: t.app!.image, path: t.app!.volumePath }, t.id)
       a.equal(t.category, 'Apps')

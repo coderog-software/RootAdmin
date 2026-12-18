@@ -317,3 +317,15 @@ unless `build` is false, requests its first build. `domains: true` attaches the 
 domain; do that only once its DNS points at the server. The token is used for that request
 only and stored nowhere else.
 
+
+## Sites from a cPanel backup (M18)
+
+`POST /imports/cpanel` (session, member) takes the full backup as the raw body
+(`Content-Type: application/octet-stream` or `application/gzip`, optional `X-File-Name`) and
+answers `{importId, fileName, size, summary}`; `summary.sites` lists `domain`, `docRoot`,
+`aliases`, `wordpress` and `dbName`, and `summary.databases` lists `dump`, `name` and `size`.
+Uploads expire after a day; the cap is `CPANEL_IMPORT_MAX_MB` (default 8192).
+`cpanel.import` (`{importId, serverId, customerId?, domains?, sites: [{docRoot, name, domain?,
+database?}]}`, member with `projects:write`, plus `databases:write` when a site has a
+database) creates a PHP 8.4 project per site, a MariaDB add-on for its dump, copies the files
+and deploys. The archive is deleted when the import ends.

@@ -290,6 +290,27 @@ export const TEMPLATES: Template[] = [
   },
 ]
 
+/**
+ * Runtimes the agent's allow-list also knows but the catalogue does not
+ * offer by themselves: php-apache runs sites imported from cPanel (M18).
+ */
+export const RUNTIME_APPS: Record<
+  string,
+  { id: string; image: string; containerPort: number; volumePath: string }
+> = {
+  'php-apache': {
+    id: 'php-apache',
+    image: 'rootadmin/php-apache:8.4',
+    containerPort: 80,
+    volumePath: '/var/www/html',
+  },
+}
+
+/** A catalogue app's or a runtime's spec, by the id stored on a project. */
+export function appSpecOf(id: string) {
+  return TEMPLATES.find((t) => t.app?.id === id)?.app ?? RUNTIME_APPS[id] ?? null
+}
+
 export function findTemplate(id: string) {
   return TEMPLATES.find((t) => t.id === id) ?? null
 }

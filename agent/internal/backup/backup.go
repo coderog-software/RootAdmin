@@ -467,3 +467,7 @@ func (m *Manager) Test(ctx context.Context, a Args) (map[string]any, error) {
 	}
 	return map[string]any{"ok": true, "where": a.where()}, nil
 }
+
+// RestoreCommand is the fixed restore command for a kind ("" when none).
+// cPanel imports (M18) load a site's MySQL dump through it.
+func RestoreCommand(kind string) string { return restores[kind] }

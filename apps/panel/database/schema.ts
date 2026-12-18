@@ -435,6 +435,33 @@ export class CopilotPlanSchema extends BaseModel {
   declare userId: number
 }
 
+export class CpanelImportSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'expiresAt', 'fileName', 'id', 'serverId', 'sha256', 'size', 'status', 'summary', 'updatedAt'] as const
+  $columns = CpanelImportSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare fileName: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare serverId: string | null
+  @column({ columnName: 'sha256' })
+  declare sha256: string
+  @column()
+  declare size: bigint | number
+  @column()
+  declare status: string
+  @column()
+  declare summary: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class CronJobSchema extends BaseModel {
   static $columns = ['command', 'createdAt', 'enabled', 'id', 'lastOperationId', 'lastRunAt', 'lastStatus', 'name', 'projectId', 'schedule', 'timeoutSeconds', 'updatedAt'] as const
   $columns = CronJobSchema.$columns

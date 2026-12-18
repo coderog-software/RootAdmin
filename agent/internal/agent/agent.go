@@ -45,6 +45,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	if a.MaxJobs == 0 {
 		a.MaxJobs = 4
 	}
+	if a.Runner.CPanel != nil && a.Runner.CPanel.Download == nil {
+		a.Runner.CPanel.Download = a.Client.Download
+	}
 	if a.Runner.Logs == nil {
 		a.Runner.Logs = func(id string) io.WriteCloser {
 			return newLiveLog(id, a.Client.AppendLog, time.Second)

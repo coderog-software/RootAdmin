@@ -1,5 +1,15 @@
+import { createHash } from 'node:crypto'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { mkdir, rm, stat } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { DateTime } from 'luxon'
 import { errors as vineErrors } from '@vinejs/vine'
 import type { HttpContext } from '@adonisjs/core/http'
+import env from '#start/env'
+import CpanelImport from '#models/cpanel_import'
+import { summarize } from '#services/cpanel_backup'
 import Server from '#models/server'
 import Customer from '#models/customer'
 import { hasRole } from '#app/access'
@@ -18,6 +28,7 @@ export default class ImportsController {
   async index(ctx: HttpContext) {
     const actor = actorFrom(ctx)
     const run = operations.get('import.run')
+    const cpanel = operations.get('cpanel.import')
     const admin = hasRole(actor.role, 'admin')
     const servers = await Server.query().orderBy('name')
     const customers = admin ? await Customer.query().orderBy('name') : []
@@ -29,8 +40,93 @@ export default class ImportsController {
         .filter((c) => c.status === 'active')
         .map((c) => ({ id: c.id, name: c.name })),
       canImport: !!run && denyRequest(run, actor) === null,
+      canImportCpanel: !!cpanel && denyRequest(cpanel, actor) === null,
+      maxUploadMb: maxUploadMb(),
       isAdmin: admin,
     })
+  }
+
+  /**
+   * POST /imports/cpanel: the raw backup file as the body
+   * (application/octet-stream), streamed to tmp/imports with a size cap and
+   * a checksum, then read for its sites and databases.
+   */
+  async cpanelUpload(ctx: HttpContext) {
+    const op = operations.get('cpanel.import')
+    const denied = op ? denyRequest(op, actorFrom(ctx)) : 'Not available'
+    if (denied) return ctx.response.forbidden({ error: denied })
+    if (
+      !/^application\/(octet-stream|gzip|x-gzip)$/.test(ctx.request.header('content-type') ?? '')
+    ) {
+      return ctx.response.badRequest({ error: 'Send the backup file itself' })
+    }
+    await removeExpired()
+    const max = maxUploadMb() * 1024 * 1024
+    const declared = Number(ctx.request.header('content-length') ?? 0)
+    if (declared > max) {
+      return ctx.response.badRequest({ error: `The backup is larger than ${maxUploadMb()} MB` })
+    }
+    const row = new CpanelImport()
+    row.id = crypto.randomUUID()
+    const file = CpanelImport.pathFor(row.id)
+    await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+    const hash = createHash('sha256')
+    let size = 0
+    const meter = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        size += chunk.length
+        if (size > max) return done(new Error(`The backup is larger than ${maxUploadMb()} MB`))
+        hash.update(chunk)
+        done(null, chunk)
+      },
+    })
+    try {
+      await pipeline(ctx.request.request, meter, createWriteStream(file, { mode: 0o600 }))
+      if (!size) throw new Error('The file is empty')
+      const summary = await summarize(file)
+      row.merge({
+        fileName: cleanName(ctx.request.header('x-file-name') ?? 'backup.tar.gz'),
+        size,
+        sha256: hash.digest('hex'),
+        status: 'uploaded',
+        summary: JSON.stringify(summary),
+        createdById: ctx.auth.user?.id ?? null,
+        expiresAt: DateTime.now().plus({ hours: 24 }),
+      })
+      await row.save()
+      return { importId: row.id, fileName: row.fileName, size, summary }
+    } catch (error) {
+      await rm(file, { force: true })
+      const message = (error as Error).message
+      const known = /backup|file|gzip|header|larger|empty|ends early/i.test(message)
+      return ctx.response.badRequest({
+        error: known ? message : 'That file could not be read as a cPanel backup',
+      })
+    }
+  }
+
+  /**
+   * GET /agent/v1/imports/:id/archive: the backup, for the one server whose
+   * agent was given a cpanel.site job for it.
+   */
+  async archive({ params, server, response }: HttpContext) {
+    const row = await CpanelImport.find(params.id)
+    if (
+      !row ||
+      !server ||
+      row.serverId !== server.id ||
+      row.status !== 'importing' ||
+      row.expiresAt < DateTime.now()
+    ) {
+      return response.notFound({ error: 'No such import for this server' })
+    }
+    const file = row.archivePath
+    const info = await stat(file).catch(() => null)
+    if (!info || info.size !== Number(row.size))
+      return response.notFound({ error: 'The backup is gone' })
+    response.header('Content-Type', 'application/gzip')
+    response.header('Content-Length', String(info.size))
+    return response.stream(createReadStream(file))
   }
 
   async preview(ctx: HttpContext) {
@@ -50,5 +146,26 @@ export default class ImportsController {
       if (error instanceof OperationError) return ctx.response.badRequest({ error: error.message })
       throw error
     }
+  }
+}
+
+function maxUploadMb() {
+  return env.get('CPANEL_IMPORT_MAX_MB') ?? 8192
+}
+
+function cleanName(name: string) {
+  let decoded = name
+  try {
+    decoded = decodeURIComponent(name)
+  } catch {}
+  return decoded.replace(/[^A-Za-z0-9._ -]/g, '_').slice(0, 200) || 'backup.tar.gz'
+}
+
+/** Uploaded backups older than a day are deleted, imported or not. */
+export async function removeExpired() {
+  const old = await CpanelImport.query().where('expires_at', '<', DateTime.now().toSQL()!)
+  for (const row of old) {
+    await rm(row.archivePath, { force: true })
+    await row.delete()
   }
 }

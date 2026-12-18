@@ -15,7 +15,7 @@ import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
 import { assertActive, assertRoom, previewDelta } from '#services/customer_limits'
-import { findTemplate } from '#app/catalogue/templates'
+import { appSpecOf } from '#app/catalogue/templates'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -203,7 +203,7 @@ export async function envFor(
 
 /** The named volume a catalogue app keeps its data in (M18 part 2). */
 export function appVolumes(project: Project) {
-  const app = project.app ? findTemplate(project.app)?.app : null
+  const app = project.app ? appSpecOf(project.app) : null
   if (!app) return []
   return [{ name: `ra-vol-${project.slug}-data`.slice(0, 70), path: app.volumePath }]
 }
