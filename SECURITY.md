@@ -88,6 +88,13 @@ reports within 3 working days.
   add-ons (every id checked; others answer "Not found"). They can't use API tokens, MCP, SSO or
   the copilot, and their projects never resolve the provider's shared secrets. A test walks
   every route in the router as a customer, so new routes are closed to them by default.
+- Resellers (module M17): reseller people get the same default-deny gate as customers, and an
+  allow-list of operations on their own packages, customers and projects (ownership checked
+  through the customer; the reseller id is set by the panel, never taken from input). They
+  create projects only on servers assigned to them, from repositories on public addresses,
+  and set only domains they proved with a DNS TXT record. Brand logos are PNG, JPEG or WebP
+  (no SVG), at most 64 KB, checked by content, and served with `nosniff` and a `default-src
+  'none'` policy. See ADR 0032.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

@@ -2,6 +2,7 @@ import { hasRole } from '#app/access'
 import type { Actor } from '#services/actor'
 import type { OperationDefinition } from '#app/operations/registry'
 import { denyCustomerOperation } from '#app/operations/customer_access'
+import { denyResellerOperation } from '#app/operations/reseller_access'
 
 /**
  * Approval policy. Pure functions, so the rules are easy to read and test.
@@ -55,6 +56,7 @@ export function denyRequest(def: OperationDefinition, actor: Actor): string | nu
   if (actor.kind === 'anonymous') return 'Sign in first'
   // Hosting customers (M17): an allow-list instead of roles; inputs are checked next.
   if (actor.customerId) return denyCustomerOperation(def, actor)
+  if (actor.resellerId) return denyResellerOperation(def, actor)
   if (!hasRole(actor.role, def.minRole)) return `Needs the ${def.minRole} role or higher`
   if (actor.scopes && !actor.scopes.includes(def.scope)) {
     return `Token is missing the "${def.scope}" scope`
@@ -68,6 +70,8 @@ export function denyRequest(def: OperationDefinition, actor: Actor): string | nu
  */
 export function denyCustomer(input: { customerId?: string | null }, actor: Actor) {
   if (!input.customerId || actor.kind === 'system') return null
+  // A reseller's people (M17 part 3): reseller_access.ts already checked the customer is theirs.
+  if (actor.resellerId) return null
   if (!hasRole(actor.role, 'admin')) return 'Only admins can file things under a hosting customer'
   if (actor.scopes && !actor.scopes.includes('customers:write')) {
     return 'Token is missing the "customers:write" scope'

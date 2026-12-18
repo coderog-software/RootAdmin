@@ -20,3 +20,4 @@ import '#app/operations/fleet'
 import '#app/operations/customers'
 
 export { operations, describe } from '#app/operations/registry'
+import '#app/operations/resellers'

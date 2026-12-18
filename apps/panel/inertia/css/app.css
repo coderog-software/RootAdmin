@@ -251,3 +251,7 @@
 .ra-text-critical { color: var(--cr-critical-text); }
 .ra-progress--over .cr-progress__bar { width: 100%; background: var(--cr-critical); }
 .ra-narrow { width: 90px; }
+
+/* White-label logo (M17 part 3): the same box as the framework's brand mark. */
+.ra-brand-logo { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; flex: none; }
+.ra-color-swatch { width: 36px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }

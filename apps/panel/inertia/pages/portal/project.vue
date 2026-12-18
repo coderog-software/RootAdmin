@@ -30,6 +30,11 @@ type BuildView = {
 }
 
 const props = defineProps<{
+  /** A customer's own person, or a reseller's person looking at a customer's project (M17). */
+  area: 'customer' | 'reseller'
+  customer: { id: string; name: string }
+  /** The reseller's verified domains: projects may use them and names under them. */
+  domains: string[]
   suspended: boolean
   project: {
     id: string
@@ -110,8 +115,22 @@ async function show(url: string, title: string) {
   }
   log.loading = false
 }
-const buildLogUrl = (id: string) => urlFor('portal.builds.log', { id })
-const runtimeLogUrl = (id: string) => urlFor('portal.logs', { id })
+const reseller = computed(() => props.area === 'reseller')
+const buildLogUrl = (id: string) =>
+  reseller.value ? urlFor('reseller.builds.log', { id }) : urlFor('portal.builds.log', { id })
+const runtimeLogUrl = (id: string) =>
+  reseller.value ? urlFor('reseller.logs', { id }) : urlFor('portal.logs', { id })
+
+const domainDraft = reactive({
+  productionDomain: props.project.productionDomain ?? '',
+  previewDomain: props.project.previewDomain ?? '',
+})
+const saveDomains = () =>
+  op('project.configure', {
+    productionDomain: domainDraft.productionDomain.trim() || null,
+    previewDomain: domainDraft.previewDomain.trim() || null,
+  })
+const deleting = ref(false)
 </script>
 
 <template>
@@ -119,7 +138,14 @@ const runtimeLogUrl = (id: string) => urlFor('portal.logs', { id })
   <AppLayout :title="project.name">
     <div class="cr-page-header">
       <div>
-        <Link route="portal.index" class="cr-text-muted cr-text-sm">← Your projects</Link>
+        <Link
+          v-if="reseller"
+          route="reseller.customers.show"
+          :params="{ id: customer.id }"
+          class="cr-text-muted cr-text-sm"
+          >← {{ customer.name }}</Link
+        >
+        <Link v-else route="portal.index" class="cr-text-muted cr-text-sm">← Your projects</Link>
         <h1 class="cr-h1">{{ project.name }}</h1>
         <div class="cr-page-header__meta">
           Branch <code class="cr-mono">{{ project.branch }}</code>
@@ -134,7 +160,8 @@ const runtimeLogUrl = (id: string) => urlFor('portal.logs', { id })
     </div>
 
     <CrBanner v-if="suspended" tone="critical" class="ra-gap">
-      Your account is suspended, so this project is offline and changes are paused.
+      {{ reseller ? 'This customer is' : 'Your account is' }} suspended, so this project is offline
+      and changes are paused.
     </CrBanner>
 
     <div class="ra-ops-grid">
@@ -367,6 +394,70 @@ const runtimeLogUrl = (id: string) => urlFor('portal.logs', { id })
             </div>
           </div>
         </CrCard>
+
+        <template v-if="reseller">
+          <CrCard title="Domains">
+            <form class="cr-card__section cr-stack" @submit.prevent="saveDomains">
+              <p class="cr-text-sm cr-text-secondary">
+                <template v-if="domains.length">
+                  Use your verified domains or names under them:
+                  <code v-for="d in domains" :key="d" class="cr-mono"> {{ d }}</code>. Point the
+                  name's DNS at the server first.
+                </template>
+                <template v-else>
+                  Verify a domain under Team and brand first. Then you can use it, and names under
+                  it, here.
+                </template>
+              </p>
+              <div class="cr-field">
+                <label class="cr-field__label" for="domain-production">Production domain</label>
+                <input
+                  id="domain-production"
+                  v-model="domainDraft.productionDomain"
+                  class="cr-input cr-mono"
+                  maxlength="253"
+                  placeholder="www.example.com"
+                />
+              </div>
+              <div class="cr-field">
+                <label class="cr-field__label" for="domain-preview">Preview domain</label>
+                <input
+                  id="domain-preview"
+                  v-model="domainDraft.previewDomain"
+                  class="cr-input cr-mono"
+                  maxlength="253"
+                  placeholder="preview.example.com"
+                />
+                <div class="cr-field__help">
+                  Each branch gets its own name under it, e.g. feature-x.preview.example.com.
+                </div>
+              </div>
+              <div>
+                <CrButton type="submit" :disabled="suspended">Save domains</CrButton>
+              </div>
+            </form>
+          </CrCard>
+
+          <CrCard title="Delete project">
+            <div class="cr-card__section cr-stack">
+              <p class="cr-text-sm cr-text-secondary">
+                Deletes the project and its build history. Undeploy it first so nothing keeps
+                running.
+              </p>
+              <div class="cr-inline">
+                <CrButton v-if="!deleting" variant="critical" @click="deleting = true"
+                  >Delete project</CrButton
+                >
+                <template v-else>
+                  <CrButton variant="critical" @click="op('project.delete')"
+                    >Delete {{ project.name }}</CrButton
+                  >
+                  <CrButton variant="plain" @click="deleting = false">Cancel</CrButton>
+                </template>
+              </div>
+            </div>
+          </CrCard>
+        </template>
       </div>
     </div>
   </AppLayout>

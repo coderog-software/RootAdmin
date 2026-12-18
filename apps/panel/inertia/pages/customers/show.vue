@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Head, router, usePage } from '@inertiajs/vue3'
+import { Head, router } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
+import PeopleCard from '~/components/people_card.vue'
+import UsageRows from '~/components/usage_rows.vue'
 import { urlFor } from '~/client'
 import { type Json, when } from '~/operations'
-import { type CustomerView, type Limit, type PackageView, limitOf, usedOf } from '~/customers'
+import { type Area, type CustomerView, type Limit, type PackageView, limitOf } from '~/customers'
 
 const props = defineProps<{
+  area: Area
   customer: CustomerView
   packages: PackageView[]
   limits: Limit[]
@@ -21,6 +24,7 @@ const props = defineProps<{
   }[]
   addons: { id: string; name: string; kind: string; memoryMb: number | null }[]
   unassigned: { id: string; name: string }[]
+  servers: { id: string; name: string }[]
   people: {
     id: number
     email: string
@@ -36,13 +40,22 @@ const op = (name: string, input: Record<string, Json>) =>
 
 const pkg = computed(() => props.packages.find((p) => p.packageId === props.customer.packageId))
 const rows = computed(() =>
-  props.limits.map((l) => {
-    const used = props.customer.usage[l.key]
-    const max = limitOf(pkg.value, l)
-    const share = max ? Math.min(100, Math.round((used / max) * 100)) : max === 0 && used ? 100 : 0
-    return { ...l, used, max, share, over: max !== null && used > max }
-  })
+  props.limits.map((l) => ({
+    key: l.key,
+    label: l.label,
+    used: props.customer.usage[l.key],
+    max: limitOf(pkg.value, l),
+  }))
 )
+// A reseller's people (M17 part 3) manage the customer, not its projects.
+const mine = computed(() => props.area === 'reseller')
+const inviteUrl = computed(() =>
+  mine.value
+    ? urlFor('reseller.customers.invite', { id: props.customer.id })
+    : urlFor('customers.invite', { id: props.customer.id })
+)
+const toggleUrl = (id: number) =>
+  mine.value ? urlFor('reseller.people.toggle', { id }) : urlFor('settings.team.toggle', { id })
 
 const edit = reactive({
   name: props.customer.name,
@@ -63,13 +76,28 @@ function save() {
 }
 
 const suspend = reactive({ reason: '', asking: false })
-const page = usePage()
-const invite = reactive({ email: '' })
-const sendInvite = () =>
-  router.post(urlFor('customers.invite', { id: props.customer.id }), { email: invite.email.trim() })
-const toggle = (id: number) => router.post(urlFor('settings.team.toggle', { id }), {})
+// A reseller creates its customers' projects on the servers its provider assigned (M17 part 3).
+const draft = reactive({
+  name: '',
+  repoUrl: '',
+  branch: 'main',
+  serverId: '',
+  rootDir: '',
+  gitToken: '',
+})
+function createProject() {
+  const input: Record<string, Json> = {
+    customerId: props.customer.id,
+    name: draft.name.trim(),
+    repoUrl: draft.repoUrl.trim(),
+    branch: draft.branch.trim(),
+    serverId: draft.serverId || props.servers[0]?.id,
+  }
+  if (draft.rootDir.trim()) input.rootDir = draft.rootDir.trim()
+  if (draft.gitToken.trim()) input.gitToken = draft.gitToken.trim()
+  op('project.create', input)
+}
 const assign = ref('')
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const suspended = computed(() => props.customer.status === 'suspended')
 </script>
 
@@ -78,7 +106,10 @@ const suspended = computed(() => props.customer.status === 'suspended')
   <AppLayout :title="customer.name">
     <div class="cr-page-header">
       <div>
-        <Link route="customers.index" class="cr-text-muted cr-text-sm">← Customers</Link>
+        <Link v-if="mine" route="reseller.index" class="cr-text-muted cr-text-sm"
+          >← Your customers</Link
+        >
+        <Link v-else route="customers.index" class="cr-text-muted cr-text-sm">← Customers</Link>
         <h1 class="cr-h1">
           {{ customer.name }}
           <CrBadge v-if="suspended" tone="critical">Suspended</CrBadge>
@@ -90,6 +121,12 @@ const suspended = computed(() => props.customer.status === 'suspended')
             · billing ref <code class="cr-mono">{{ customer.externalRef }}</code></template
           >
           <template v-if="customer.email"> · {{ customer.email }}</template>
+          <template v-if="!mine && customer.resellerId">
+            · reseller
+            <Link route="resellers.show" :params="{ id: customer.resellerId }">{{
+              customer.reseller
+            }}</Link></template
+          >
         </div>
       </div>
       <div class="cr-page-header__actions">
@@ -144,21 +181,7 @@ const suspended = computed(() => props.customer.status === 'suspended')
       <div class="cr-stack cr-stack--loose">
         <CrCard title="Usage">
           <div class="cr-card__section cr-stack">
-            <div v-for="r in rows" :key="r.key" class="cr-stack ra-usage-row">
-              <div class="cr-inline ra-spread">
-                <span>{{ cap(r.label) }}</span>
-                <span :class="r.over ? 'ra-text-critical' : 'cr-text-secondary'"
-                  >{{ usedOf(r.used, r.max) }}{{ r.max === null ? ' (no limit)' : '' }}</span
-                >
-              </div>
-              <div
-                v-if="r.max !== null"
-                class="cr-progress"
-                :class="r.over ? 'ra-progress--over' : 'cr-progress--brand'"
-              >
-                <div class="cr-progress__bar" :style="{ '--value': `${r.share}%` }"></div>
-              </div>
-            </div>
+            <UsageRows :rows="rows" />
             <p v-if="customer.overLimits.length" class="cr-text-sm ra-text-critical">
               Over its package: {{ customer.overLimits.join(', ') }}. Nothing new can be added until
               it is back under.
@@ -168,9 +191,13 @@ const suspended = computed(() => props.customer.status === 'suspended')
 
         <CrCard title="Projects">
           <div v-if="!projects.length" class="cr-card__section">
-            <CrEmptyState title="No projects" icon="folder" center
-              >Add one below, or create a project with this customer's id.</CrEmptyState
-            >
+            <CrEmptyState title="No projects" icon="folder" center>{{
+              mine
+                ? servers.length
+                  ? 'Add one with the form below.'
+                  : 'Your provider has not given you a server for projects yet.'
+                : "Add one below, or create a project with this customer's id."
+            }}</CrEmptyState>
           </div>
           <div v-else class="cr-table-wrap">
             <table class="cr-table">
@@ -185,13 +212,16 @@ const suspended = computed(() => props.customer.status === 'suspended')
               <tbody>
                 <tr v-for="p in projects" :key="p.id">
                   <td>
-                    <Link route="projects.show" :params="{ id: p.id }">{{ p.name }}</Link>
+                    <Link v-if="mine" route="reseller.projects.show" :params="{ id: p.id }">{{
+                      p.name
+                    }}</Link>
+                    <Link v-else route="projects.show" :params="{ id: p.id }">{{ p.name }}</Link>
                   </td>
                   <td>{{ p.replicas }}</td>
                   <td>{{ p.memoryMb ?? '—' }} MB, {{ p.cpus ?? '—' }} CPU</td>
                   <td>
                     <CrButton
-                      v-if="!suspended"
+                      v-if="!suspended && !mine"
                       size="sm"
                       variant="plain"
                       @click="op('project.customer.set', { projectId: p.id, customerId: null })"
@@ -203,7 +233,7 @@ const suspended = computed(() => props.customer.status === 'suspended')
             </table>
           </div>
           <form
-            v-if="unassigned.length && !suspended"
+            v-if="unassigned.length && !suspended && !mine"
             class="cr-card__section cr-inline"
             @submit.prevent="
               op('project.customer.set', { projectId: assign, customerId: customer.id })
@@ -217,46 +247,80 @@ const suspended = computed(() => props.customer.status === 'suspended')
           </form>
         </CrCard>
 
-        <CrCard title="Portal access">
-          <div class="cr-card__section cr-stack">
-            <p class="cr-text-sm cr-text-secondary">
-              People you invite sign in to a portal that shows only this customer's projects. They
-              can build, deploy, scale, set environment variables and read logs; domains, servers
-              and new projects stay with you.
-            </p>
-            <div v-for="u in people" :key="u.id" class="cr-inline ra-spread">
-              <span>
-                {{ u.fullName ?? u.email }}
-                <span class="cr-text-muted"> · {{ u.email }}</span>
-                <CrBadge v-if="u.disabled" tone="warning">Turned off</CrBadge>
-              </span>
-              <CrButton size="sm" variant="plain" @click="toggle(u.id)">{{
-                u.disabled ? 'Turn on' : 'Turn off'
-              }}</CrButton>
-            </div>
-            <div v-for="i in invites" :key="'i' + i.id" class="cr-text-sm cr-text-muted">
-              Invited {{ i.email }}, link valid until {{ when(i.expiresAt) }}
-            </div>
-            <div v-if="page.flash.inviteLink" class="cr-stack">
-              <div class="cr-text-sm">Send this link to them. It works once, for 7 days:</div>
-              <code class="cr-mono ra-secret">{{ page.flash.inviteLink }}</code>
-            </div>
-            <form class="cr-inline" @submit.prevent="sendInvite">
+        <CrCard v-if="mine && servers.length && !suspended" title="Add a project">
+          <form class="cr-card__section cr-stack" @submit.prevent="createProject">
+            <div class="cr-field">
+              <label class="cr-field__label" for="project-name">Name</label>
               <input
-                v-model="invite.email"
-                type="email"
+                id="project-name"
+                v-model="draft.name"
                 class="cr-input"
-                placeholder="name@customer.example"
-                aria-label="Email to invite"
+                minlength="2"
+                maxlength="80"
                 required
               />
-              <CrButton type="submit" size="sm">Invite</CrButton>
-            </form>
-            <p v-if="page.props.errors?.email" class="cr-field__error">
-              {{ page.props.errors.email }}
-            </p>
-          </div>
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="project-repo">Repository</label>
+              <input
+                id="project-repo"
+                v-model="draft.repoUrl"
+                class="cr-input cr-mono"
+                maxlength="300"
+                placeholder="https://github.com/acme/web.git"
+                required
+              />
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="project-branch">Branch</label>
+              <input id="project-branch" v-model="draft.branch" class="cr-input cr-mono" required />
+            </div>
+            <div v-if="servers.length > 1" class="cr-field">
+              <label class="cr-field__label" for="project-server">Server</label>
+              <select id="project-server" v-model="draft.serverId" class="cr-select" required>
+                <option v-for="s in servers" :key="s.id" :value="s.id">{{ s.name }}</option>
+              </select>
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="project-root">Root directory</label>
+              <input
+                id="project-root"
+                v-model="draft.rootDir"
+                class="cr-input cr-mono"
+                placeholder="Optional"
+              />
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="project-token">Access token</label>
+              <input
+                id="project-token"
+                v-model="draft.gitToken"
+                type="password"
+                class="cr-input"
+                autocomplete="off"
+                placeholder="Only for private repositories"
+              />
+            </div>
+            <div>
+              <CrButton type="submit" variant="primary">Create project</CrButton>
+            </div>
+          </form>
         </CrCard>
+
+        <PeopleCard
+          title="Portal access"
+          :people="people"
+          :invites="invites"
+          :invite-url="inviteUrl"
+          :toggle-url="toggleUrl"
+          placeholder="name@customer.example"
+        >
+          <p class="cr-text-sm cr-text-secondary">
+            People you invite sign in to a portal that shows only this customer's projects. They can
+            build, deploy, scale, set environment variables and read logs; domains, servers and new
+            projects stay with {{ mine ? 'your provider' : 'you' }}.
+          </p>
+        </PeopleCard>
 
         <CrCard v-if="addons.length" title="Add-ons">
           <div class="cr-table-wrap">
@@ -264,7 +328,8 @@ const suspended = computed(() => props.customer.status === 'suspended')
               <tbody>
                 <tr v-for="a in addons" :key="a.id">
                   <td>
-                    <Link route="databases.show" :params="{ id: a.id }">{{ a.name }}</Link>
+                    <span v-if="mine">{{ a.name }}</span>
+                    <Link v-else route="databases.show" :params="{ id: a.id }">{{ a.name }}</Link>
                   </td>
                   <td>{{ a.kind }}</td>
                   <td>{{ a.memoryMb ?? '—' }} MB</td>

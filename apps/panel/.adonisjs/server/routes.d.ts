@@ -4,6 +4,8 @@ type ParamValue = string | number | bigint | boolean
 
 export type ScannedRoutes = {
   ALL: {
+    'brand.logo': { paramsTuple?: []; params?: {} }
+    'brand.reseller_logo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
@@ -78,6 +80,10 @@ export type ScannedRoutes = {
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'resellers.index': { paramsTuple?: []; params?: {} }
+    'resellers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'resellers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.branding': { paramsTuple?: []; params?: {} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.tokens.destroy': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'tokenId': ParamValue} }
@@ -87,6 +93,16 @@ export type ScannedRoutes = {
     'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.index': { paramsTuple?: []; params?: {} }
+    'reseller.customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.account': { paramsTuple?: []; params?: {} }
+    'reseller.invite': { paramsTuple?: []; params?: {} }
+    'reseller.people.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
@@ -110,6 +126,8 @@ export type ScannedRoutes = {
     'mcp.delete': { paramsTuple?: []; params?: {} }
   }
   GET: {
+    'brand.logo': { paramsTuple?: []; params?: {} }
+    'brand.reseller_logo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.create': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
     'sso.callback': { paramsTuple?: []; params?: {} }
@@ -152,11 +170,21 @@ export type ScannedRoutes = {
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'resellers.index': { paramsTuple?: []; params?: {} }
+    'resellers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.branding': { paramsTuple?: []; params?: {} }
     'portal.index': { paramsTuple?: []; params?: {} }
     'portal.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.index': { paramsTuple?: []; params?: {} }
+    'reseller.customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.account': { paramsTuple?: []; params?: {} }
+    'reseller.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -167,6 +195,8 @@ export type ScannedRoutes = {
     'mcp.get': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
+    'brand.logo': { paramsTuple?: []; params?: {} }
+    'brand.reseller_logo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.create': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
     'sso.callback': { paramsTuple?: []; params?: {} }
@@ -209,11 +239,21 @@ export type ScannedRoutes = {
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'resellers.index': { paramsTuple?: []; params?: {} }
+    'resellers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.branding': { paramsTuple?: []; params?: {} }
     'portal.index': { paramsTuple?: []; params?: {} }
     'portal.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'portal.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.index': { paramsTuple?: []; params?: {} }
+    'reseller.customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.builds.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.account': { paramsTuple?: []; params?: {} }
+    'reseller.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.me': { paramsTuple?: []; params?: {} }
     'api.operations.catalog': { paramsTuple?: []; params?: {} }
     'api.operations.index': { paramsTuple?: []; params?: {} }
@@ -248,9 +288,13 @@ export type ScannedRoutes = {
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'resellers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
     'agents.tokens.store': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'reseller.invite': { paramsTuple?: []; params?: {} }
+    'reseller.people.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.destroy': { paramsTuple?: []; params?: {} }
     'api.operations.store': { paramsTuple?: []; params?: {} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

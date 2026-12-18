@@ -94,9 +94,9 @@ export default class SsoController {
       })
     }
     if (!user.canSignIn) return this.#fail(ctx, 'This account is turned off.', who.email)
-    // Single sign-on is the provider's staff directory: never a customer's account (M17),
+    // Single sign-on is the provider's staff directory: never a customer's or reseller's account (M17),
     // whose role group mapping would otherwise change.
-    if (user.isCustomer) {
+    if (user.isTenant) {
       return this.#fail(ctx, 'Customer accounts sign in with their password.', who.email)
     }
 

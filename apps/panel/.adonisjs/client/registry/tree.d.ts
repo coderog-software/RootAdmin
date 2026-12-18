@@ -2,6 +2,10 @@
 import type { routes } from './index.ts'
 
 export interface ApiDefinition {
+  brand: {
+    logo: typeof routes['brand.logo']
+    resellerLogo: typeof routes['brand.reseller_logo']
+  }
   session: {
     create: typeof routes['session.create']
     store: typeof routes['session.store']
@@ -102,6 +106,7 @@ export interface ApiDefinition {
     }
     ai: typeof routes['settings.ai']
     sso: typeof routes['settings.sso']
+    branding: typeof routes['settings.branding']
   }
   copilot: {
     state: typeof routes['copilot.state']
@@ -139,6 +144,11 @@ export interface ApiDefinition {
     show: typeof routes['customers.show']
     invite: typeof routes['customers.invite']
   }
+  resellers: {
+    index: typeof routes['resellers.index']
+    show: typeof routes['resellers.show']
+    invite: typeof routes['resellers.invite']
+  }
   portal: {
     index: typeof routes['portal.index']
     projects: {
@@ -150,6 +160,28 @@ export interface ApiDefinition {
     logs: typeof routes['portal.logs']
     operations: {
       show: typeof routes['portal.operations.show']
+    }
+  }
+  reseller: {
+    index: typeof routes['reseller.index']
+    customers: {
+      show: typeof routes['reseller.customers.show']
+      invite: typeof routes['reseller.customers.invite']
+    }
+    projects: {
+      show: typeof routes['reseller.projects.show']
+    }
+    builds: {
+      log: typeof routes['reseller.builds.log']
+    }
+    logs: typeof routes['reseller.logs']
+    account: typeof routes['reseller.account']
+    invite: typeof routes['reseller.invite']
+    people: {
+      toggle: typeof routes['reseller.people.toggle']
+    }
+    operations: {
+      show: typeof routes['reseller.operations.show']
     }
   }
   api: {

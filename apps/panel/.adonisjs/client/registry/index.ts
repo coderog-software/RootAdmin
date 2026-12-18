@@ -8,6 +8,18 @@ export type { Route, Path } from './schema.d.ts'
 const placeholder: any = {}
 
 const routes = {
+  'brand.logo': {
+    methods: ["GET","HEAD"],
+    pattern: '/brand/logo',
+    tokens: [[0,"brand"],[0,"logo"]],
+    types: placeholder as Registry['brand.logo']['types'],
+  },
+  'brand.reseller_logo': {
+    methods: ["GET","HEAD"],
+    pattern: '/brand/logo/:id',
+    tokens: [[0,"brand"],[0,"logo"],[1,"id"]],
+    types: placeholder as Registry['brand.reseller_logo']['types'],
+  },
   'session.create': {
     methods: ["GET","HEAD"],
     pattern: '/login',
@@ -452,6 +464,30 @@ const routes = {
     tokens: [[0,"customers"],[1,"id"],[0,"invites"]],
     types: placeholder as Registry['customers.invite']['types'],
   },
+  'resellers.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/resellers',
+    tokens: [[0,"resellers"]],
+    types: placeholder as Registry['resellers.index']['types'],
+  },
+  'resellers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/resellers/:id',
+    tokens: [[0,"resellers"],[1,"id"]],
+    types: placeholder as Registry['resellers.show']['types'],
+  },
+  'resellers.invite': {
+    methods: ["POST"],
+    pattern: '/resellers/:id/invites',
+    tokens: [[0,"resellers"],[1,"id"],[0,"invites"]],
+    types: placeholder as Registry['resellers.invite']['types'],
+  },
+  'settings.branding': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/branding',
+    tokens: [[0,"settings"],[0,"branding"]],
+    types: placeholder as Registry['settings.branding']['types'],
+  },
   'agents.store': {
     methods: ["POST"],
     pattern: '/agents',
@@ -505,6 +541,66 @@ const routes = {
     pattern: '/portal/operations/:id',
     tokens: [[0,"portal"],[0,"operations"],[1,"id"]],
     types: placeholder as Registry['portal.operations.show']['types'],
+  },
+  'reseller.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller',
+    tokens: [[0,"reseller"]],
+    types: placeholder as Registry['reseller.index']['types'],
+  },
+  'reseller.customers.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/customers/:id',
+    tokens: [[0,"reseller"],[0,"customers"],[1,"id"]],
+    types: placeholder as Registry['reseller.customers.show']['types'],
+  },
+  'reseller.customers.invite': {
+    methods: ["POST"],
+    pattern: '/reseller/customers/:id/invites',
+    tokens: [[0,"reseller"],[0,"customers"],[1,"id"],[0,"invites"]],
+    types: placeholder as Registry['reseller.customers.invite']['types'],
+  },
+  'reseller.projects.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/projects/:id',
+    tokens: [[0,"reseller"],[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['reseller.projects.show']['types'],
+  },
+  'reseller.builds.log': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/builds/:id/log',
+    tokens: [[0,"reseller"],[0,"builds"],[1,"id"],[0,"log"]],
+    types: placeholder as Registry['reseller.builds.log']['types'],
+  },
+  'reseller.logs': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/deployments/:id/logs',
+    tokens: [[0,"reseller"],[0,"deployments"],[1,"id"],[0,"logs"]],
+    types: placeholder as Registry['reseller.logs']['types'],
+  },
+  'reseller.account': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/account',
+    tokens: [[0,"reseller"],[0,"account"]],
+    types: placeholder as Registry['reseller.account']['types'],
+  },
+  'reseller.invite': {
+    methods: ["POST"],
+    pattern: '/reseller/invites',
+    tokens: [[0,"reseller"],[0,"invites"]],
+    types: placeholder as Registry['reseller.invite']['types'],
+  },
+  'reseller.people.toggle': {
+    methods: ["POST"],
+    pattern: '/reseller/people/:id/toggle',
+    tokens: [[0,"reseller"],[0,"people"],[1,"id"],[0,"toggle"]],
+    types: placeholder as Registry['reseller.people.toggle']['types'],
+  },
+  'reseller.operations.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/reseller/operations/:id',
+    tokens: [[0,"reseller"],[0,"operations"],[1,"id"]],
+    types: placeholder as Registry['reseller.operations.show']['types'],
   },
   'session.destroy': {
     methods: ["POST"],

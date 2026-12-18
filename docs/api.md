@@ -262,3 +262,18 @@ refuse them. They can request only `project.build`, `project.deploy`, `project.s
 `project.cron.set`/`remove`/`run`, `addon.restart` and `addon.link`/`unlink`, for their own
 customer's projects and add-ons. Other ids answer "Not found". Staff invite them from the
 customer page (`POST /customers/:id/invites`).
+
+Resellers (M17 part 3). Admins: `reseller.set` (`{resellerId?, name, packageId?, email?,
+externalRef?, notes?}`; the package, if set, caps all its customers together),
+`reseller.remove`, `reseller.suspend` (`{resellerId, reason}`, also suspends its active
+customers), `reseller.unsuspend`, `reseller.servers.set` (`{resellerId, serverIds}`),
+`reseller.list`, and `panel.brand.set` (`{brandName?, brandColor?, logo?, supportEmail?, supportUrl?}`;
+logo is a PNG, JPEG or WebP data URL up to 64 KB, `null` removes it). `package.set` and
+`customer.set` take an optional `resellerId`. Reseller people sign in at `/reseller` with a
+session only and can request, for their own records: `package.set`/`remove`,
+`customer.set`/`remove`/`suspend`/`unsuspend`, `reseller.brand.set`, `domain.claim`
+(`{hostname}`), `domain.claim.verify`/`remove` (`{claimId}`), `project.create` (with
+`customerId`, on a server assigned to them), `project.delete`, `project.configure` with
+`productionDomain`/`previewDomain` (covered by a verified claim), and the customer project
+operations above. A claim is verified by a TXT record `_rootadmin-challenge.<host>` with value
+`rootadmin-verify=<token>`. Logos are served at `/brand/logo` and `/brand/logo/:resellerId`.

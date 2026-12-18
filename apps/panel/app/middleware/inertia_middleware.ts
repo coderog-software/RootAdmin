@@ -3,6 +3,7 @@ import type { NextFn } from '@adonisjs/core/types/http'
 import UserTransformer from '#transformers/user_transformer'
 import { maintenanceMode } from '#services/settings'
 import Operation from '#models/operation'
+import { brandFor } from '#services/brand'
 
 async function awaitingApproval() {
   const row = await Operation.query()
@@ -36,6 +37,15 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       preferences: ctx.inertia.always({ theme }),
+      // White-label (M17 part 3): the provider's brand, or the person's reseller's.
+      brand: ctx.inertia.always(
+        await brandFor(
+          ctx.brandOwner ?? {
+            customerId: auth?.user?.customerId,
+            resellerId: auth?.user?.resellerId,
+          }
+        )
+      ),
       // Cached in memory; set by the system.maintenance.set operation.
       maintenance: ctx.inertia.always(auth?.user ? { ...(await maintenanceMode()) } : null),
       // Requests waiting for an admin, for the sidebar's Approvals count.
@@ -91,4 +101,11 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 declare module '@adonisjs/inertia/types' {
   type MiddlewareSharedProps = InferSharedProps<InertiaMiddleware>
   export interface SharedProps extends MiddlewareSharedProps {}
+}
+
+declare module '@adonisjs/core/http' {
+  interface HttpContext {
+    /** Whose brand a signed-out page shows, e.g. the reseller that sent an invite (M17). */
+    brandOwner?: { customerId?: string | null; resellerId?: string | null }
+  }
 }

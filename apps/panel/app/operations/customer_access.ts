@@ -8,12 +8,12 @@ import type { Actor } from '#services/actor'
  * must belong to the person's customer. Domains, servers, secrets, backups
  * and new projects stay with the provider.
  */
-type Check = { table: 'projects' | 'addons' | 'builds' | 'cron_jobs'; field: string }
+export type Check = { table: 'projects' | 'addons' | 'builds' | 'cron_jobs'; field: string }
 
 const project: Check = { table: 'projects', field: 'projectId' }
 const addon: Check = { table: 'addons', field: 'addonId' }
 
-const CUSTOMER_OPERATIONS: Record<string, { fields: string[]; owns: Check[] }> = {
+export const CUSTOMER_OPERATIONS: Record<string, { fields: string[]; owns: Check[] }> = {
   'project.build': { fields: ['projectId', 'branch', 'commit'], owns: [project] },
   'project.deploy': {
     fields: ['projectId', 'buildId', 'environment'],

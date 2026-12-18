@@ -10,6 +10,7 @@ export type Usage = {
 export type Limit = { key: keyof Usage; column: string; label: string }
 export type PackageView = {
   packageId: string
+  resellerId: string | null
   name: string
   copyMemoryMb: number
   copyCpus: number
@@ -26,7 +27,17 @@ export type CustomerView = {
   suspendReason: string | null
   packageId: string
   package: string
+  resellerId: string | null
+  reseller: string | null
   usage: Usage
+  overLimits: string[]
+}
+
+/** Who is looking at the customer pages: the provider's staff or a reseller's people (M17). */
+export type Area = 'staff' | 'reseller'
+export type PoolView = {
+  name: string | null
+  rows: { key: string; label: string; used: number; max: number | null }[]
   overLimits: string[]
 }
 

@@ -10,6 +10,8 @@ import Package from '#models/package'
 import Process from '#models/process'
 import Project from '#models/project'
 import Secret from '#models/secret'
+import DomainClaim from '#models/domain_claim'
+import db from '@adonisjs/lucid/services/db'
 import { LIMITS, overLimits, usageOf } from '#services/customer_limits'
 import { buildLog } from '#services/builds'
 import { replicasOf } from '#services/deploys'
@@ -32,11 +34,22 @@ export default class PortalController {
     return id
   }
 
+  /**
+   * A project the signed-in person may see: their customer's, or for a
+   * reseller's person (M17 part 3), any of the reseller's customers'.
+   */
   async #ownProject(ctx: HttpContext, projectId: string) {
-    return Project.query()
-      .where('id', projectId)
-      .where('customer_id', this.#customerId(ctx))
-      .firstOrFail()
+    const user = ctx.auth.getUserOrFail()
+    const query = Project.query().where('id', projectId)
+    if (user.resellerId) {
+      query.whereIn(
+        'customer_id',
+        db.from('customers').where('reseller_id', user.resellerId).select('id')
+      )
+    } else {
+      query.where('customer_id', this.#customerId(ctx))
+    }
+    return query.firstOrFail()
   }
 
   async index(ctx: HttpContext) {
@@ -81,9 +94,16 @@ export default class PortalController {
   }
 
   async project(ctx: HttpContext) {
-    const customerId = this.#customerId(ctx)
     const p = await this.#ownProject(ctx, ctx.params.id)
+    const customerId = p.customerId!
     const customer = await Customer.findOrFail(customerId)
+    const reseller = ctx.auth.getUserOrFail().resellerId
+    const claims = reseller
+      ? await DomainClaim.query()
+          .where('reseller_id', reseller)
+          .whereNotNull('verified_at')
+          .orderBy('hostname')
+      : []
     const [deployments, builds, vars, processes, crons, links, addons, secrets] = await Promise.all(
       [
         Deployment.query().where('project_id', p.id).orderBy('number', 'desc').limit(15),
@@ -97,6 +117,10 @@ export default class PortalController {
       ]
     )
     return ctx.inertia.render('portal/project', {
+      // A reseller's people see the same page, with domains and delete (M17 part 3).
+      area: reseller ? ('reseller' as const) : ('customer' as const),
+      customer: { id: customer.id, name: customer.name },
+      domains: claims.map((c) => c.hostname),
       suspended: customer.status === 'suspended',
       project: {
         id: p.id,

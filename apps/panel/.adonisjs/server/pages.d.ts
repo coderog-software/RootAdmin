@@ -38,6 +38,10 @@ declare module '@adonisjs/inertia/types' {
     'projects/index': ExtractProps<(typeof import('../../inertia/pages/projects/index.vue'))['default']>
     'projects/show': ExtractProps<(typeof import('../../inertia/pages/projects/show.vue'))['default']>
     'projects/traffic': ExtractProps<(typeof import('../../inertia/pages/projects/traffic.vue'))['default']>
+    'reseller/account': ExtractProps<(typeof import('../../inertia/pages/reseller/account.vue'))['default']>
+    'reseller/operation': ExtractProps<(typeof import('../../inertia/pages/reseller/operation.vue'))['default']>
+    'resellers/index': ExtractProps<(typeof import('../../inertia/pages/resellers/index.vue'))['default']>
+    'resellers/show': ExtractProps<(typeof import('../../inertia/pages/resellers/show.vue'))['default']>
     'runbooks/index': ExtractProps<(typeof import('../../inertia/pages/runbooks/index.vue'))['default']>
     'secrets/index': ExtractProps<(typeof import('../../inertia/pages/secrets/index.vue'))['default']>
     'security/build': ExtractProps<(typeof import('../../inertia/pages/security/build.vue'))['default']>
@@ -45,6 +49,7 @@ declare module '@adonisjs/inertia/types' {
     'servers/index': ExtractProps<(typeof import('../../inertia/pages/servers/index.vue'))['default']>
     'servers/show': ExtractProps<(typeof import('../../inertia/pages/servers/show.vue'))['default']>
     'settings/ai': ExtractProps<(typeof import('../../inertia/pages/settings/ai.vue'))['default']>
+    'settings/branding': ExtractProps<(typeof import('../../inertia/pages/settings/branding.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.vue'))['default']>
     'settings/sso': ExtractProps<(typeof import('../../inertia/pages/settings/sso.vue'))['default']>

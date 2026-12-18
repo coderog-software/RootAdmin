@@ -18,6 +18,17 @@ import {
 
 router.get('/', ({ response }) => response.redirect().toRoute('overview'))
 
+// White-label logos (M17 part 3): public, so the sign-in page can show them.
+router
+  .group(() => {
+    router.get('/brand/logo', [controllers.Brand, 'panelLogo']).as('brand.logo')
+    router
+      .get('/brand/logo/:id', [controllers.Brand, 'resellerLogo'])
+      .as('brand.reseller_logo')
+      .where('id', router.matchers.uuid())
+  })
+  .use(appThrottle)
+
 // Unauthenticated: sign-in, second factor, one-time owner setup, invites.
 router
   .group(() => {
@@ -237,6 +248,17 @@ router
           .post('/customers/:id/invites', [controllers.Customers, 'invite'])
           .as('customers.invite')
           .where('id', router.matchers.uuid())
+        // Resellers and white-label (M17 part 3).
+        router.get('/resellers', [controllers.Resellers, 'index']).as('resellers.index')
+        router
+          .get('/resellers/:id', [controllers.Resellers, 'show'])
+          .as('resellers.show')
+          .where('id', router.matchers.uuid())
+        router
+          .post('/resellers/:id/invites', [controllers.Resellers, 'invite'])
+          .as('resellers.invite')
+          .where('id', router.matchers.uuid())
+        router.get('/settings/branding', [controllers.Brand, 'settings']).as('settings.branding')
         router.post('/agents', [controllers.Agents, 'store']).as('agents.store')
         router
           .post('/agents/:id/tokens', [controllers.Agents, 'issueToken'])
@@ -272,6 +294,44 @@ router
           .where('id', router.matchers.uuid())
       })
       .prefix('/portal')
+
+    // A reseller's own area (M17 part 3): its customers, packages, people and brand.
+    router
+      .group(() => {
+        router.get('/', [controllers.ResellerArea, 'index']).as('reseller.index')
+        router
+          .get('/customers/:id', [controllers.ResellerArea, 'customer'])
+          .as('reseller.customers.show')
+          .where('id', router.matchers.uuid())
+        router
+          .post('/customers/:id/invites', [controllers.ResellerArea, 'inviteCustomer'])
+          .as('reseller.customers.invite')
+          .where('id', router.matchers.uuid())
+        // Its customers' projects: the portal's pages, scoped to the reseller.
+        router
+          .get('/projects/:id', [controllers.Portal, 'project'])
+          .as('reseller.projects.show')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/builds/:id/log', [controllers.Portal, 'buildLog'])
+          .as('reseller.builds.log')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/deployments/:id/logs', [controllers.Portal, 'logs'])
+          .as('reseller.logs')
+          .where('id', router.matchers.uuid())
+        router.get('/account', [controllers.ResellerArea, 'account']).as('reseller.account')
+        router.post('/invites', [controllers.ResellerArea, 'invite']).as('reseller.invite')
+        router
+          .post('/people/:id/toggle', [controllers.ResellerArea, 'togglePerson'])
+          .as('reseller.people.toggle')
+          .where('id', router.matchers.number())
+        router
+          .get('/operations/:id', [controllers.ResellerArea, 'operation'])
+          .as('reseller.operations.show')
+          .where('id', router.matchers.uuid())
+      })
+      .prefix('/reseller')
 
     router.post('logout', [controllers.Session, 'destroy']).as('session.destroy')
   })
