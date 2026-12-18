@@ -53,6 +53,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Vulnerability checks (M15): OSV API, or a mirror of it.
   OSV_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
 
+  // Template catalogue (M18): a fork or mirror of the RootAdmin repository, and its branch.
+  CATALOGUE_REPO_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+  CATALOGUE_BRANCH: Env.schema.string.optional(),
+
   // Agent mutual TLS (M15): a second listener only for server agents. Off when unset.
   // AGENT_MTLS_URL is what agents dial (default: APP_URL's host on this port);
   // several https URLs, comma separated, when panels share one database (M16).

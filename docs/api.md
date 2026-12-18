@@ -287,3 +287,13 @@ provider package by name, with one person who signs in by email), `billing.accou
 `billing.account.password` (`{ref, password}`, 12+ characters). `POST
 /api/v1/billing/login-links` (`{ref}`, admin token with `customers:write`) returns `{url,
 expiresAt}`: a sign-in link for the account's person that works once within 60 seconds.
+
+## Template catalogue (M18)
+
+`catalogue.list` (viewer) lists templates: id, source (`repoUrl`, `branch`, `rootDir`), the
+add-ons each creates and the variables it sets. `template.deploy` (`{templateId, name,
+serverId, customerId?}`, member with `projects:write`; tokens also need `databases:write` when
+the template has add-ons) creates the project, add-ons, links and variables, then requests
+`project.build` (its id is `buildOperationId` in the result). A variable value may contain
+`${link:NAME}`, filled at each deploy from a linked add-on's variable (e.g. `DB_URL` =
+`${link:DATABASE_URL}`).

@@ -112,6 +112,8 @@ router
 
     // Projects and builds (M7): changes run as project.* operations.
     router.get('/projects', [controllers.Projects, 'index']).as('projects.index')
+    // Template catalogue (M18).
+    router.get('/catalogue', [controllers.Catalogue, 'index']).as('catalogue.index')
     router.get('/deployments', [controllers.Projects, 'deployments']).as('deployments.index')
     router
       .get('/projects/:id', [controllers.Projects, 'show'])

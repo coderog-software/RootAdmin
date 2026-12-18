@@ -240,3 +240,44 @@ func TestBuildReportsInventory(t *testing.T) {
 		t.Errorf("log = %s", log.String())
 	}
 }
+
+// The catalogue's starter templates (repo folder templates/) must build with
+// automatic detection, as the panel deploys them without a Dockerfile.
+func TestCatalogueTemplatesAreDetected(t *testing.T) {
+	want := map[string]string{
+		"static":        "static",
+		"node":          "node",
+		"node-postgres": "node",
+		"nextjs":        "nextjs",
+		"vite-react":    "static-build",
+		"php":           "php",
+	}
+	root := filepath.Join("..", "..", "..", "templates")
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		seen++
+		framework, ok := want[e.Name()]
+		if !ok {
+			t.Errorf("template %s: add it to this test", e.Name())
+			continue
+		}
+		p, err := Detect(filepath.Join(root, e.Name()))
+		if err != nil {
+			t.Errorf("template %s: %v", e.Name(), err)
+			continue
+		}
+		if p.Framework != framework {
+			t.Errorf("template %s detected as %s, want %s", e.Name(), p.Framework, framework)
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("found %d templates, want %d", seen, len(want))
+	}
+}

@@ -17,6 +17,7 @@ export const controllers = {
   Audit: () => import('#controllers/audit_controller'),
   Backups: () => import('#controllers/backups_controller'),
   Brand: () => import('#controllers/brand_controller'),
+  Catalogue: () => import('#controllers/catalogue_controller'),
   Copilot: () => import('#controllers/copilot_controller'),
   Customers: () => import('#controllers/customers_controller'),
   Domains: () => import('#controllers/domains_controller'),
