@@ -188,6 +188,12 @@ const routes = {
     tokens: [[0,"projects"]],
     types: placeholder as Registry['projects.index']['types'],
   },
+  'catalogue.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/catalogue',
+    tokens: [[0,"catalogue"]],
+    types: placeholder as Registry['catalogue.index']['types'],
+  },
   'deployments.index': {
     methods: ["GET","HEAD"],
     pattern: '/deployments',

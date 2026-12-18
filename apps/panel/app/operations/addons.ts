@@ -2,23 +2,11 @@ import vine from '@vinejs/vine'
 import Addon from '#models/addon'
 import AddonLink from '#models/addon_link'
 import Project from '#models/project'
-import Server from '#models/server'
 import { defineOperation } from '#app/operations/registry'
-import {
-  ADDON_KINDS,
-  ADDON_TIMEOUT_MS,
-  KIND_NAMES,
-  PREFIX,
-  envNames,
-  generateSecrets,
-  isKind,
-  namesFor,
-  provision,
-  uniqueAddonSlug,
-} from '#services/addons'
+import { ADDON_TIMEOUT_MS, KIND_NAMES, PREFIX, envNames, isKind, provision } from '#services/addons'
 import { runOnServer } from '#services/server_jobs'
-import { assertRoom, startingLimits } from '#services/customer_limits'
 import { denyCustomer } from '#app/operations/policy'
+import { createAddon } from '#services/project_setup'
 
 /** Databases, caches and S3 storage (M10). */
 
@@ -85,46 +73,16 @@ defineOperation({
     },
     ctx
   ) {
-    if (!isKind(input.kind)) throw new Error('Unknown add-on type')
-    const spec = ADDON_KINDS[input.kind]
-    const version = input.version || spec.versions[0]
-    if (!(spec.versions as readonly string[]).includes(version)) {
-      throw new Error(`${spec.label} version must be one of ${spec.versions.join(', ')}`)
-    }
-    const server = await Server.find(input.serverId)
-    if (!server) throw new Error('Server not found')
-    let memoryMb = input.memoryMb ?? null
-    if (input.customerId) {
-      const starting = await startingLimits(input.customerId)
-      memoryMb ??= starting.memoryMb
-      await assertRoom(input.customerId, { addons: 1, memoryMb })
-    }
-    const slug = await uniqueAddonSlug(input.name)
-    const addon = new Addon()
-    addon.merge({
-      serverId: server.id,
-      name: input.name,
-      slug,
-      kind: input.kind,
-      version,
-      container: `ra-addon-${slug}`,
-      port: spec.port,
-      ...namesFor(input.kind, slug),
-      memoryMb,
-      customerId: input.customerId ?? null,
-      status: 'creating',
+    const { addon, server } = await createAddon(input, {
       operationId: ctx.operationId,
-      createdById: ctx.actor.id,
+      actorId: ctx.actor.id,
     })
-    addon.setSecrets(generateSecrets(input.kind))
-    await addon.save()
-    await provision(addon, ctx.operationId, false)
     return {
       addonId: addon.id,
       host: addon.container,
       port: addon.port,
       server: server.name,
-      variables: envNames(input.kind),
+      variables: isKind(addon.kind) ? envNames(addon.kind) : [],
     }
   },
 })

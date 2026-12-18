@@ -102,6 +102,11 @@ reports within 3 working days.
   customer's or reseller's person; only their hash is stored, a POST is needed to use one,
   and two-factor still applies. The WHMCS module verifies TLS and masks the token,
   passwords and links in its log. See ADR 0033.
+- Template catalogue (module M18): the list of templates is built into the panel (no remote
+  index). Starters live in this repository's `templates/` folder with lockfiles and no
+  secrets; generated values such as Laravel's `APP_KEY` are fresh per project and stored
+  encrypted. Deploying a template applies the same role, scope and customer-limit checks as
+  creating the project and add-ons by hand. See ADR 0034.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

@@ -1,6 +1,5 @@
 import vine from '@vinejs/vine'
 import Project from '#models/project'
-import Server from '#models/server'
 import { defineOperation } from '#app/operations/registry'
 import vineHostname from '#app/operations/hostname'
 import Build from '#models/build'
@@ -30,15 +29,10 @@ import {
   ROOT_DIR,
   normalizeRepoUrl,
   runBuild,
-  uniqueSlug,
 } from '#services/builds'
-import {
-  assertActive,
-  assertProjectChange,
-  assertRoom,
-  startingLimits,
-} from '#services/customer_limits'
+import { assertActive, assertProjectChange } from '#services/customer_limits'
 import { denyCustomer } from '#app/operations/policy'
+import { createProject } from '#services/project_setup'
 
 /** Project and build operations (M7). */
 
@@ -118,28 +112,7 @@ defineOperation({
     },
     ctx
   ) {
-    const server = await Server.find(input.serverId)
-    if (!server) throw new Error('Server not found')
-    let limits = {}
-    if (input.customerId) {
-      limits = await startingLimits(input.customerId)
-      await assertRoom(input.customerId, { projects: 1, copies: 1, ...limits })
-    }
-    const project = new Project()
-    project.merge({
-      name: input.name,
-      slug: await uniqueSlug(input.name),
-      repoUrl: normalizeRepoUrl(input.repoUrl)!,
-      branch: input.branch,
-      rootDir: input.rootDir ?? '',
-      serverId: server.id,
-      createdById: ctx.actor.id,
-      customerId: input.customerId ?? null,
-      ...limits,
-    })
-    project.rotateWebhookSecret()
-    project.setGitToken(input.gitToken || null)
-    await project.save()
+    const { project, server } = await createProject(input, ctx.actor.id)
     return { projectId: project.id, slug: project.slug, server: server.name }
   },
 })

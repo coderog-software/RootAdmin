@@ -124,6 +124,17 @@ async function allocatePorts(serverId: string, count: number, also: number[] = [
 export const replicaCount = (project: Project, environment: Environment) =>
   environment === 'production' ? Math.min(Math.max(project.replicas ?? 1, 1), MAX_REPLICAS) : 1
 
+const LINK_REF = /\$\{link:([A-Za-z_][A-Za-z0-9_]{0,127})\}/g
+
+/** Replace each ${link:NAME} with a linked add-on's variable; unknown names fail the deploy. */
+export function fillLinks(value: string, linked: Record<string, string>): string {
+  return value.replace(LINK_REF, (_m, name: string) => {
+    const v = linked[name]
+    if (v === undefined) throw new Error(`No linked add-on provides ${name}`)
+    return v
+  })
+}
+
 export async function envFor(project: Project, environment: Environment, containerPort: number) {
   const vars = await EnvVar.query()
     .where('project_id', project.id)
@@ -136,7 +147,10 @@ export async function envFor(project: Project, environment: Environment, contain
   // deploy, so the value lives in one place and a rotation reaches every project.
   const names = [...new Set(raw.flatMap(([, value]) => referencesIn(value)))]
   const secrets = await Secret.valuesFor(project.id, names)
-  for (const [key, value] of raw) env[key] = fillReferences(value, secrets)
+  // ${link:NAME} (M18) copies a linked add-on's variable under another name,
+  // e.g. Laravel's DB_URL from DATABASE_URL, so it follows the add-on.
+  const linked = { ...env }
+  for (const [key, value] of raw) env[key] = fillLinks(fillReferences(value, secrets), linked)
   return env
 }
 
