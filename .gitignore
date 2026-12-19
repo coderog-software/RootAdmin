@@ -13,3 +13,10 @@ agent/rootadmin-agent
 
 # Go package, not build output
 !agent/internal/build/
+
+# Terraform provider build output and local state
+terraform-provider/terraform-provider-rootadmin
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
