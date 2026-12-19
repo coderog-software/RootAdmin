@@ -141,6 +141,11 @@ reports within 3 working days.
   an operation, so roles, policies and approvals apply. The provider refuses plain http
   except to loopback. Terraform state holds the secrets you configure: encrypt it, or use
   `${secret:NAME}` references. See ADR 0040.
+- Installer and image (module M19): the panel container is distroless, runs as uid 65532
+  with a read-only root, no capabilities and `no-new-privileges`, and listens on loopback
+  only; Caddy gets only `NET_BIND_SERVICE`. Images are pinned by digest and agent downloads
+  are checked against `SHA256SUMS`; releases carry build provenance. `SETUP_TOKEN` keeps a
+  fresh panel from being claimed by whoever finds it first. See ADR 0041.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

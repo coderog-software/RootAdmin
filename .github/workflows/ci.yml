@@ -95,3 +95,33 @@ jobs:
       - run: go test -race ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" .
+
+  panel-image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: docker build -f apps/panel/Dockerfile -t rootadmin/panel:ci .
+      - name: Boots, migrates and answers as an unprivileged user
+        run: |
+          docker run -d --name panel -p 127.0.0.1:3333:3333 \
+            -e APP_KEY="$(openssl rand -base64 32)" -e APP_URL=http://localhost:3333 \
+            rootadmin/panel:ci
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3333/setup || true)
+            [ "$code" = 200 ] && break
+            sleep 2
+          done
+          docker logs panel
+          test "$code" = 200
+          test "$(docker inspect -f '{{.Config.User}}' rootadmin/panel:ci)" = "nonroot" \
+            || test "$(docker inspect -f '{{.Config.User}}' rootadmin/panel:ci)" = "65532"
+
+  scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: shellcheck -s sh scripts/install.sh scripts/rootadmin-update

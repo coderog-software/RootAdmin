@@ -115,3 +115,27 @@ func TestEdgeMustBeLoopback(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalRoutesStayOnLoopback(t *testing.T) {
+	cases := []struct {
+		host, upstream string
+		ok             bool
+	}{
+		{"panel.example.com", "127.0.0.1:3333", true},
+		{"panel.example.com", "[::1]:3333", true},
+		{"panel.example.com", "10.0.0.5:3333", false},
+		{"panel.example.com", "127.0.0.1", false},
+		{"Panel.Example.com", "127.0.0.1:3333", false},
+		{"localhost", "127.0.0.1:3333", false},
+		{"-bad.example.com", "127.0.0.1:3333", false},
+	}
+	for _, tc := range cases {
+		c := &Config{ControlPlaneURL: "https://x.example", Edge: &Edge{
+			CaddyAdminURL: "http://127.0.0.1:2019",
+			LocalRoutes:   []LocalRoute{{Host: tc.host, Upstream: tc.upstream}},
+		}}
+		if err := c.Validate(); (err == nil) != tc.ok {
+			t.Errorf("%s -> %s: err=%v, want ok=%v", tc.host, tc.upstream, err, tc.ok)
+		}
+	}
+}

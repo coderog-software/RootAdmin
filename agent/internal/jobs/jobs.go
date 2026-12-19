@@ -201,7 +201,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Waker != nil {
 			caddy.WakeAddr = r.Config.Edge.Wake()
 		}
-		out, err := r.Shield.Apply(ctx, caddy, a.Routes)
+		out, err := r.Shield.Apply(ctx, caddy, withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes))
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
@@ -514,4 +514,27 @@ func (r *Runner) runFleet(ctx context.Context, j Job) (any, error) {
 		return r.Fleet.Pull(ctx, a.Image, log)
 	}
 	return nil, fmt.Errorf("unknown job kind %q", j.Kind)
+}
+
+// withLocalRoutes adds the server's own routes from its config. A local route
+// wins over a panel route for the same host, so the panel cannot move the
+// address it is reached on.
+func withLocalRoutes(routes []edge.Route, local []config.LocalRoute) []edge.Route {
+	if len(local) == 0 {
+		return routes
+	}
+	mine := map[string]bool{}
+	for _, l := range local {
+		mine[l.Host] = true
+	}
+	out := make([]edge.Route, 0, len(routes)+len(local))
+	for _, rt := range routes {
+		if !mine[rt.Host] {
+			out = append(out, rt)
+		}
+	}
+	for _, l := range local {
+		out = append(out, edge.Route{Host: l.Host, Upstream: l.Upstream})
+	}
+	return out
 }

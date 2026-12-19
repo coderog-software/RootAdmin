@@ -36,6 +36,8 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Monitoring (M11): let uptime checks and webhooks reach private and loopback
   // addresses. Off by default so they cannot be used to probe the internal network.
   MONITOR_ALLOW_PRIVATE: Env.schema.boolean.optional(),
+  // First-run setup needs this token when set (the installer sets it).
+  SETUP_TOKEN: Env.schema.string.optional(),
 
   // Email alerts (M11): any SMTP relay. TLS (465, or STARTTLS on 587/25) is
   // required unless SMTP_ALLOW_PLAIN is set, for a relay on the same host.

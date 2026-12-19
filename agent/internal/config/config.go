@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Config is the agent's on-disk configuration (default /etc/rootadmin/agent.json).
@@ -89,6 +90,16 @@ type Edge struct {
 	// a sleeping project land there and wake it (M16). Default
 	// 127.0.0.1:2022; "off" disables scale to zero on this server.
 	WakeAddr string `json:"wake_addr,omitempty"`
+	// LocalRoutes are domains this server always serves, whatever the panel
+	// sends, such as the panel's own address on the server it is installed
+	// on (M19). Upstreams must be on loopback.
+	LocalRoutes []LocalRoute `json:"local_routes,omitempty"`
+}
+
+// LocalRoute sends one domain to a loopback port.
+type LocalRoute struct {
+	Host     string `json:"host"`
+	Upstream string `json:"upstream"`
 }
 
 // Wake returns where the wake page listens, or "" when off.
@@ -201,6 +212,15 @@ func (e *Edge) validate() error {
 		host, _, err := net.SplitHostPort(a)
 		if err != nil || !isLoopback(host) {
 			return fmt.Errorf("edge.wake_addr %q must be a loopback host:port or \"off\"", a)
+		}
+	}
+	for _, r := range e.LocalRoutes {
+		if !validHost(r.Host) {
+			return fmt.Errorf("edge.local_routes: %q is not a domain name", r.Host)
+		}
+		host, port, err := net.SplitHostPort(r.Upstream)
+		if err != nil || port == "" || !isLoopback(host) {
+			return fmt.Errorf("edge.local_routes: upstream %q must be a loopback host:port", r.Upstream)
 		}
 	}
 	if e.TLSAddr != "" {
@@ -316,4 +336,22 @@ func writePrivateJSON(path string, v any) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// validHost accepts lower-case DNS names such as panel.example.com.
+func validHost(h string) bool {
+	if len(h) == 0 || len(h) > 253 || !strings.Contains(h, ".") {
+		return false
+	}
+	for _, label := range strings.Split(h, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }
