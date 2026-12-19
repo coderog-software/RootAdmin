@@ -121,8 +121,32 @@ interface `ra-mesh`, keeps its WireGuard and registry keys in `<data_dir>/fleet`
 builds, it only runs containers published on its mesh address.
 
 If the panel disconnects the server, the credential stops working and the agent exits;
-run `enroll` again with a new code. A systemd unit and an install script arrive with
-module M19 (Distribution).
+run `enroll` again with a new code. The one-line installer ([docs/install.md](../docs/install.md))
+sets up the agent with a systemd unit on the panel's own server.
+
+### Domains the server always serves
+
+`edge.local_routes` lists domains that always go to a loopback port, whatever the panel
+sends. The installer uses it for the panel's own address; a panel route for the same host
+is ignored.
+
+```json
+"edge": {
+  "caddy_admin_url": "http://127.0.0.1:2019",
+  "local_routes": [{"host": "panel.example.com", "upstream": "127.0.0.1:3333"}]
+}
+```
+
+### Docker on demand (optional)
+
+Docker is not needed for the agent itself. With `docker.manage`, an admin can install it
+from the panel (operation `server.docker.install`): the agent installs the distribution's
+`docker.io`, starts it, sets `builds.enabled` in this file and restarts (systemd brings it
+back). The installer sets it; leave it out to manage Docker yourself.
+
+```json
+"docker": {"manage": true}
+```
 
 ### Several panels (optional)
 

@@ -23,6 +23,10 @@ type Facts struct {
 	// projects (M16). Wake: the wake page runs, so they can sleep.
 	AccessLog bool `json:"accessLog,omitempty"`
 	Wake      bool `json:"wake,omitempty"`
+	// Docker: container work (builds, apps, databases) runs here.
+	// DockerInstall: the panel may install Docker here (M19).
+	Docker        bool `json:"docker"`
+	DockerInstall bool `json:"dockerInstall,omitempty"`
 }
 
 // Metrics are sampled on every heartbeat.

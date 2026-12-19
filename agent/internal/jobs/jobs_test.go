@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coderog-software/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/edge"
 )
 
 type call struct {
@@ -140,5 +141,18 @@ func TestFleetJobsNeedOptIn(t *testing.T) {
 	}
 	if _, err := r.Run(context.Background(), Job{Kind: "build.run", Args: []byte(`{}`)}); err == nil {
 		t.Fatal("fleet alone must not allow builds")
+	}
+}
+
+func TestLocalRoutesWinOverPanelRoutes(t *testing.T) {
+	got := withLocalRoutes(
+		[]edge.Route{{Host: "app.example.com", Upstream: "127.0.0.1:20000"}, {Host: "panel.example.com", Upstream: "127.0.0.1:9999"}},
+		[]config.LocalRoute{{Host: "panel.example.com", Upstream: "127.0.0.1:3333"}},
+	)
+	if len(got) != 2 || got[0].Host != "app.example.com" || got[1].Upstream != "127.0.0.1:3333" {
+		t.Fatalf("got %+v", got)
+	}
+	if out := withLocalRoutes(nil, nil); out != nil {
+		t.Fatalf("want nil, got %+v", out)
 	}
 }

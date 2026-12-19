@@ -17,6 +17,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -83,6 +84,10 @@ func run(log *slog.Logger, args []string) error {
 	log.Info("agent started", "version", version, "panel", cfg.ControlPlaneURL,
 		"server", creds.ServerID, "allowed_services", cfg.AllowedServices)
 	runner := jobs.NewRunner(cfg)
+	runner.ConfigPath = *cfgPath
+	// After docker.install: let the job result reach the panel, then exit;
+	// systemd (Restart=always) starts the agent again with the new config.
+	runner.Restart = func() { time.AfterFunc(3*time.Second, stop) }
 	c := client.New(cfg.ControlPlaneURL, creds.Token, version).WithFallbacks(cfg.FallbackURLs)
 	tlsm := &mtls.Manager{Config: cfg, Creds: creds, Client: c, Log: log}
 	if err := tlsm.Start(); err != nil {
@@ -99,6 +104,9 @@ func run(log *slog.Logger, args []string) error {
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats
 	}
+	_, dockerErr := exec.LookPath("docker")
+	a.Docker = cfg.BuildsEnabled() && dockerErr == nil
+	a.DockerInstall = cfg.DockerManaged() && !a.Docker
 	if cfg.Edge != nil {
 		a.AccessLog = cfg.Edge.AccessLog() != ""
 		if addr := cfg.Edge.Wake(); addr != "" {

@@ -1,0 +1,111 @@
+# Installing and updating RootAdmin
+
+RootAdmin installs natively, like a classic server panel: the panel, Caddy and the agent
+run as systemd services. Docker is **optional** and not installed by default, so a fresh
+server stays light. Add Docker when you want container apps, builds or databases, either at
+install time or later from the panel.
+
+## One-line install
+
+```sh
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
+  | sudo sh -s -- --domain panel.example.com --email you@example.com
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--domain` | The panel's address (required). Point its DNS records at the server first |
+| `--email` | Contact for Let's Encrypt (optional) |
+| `--channel` | `stable` (default) or `beta` |
+| `--version` | A specific release, e.g. `0.2.0` |
+| `--with-docker` | Also install Docker (the distribution's `docker.io`) |
+
+Supported: Debian 12 and 13, Ubuntu 22.04 and 24.04, on amd64 or arm64, with systemd.
+Open ports 80 and 443. Run it again at any time: keys, data, the agent's identity and the
+owner are kept.
+
+What it sets up:
+
+| Part | How it runs |
+| --- | --- |
+| Panel | Service `rootadmin-panel`: bundled Node 24 under `/opt/rootadmin/current`, own system user `rootadmin`, on 127.0.0.1:3333 only. Code is owned by root and read-only; only `/var/lib/rootadmin/panel` is writable. systemd sandboxing (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, private `/tmp`) |
+| Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on 127.0.0.1:2019 |
+| Agent | Service `rootadmin-agent`: `/usr/local/bin/rootadmin-agent` (checked against `SHA256SUMS`), enrolled to the panel over loopback |
+| Docker | Not installed unless `--with-docker`, or until you install it from the panel |
+
+Files:
+
+| Path | What it holds |
+| --- | --- |
+| `/etc/rootadmin/panel.env` | `APP_KEY`, `APP_URL`, `SETUP_TOKEN` (root:rootadmin 0640). **Keep a copy of `APP_KEY`**: secrets and backups cannot be read without it |
+| `/etc/rootadmin/panel.defaults` | Fixed settings (loopback address, SQLite file name) |
+| `/etc/rootadmin/release` | Installed version and channel |
+| `/etc/rootadmin/agent.json` | Agent settings; `edge.local_routes` keeps the panel's domain in Caddy |
+| `/etc/rootadmin/setup-link` | The one-time owner setup link (root only) |
+| `/opt/rootadmin/releases/<version>` | Panel releases; `current` points at the running one |
+| `/var/lib/rootadmin/panel` | Panel database, uploads and panel backups |
+| `/var/lib/rootadmin/agent` | Agent identity and working files |
+| `/var/lib/rootadmin/backups` | Database copies taken by `rootadmin-update` |
+
+Logs: `journalctl -u rootadmin-panel` (or `-caddy`, `-agent`).
+
+### The setup link
+
+The installer sets `SETUP_TOKEN`, so `/setup` only creates the owner when opened with the
+printed link. Anyone else who finds the new panel first sees a locked page. Read the link
+again with `sudo cat /etc/rootadmin/setup-link`.
+
+### Docker, later
+
+On the server's page the panel shows whether Docker is on. When it is off, an admin can run
+**Install Docker** (operation `server.docker.install`, high risk). The agent installs the
+distribution's `docker.io`, starts it, turns on container work in its config and restarts.
+Agents only do this when `agent.json` has `"docker": {"manage": true}`, which the installer
+sets. Running the installer again with `--with-docker` does the same.
+
+## Updates and channels
+
+```sh
+sudo rootadmin-update                  # newest release of your channel
+sudo rootadmin-update --check          # only tell me (exit code 10 when there is one)
+sudo rootadmin-update --channel beta   # switch to beta and update
+sudo rootadmin-update --version 0.2.0  # a specific release, also to go back
+```
+
+`stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. An update
+downloads the new panel bundle and agent and checks them against `SHA256SUMS`, unpacks the
+panel next to the running one, stops the panel to copy its SQLite database to
+`/var/lib/rootadmin/backups`, switches `current` and starts the new version. If the panel
+does not answer within three minutes, it puts back the database, the old release and the
+old agent. The three newest releases are kept. With Postgres (`DB_CONNECTION=pg`), back the
+database up yourself before updating.
+
+## Verify a release
+
+Every release file has build provenance from GitHub Actions:
+
+```sh
+gh attestation verify rootadmin-panel_0.2.0_linux_amd64.tar.gz --repo coderog-software/RootAdmin
+gh attestation verify rootadmin-agent_0.2.0_linux_amd64 --repo coderog-software/RootAdmin
+```
+
+## Container image (optional)
+
+Each release also publishes `ghcr.io/coderog-software/rootadmin-panel` (distroless, uid
+65532) for people who prefer to run the panel itself in a container. The installer does not
+use it.
+
+## Mirrors
+
+Without internet access, serve the release files yourself and set
+`ROOTADMIN_DOWNLOAD_BASE` (https, laid out as `<base>/v<version>/<file>`) and
+`ROOTADMIN_CADDY_BASE` (Caddy's release layout) before running the installer or
+`rootadmin-update` with `--version`.
+
+## Publishing a release (maintainers)
+
+Push a tag `vX.Y.Z` (stable) or `vX.Y.Z-beta.N` (beta). The Release workflow builds the
+panel bundle (Node 24, production dependencies and the built panel) for linux amd64/arm64,
+the agent, the optional panel image (with SBOM and provenance), the Terraform provider in
+registry layout, the installer and updater, and `SHA256SUMS`, then creates the GitHub
+release. Registry signing of the Terraform provider (GPG) is not set up yet.

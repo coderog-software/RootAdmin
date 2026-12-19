@@ -4,6 +4,7 @@ import { Form } from '@adonisjs/inertia/vue'
 import AuthLayout from '~/layouts/auth_layout.vue'
 
 defineOptions({ layout: AuthLayout })
+defineProps<{ locked?: boolean; setupToken?: string }>()
 </script>
 
 <template>
@@ -13,7 +14,12 @@ defineOptions({ layout: AuthLayout })
     This page only works once. After the owner exists, new people are invited from Settings.
   </p>
 
-  <Form v-slot="{ processing, errors }" route="setup.store">
+  <p v-if="locked" class="cr-text-secondary">
+    This panel was installed with a setup link. Open the link that the installer printed, or read it
+    on the server with <code>sudo cat /etc/rootadmin/setup-link</code>.
+  </p>
+  <Form v-else v-slot="{ processing, errors }" route="setup.store">
+    <input type="hidden" name="setupToken" :value="setupToken" />
     <div class="ra-auth__form">
       <div class="cr-field">
         <label class="cr-field__label" for="fullName">Full name</label>

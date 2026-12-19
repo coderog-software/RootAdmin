@@ -141,6 +141,13 @@ reports within 3 working days.
   an operation, so roles, policies and approvals apply. The provider refuses plain http
   except to loopback. Terraform state holds the secrets you configure: encrypt it, or use
   `${secret:NAME}` references. See ADR 0040.
+- Installer (module M19): the panel, Caddy and the agent run as systemd services. The panel
+  runs as its own user with read-only code, `ProtectSystem=strict`, no capabilities and a
+  loopback port; Caddy runs as its own user with only `NET_BIND_SERVICE`. Caddy is checked
+  against its published sha512 and RootAdmin downloads against `SHA256SUMS`; releases carry
+  build provenance. `SETUP_TOKEN` keeps a fresh panel from being claimed by whoever finds it
+  first. Docker is not installed by default; the agent installs it only for an admin
+  operation and only when `docker.manage` is set. See ADR 0041.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
