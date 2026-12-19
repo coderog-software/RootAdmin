@@ -14,7 +14,7 @@ import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
-import { assertActive, assertRoom, previewDelta } from '#services/customer_limits'
+import { assertActive, assertRoom, previewDelta, tenantArg } from '#services/customer_limits'
 import { appSpecOf } from '#app/catalogue/templates'
 
 /**
@@ -253,7 +253,7 @@ async function route(project: Project, hostname: string, upstream: string, opera
 }
 
 /** Start one web copy of a build; the agent waits for its health check. */
-function runWeb(
+async function runWeb(
   project: Project,
   build: Build,
   replica: Replica,
@@ -286,6 +286,7 @@ function runWeb(
       healthPath: project.healthPath ?? '',
       limits: limitsFor(project),
       network: NETWORK,
+      ...(await tenantArg(project.customerId)),
     },
     opts.operationId,
     DEPLOY_TIMEOUT_MS
@@ -659,6 +660,7 @@ async function startWorkers(
           labels: { ...labels, 'rootadmin.process': proc.name },
           limits: limitsFor(project),
           network: NETWORK,
+          ...(await tenantArg(project.customerId)),
         },
         operationId,
         DEPLOY_TIMEOUT_MS

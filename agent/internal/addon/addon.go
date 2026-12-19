@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/coderog-software/rootadmin/agent/internal/tenant"
 	"io"
 	"net"
 	"net/http"
@@ -101,6 +102,10 @@ type Args struct {
 	Limits     container.Limits `json:"limits"`
 	// Recreate replaces a running container (same data volume).
 	Recreate bool `json:"recreate"`
+	// Tenant is the hosting customer, if any (M19): its slice caps what
+	// all of the customer's processes use together. Slice is set by the agent.
+	Tenant *tenant.Tenant `json:"tenant,omitempty"`
+	Slice  string         `json:"-"`
 }
 
 func need(ok bool, msg string) error {
@@ -304,6 +309,9 @@ func (m *Manager) start(ctx context.Context, a Args, log io.Writer) error {
 		args = append(args, "--volume", conf+":/etc/garage.toml:ro")
 	}
 	args = append(args, a.Limits.DockerArgs()...)
+	if a.Slice != "" {
+		args = append(args, "--cgroup-parent", a.Slice)
+	}
 	args = append(args, "--", a.image())
 	args = append(args, a.command()...)
 

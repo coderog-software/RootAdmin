@@ -161,6 +161,9 @@ With `native.enabled`, projects build and run without Docker:
   FastAPI/Starlette (Uvicorn) or Flask (Gunicorn) app found in `main.py` or `app.py`, on a
   loopback port. Python comes from the distribution; a pinned Gunicorn or Uvicorn is added
   when the requirements name no server.
+- **Hosting customers**: jobs that carry a `tenant` run in the customer's slice
+  `ra-tenant-<id>.slice` (memory, CPU and process caps from the package), for native
+  units (`Slice=`), `systemd-run --slice` and Docker (`--cgroup-parent`).
 - **Workers** run as services like apps, without a port, and restart always. **Cron
   jobs** run in a transient systemd unit with the same sandbox and the job's timeout;
   their environment goes through a root-only file, never the command line. `node`, `npm`

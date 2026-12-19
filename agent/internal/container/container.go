@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/coderog-software/rootadmin/agent/internal/tenant"
 	"io"
 	"net"
 	"net/http"
@@ -64,6 +65,10 @@ type RunArgs struct {
 	// the panel, and Volumes may mount named volumes at the app's data paths.
 	App     string   `json:"app,omitempty"`
 	Volumes []Volume `json:"volumes,omitempty"`
+	// Tenant is the hosting customer, if any (M19): its slice caps what
+	// all of the customer's processes use together. Slice is set by the agent.
+	Tenant *tenant.Tenant `json:"tenant,omitempty"`
+	Slice  string         `json:"-"`
 }
 
 // privateRegistry reports whether an image name's registry prefix, if any,
@@ -323,6 +328,9 @@ func (m *Manager) Run(ctx context.Context, a RunArgs, log io.Writer) (map[string
 	}
 	args = append(args, netArgs...)
 	args = append(args, a.Limits.DockerArgs()...)
+	if a.Slice != "" {
+		args = append(args, "--cgroup-parent", a.Slice)
+	}
 	keys := make([]string, 0, len(a.Labels))
 	for k := range a.Labels {
 		keys = append(keys, k)
@@ -484,6 +492,10 @@ type OnceArgs struct {
 	Limits         Limits            `json:"limits"`
 	TimeoutSeconds int               `json:"timeoutSeconds"`
 	Network        string            `json:"network"`
+	// Tenant is the hosting customer, if any (M19): its slice caps what
+	// all of the customer's processes use together. Slice is set by the agent.
+	Tenant *tenant.Tenant `json:"tenant,omitempty"`
+	Slice  string         `json:"-"`
 }
 
 // Validate re-checks a one-off run.
@@ -526,6 +538,9 @@ func (m *Manager) RunOnce(ctx context.Context, a OnceArgs, log io.Writer) (map[s
 	}
 	args = append(args, netArgs...)
 	args = append(args, a.Limits.DockerArgs()...)
+	if a.Slice != "" {
+		args = append(args, "--cgroup-parent", a.Slice)
+	}
 	args = append(args, "--", a.Image)
 	args = append(args, a.Command...)
 	fmt.Fprintf(log, "==> Running %q in %s\n", strings.Join(a.Command, " "), a.Image)

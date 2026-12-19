@@ -135,6 +135,7 @@ func TestWorkerLimitsAndCommand(t *testing.T) {
 	a.Worker, a.Port, a.ContainerPort = true, 0, 0
 	a.Command = []string{"php", "artisan", "queue:work"}
 	a.Limits = Limits{MemoryMB: 256, CPUs: 0.5}
+	a.Slice = "ra-tenant-0123456789abcdef.slice"
 	if _, err := m.Run(context.Background(), a, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestWorkerLimitsAndCommand(t *testing.T) {
 	if strings.Contains(run, "--publish") {
 		t.Error("workers must not publish ports")
 	}
-	for _, want := range []string{"--memory 256m", "--cpus 0.50", "--pids-limit 512", "-- rootadmin/site:3 php artisan queue:work"} {
+	for _, want := range []string{"--memory 256m", "--cpus 0.50", "--pids-limit 512", "--cgroup-parent ra-tenant-0123456789abcdef.slice", "-- rootadmin/site:3 php artisan queue:work"} {
 		if !strings.Contains(run, want) {
 			t.Errorf("run missing %q: %s", want, run)
 		}

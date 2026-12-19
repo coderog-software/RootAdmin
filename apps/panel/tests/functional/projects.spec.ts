@@ -160,6 +160,7 @@ test.group('Projects and builds', (group) => {
     assert.equal(job.args.image, 'rootadmin/marketing-site:1')
     // Automatic runtime: the server picks native or Docker (M19).
     assert.equal(job.args.engine, '')
+    assert.notProperty(job.args, 'tenant', 'no customer, no slice')
 
     // Arguments (with the token) are encrypted at rest.
     const stored = await db.from('server_jobs').where('id', job.id).first()
@@ -220,6 +221,7 @@ test.group('Projects and builds', (group) => {
     assert.equal(args.image, 'rootadmin/marketing-site:1')
     assert.equal(args.port, 20000)
     assert.equal(args.containerPort, 8080)
+    assert.notProperty(args, 'tenant')
     assert.deepEqual(args.env, { PORT: '8080', API_KEY: 'sk-live-123' })
     const built = await Build.findByOrFail('project_id', project.id)
     assert.deepEqual(JSON.parse(built.inventory!).app, [['npm', 'lodash', '4.17.20']])

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/coderog-software/rootadmin/agent/internal/tenant"
 	"io"
 	"net/url"
 	"os"
@@ -34,6 +35,10 @@ type Args struct {
 	Image   string `json:"image"`
 	// Engine is "native", "docker" or "" (native when this server can, M19).
 	Engine string `json:"engine,omitempty"`
+	// Tenant is the hosting customer, if any (M19): its slice caps what
+	// all of the customer's processes use together. Slice is set by the agent.
+	Tenant *tenant.Tenant `json:"tenant,omitempty"`
+	Slice  string         `json:"-"`
 }
 
 // Result goes back to the panel.
@@ -233,13 +238,19 @@ func (b *Builder) Build(ctx context.Context, a Args, log io.Writer) (*Result, er
 
 	fmt.Fprintf(log, "==> Building image %s\n", a.Image)
 	shaTag := strings.SplitN(a.Image, ":", 2)[0] + ":" + short(sha)
-	if err := b.Run(ctx, ctxDir, []string{"DOCKER_BUILDKIT=1"}, log, "docker", "build",
+	args := []string{"build",
 		"--progress", "plain",
 		"--file", dockerfile,
 		"--tag", a.Image, "--tag", shaTag,
-		"--label", "rootadmin.build="+a.BuildID,
-		"--label", "org.opencontainers.image.revision="+sha,
-		"--", ctxDir); err != nil {
+		"--label", "rootadmin.build=" + a.BuildID,
+		"--label", "org.opencontainers.image.revision=" + sha,
+	}
+	if a.Slice != "" {
+		// A customer's build steps count against the customer's slice.
+		args = append(args, "--cgroup-parent", a.Slice)
+	}
+	args = append(args, "--", ctxDir)
+	if err := b.Run(ctx, ctxDir, []string{"DOCKER_BUILDKIT=1"}, log, "docker", args...); err != nil {
 		return nil, fmt.Errorf("docker build failed: %w", err)
 	}
 	fmt.Fprintf(log, "==> Built %s (also tagged %s)\n", a.Image, shaTag)

@@ -163,6 +163,9 @@ reports within 3 working days.
   as the project's user; a cron job's secrets reach it through a root-only environment
   file, not its command line (ADR 0044). Python apps run the same way from a per-release
   virtual environment; app servers added by RootAdmin are pinned versions (ADR 0045).
+  Each hosting customer's processes (native apps, workers, builds, cron jobs, and Docker
+  containers and add-ons) share one systemd slice capped at the package's memory, CPU
+  and process totals (ADR 0046).
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

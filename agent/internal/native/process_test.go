@@ -36,7 +36,7 @@ func TestWorkerRunsAsService(t *testing.T) {
 	m, _, rec := nodeApp(t)
 	w := container.RunArgs{Name: "ra-api-prod-3-w-queue", Image: rec.Image, Worker: true,
 		Command: []string{"npm", "run", "queue"}, Env: map[string]string{"TOKEN": "s3cret"},
-		Limits: container.Limits{MemoryMB: 128}}
+		Limits: container.Limits{MemoryMB: 128}, Slice: "ra-tenant-0123456789abcdef.slice"}
 	res, err := m.Run(context.Background(), w, rec, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestWorkerRunsAsService(t *testing.T) {
 	unit, _ := os.ReadFile(filepath.Join(m.UnitDir, "ra-api-prod-3-w-queue.service"))
 	for _, want := range []string{
 		`ExecStart="` + filepath.Join(m.NodeDir(), "bin", "npm") + `" "run" "queue"`,
-		"Restart=always", "User=ra-api", "MemoryMax=128M", "ProtectSystem=strict",
+		"Restart=always", "User=ra-api", "Slice=ra-tenant-0123456789abcdef.slice", "MemoryMax=128M", "ProtectSystem=strict",
 	} {
 		if !strings.Contains(string(unit), want) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
@@ -102,7 +102,7 @@ func TestRunOnceIsSandboxed(t *testing.T) {
 	m, f, rec := nodeApp(t)
 	a := container.OnceArgs{Name: "ra-api-cron-0b7d8f6e-1111-4a2b-9c3d-123456789abc", Image: rec.Image,
 		Command: []string{"node", "cron.js"}, Env: map[string]string{"TOKEN": "s3cret"},
-		Limits: container.Limits{MemoryMB: 64}, TimeoutSeconds: 30}
+		Limits: container.Limits{MemoryMB: 64}, TimeoutSeconds: 30, Slice: "ra-tenant-0123456789abcdef.slice"}
 	var envSeen string
 	exec0 := f.exec
 	m.Exec = func(ctx context.Context, name string, args ...string) (string, int, error) {
@@ -127,7 +127,7 @@ func TestRunOnceIsSandboxed(t *testing.T) {
 	}
 	call := f.calls[len(f.calls)-1]
 	for _, want := range []string{"--unit=" + a.Name, "--uid=ra-api", "--wait", "-p ProtectSystem=strict",
-		"-p RuntimeMaxSec=30", "-p MemoryMax=64M", "-- " + filepath.Join(m.NodeDir(), "bin", "node") + " cron.js"} {
+		"-p RuntimeMaxSec=30", "--slice=ra-tenant-0123456789abcdef.slice", "-p MemoryMax=64M", "-- " + filepath.Join(m.NodeDir(), "bin", "node") + " cron.js"} {
 		if !strings.Contains(call, want) {
 			t.Errorf("call lacks %q: %s", want, call)
 		}
