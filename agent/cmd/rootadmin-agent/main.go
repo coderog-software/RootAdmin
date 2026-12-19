@@ -107,6 +107,7 @@ func run(log *slog.Logger, args []string) error {
 	_, dockerErr := exec.LookPath("docker")
 	a.Docker = cfg.BuildsEnabled() && dockerErr == nil
 	a.DockerInstall = cfg.DockerManaged() && !a.Docker
+	a.Native = cfg.NativeEnabled()
 	if cfg.Edge != nil {
 		a.AccessLog = cfg.Edge.AccessLog() != ""
 		if addr := cfg.Edge.Wake(); addr != "" {

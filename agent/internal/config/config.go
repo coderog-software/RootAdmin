@@ -41,6 +41,27 @@ type Config struct {
 	// Docker lets the panel install Docker here on demand (module M19).
 	// Off when absent; the native installer turns it on.
 	Docker *Docker `json:"docker,omitempty"`
+	// Native lets the panel build and run projects without Docker (M19):
+	// static sites through Caddy, Node apps as systemd services. Off when absent.
+	Native *Native `json:"native,omitempty"`
+}
+
+// Native configures native (Docker-free) projects.
+type Native struct {
+	Enabled bool `json:"enabled"`
+	// SitesDir holds project releases and data. Default /var/lib/rootadmin/sites.
+	SitesDir string `json:"sites_dir,omitempty"`
+}
+
+// NativeEnabled reports whether projects may build and run natively here.
+func (c *Config) NativeEnabled() bool { return c.Native != nil && c.Native.Enabled }
+
+// SitesDir is where native projects live.
+func (c *Config) SitesDir() string {
+	if c.Native != nil && c.Native.SitesDir != "" {
+		return c.Native.SitesDir
+	}
+	return "/var/lib/rootadmin/sites"
 }
 
 // Docker configures Docker management.
@@ -194,6 +215,9 @@ func (c *Config) Validate() error {
 		if err := c.Edge.validate(); err != nil {
 			return err
 		}
+	}
+	if c.Native != nil && c.Native.SitesDir != "" && !filepath.IsAbs(c.Native.SitesDir) {
+		return errors.New("native.sites_dir must be an absolute path")
 	}
 	if c.Builds != nil && c.Builds.WorkDir != "" && !filepath.IsAbs(c.Builds.WorkDir) {
 		return errors.New("builds.work_dir must be an absolute path")

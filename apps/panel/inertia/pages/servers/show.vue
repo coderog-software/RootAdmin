@@ -253,8 +253,11 @@ onBeforeUnmount(() => clearInterval(timer))
           <CrCard v-if="!s.docker && s.status === 'online' && canManage && dockerOp" title="Docker">
             <div class="cr-card__section cr-stack">
               <p class="cr-text-secondary">
-                Docker is off on this server, which keeps it light. Builds, container apps and
-                databases need it.
+                Docker is off on this server, which keeps it light.
+                <template v-if="s.native"
+                  >Static sites and Node apps build and run natively; container apps, databases and
+                  Dockerfile projects need Docker.</template
+                ><template v-else>Builds, container apps and databases need it.</template>
                 <template v-if="!s.dockerInstall"
                   >To install it from here, set <code>"docker": {"manage": true}</code> in the
                   agent's config.</template
@@ -304,6 +307,14 @@ onBeforeUnmount(() => clearInterval(timer))
                 ><span
                   ><CrBadge :tone="s.docker ? 'success' : undefined">{{
                     s.docker ? 'On' : 'Off'
+                  }}</CrBadge></span
+                >
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Native projects</span
+                ><span
+                  ><CrBadge :tone="s.native ? 'success' : undefined">{{
+                    s.native ? 'On' : 'Off'
                   }}</CrBadge></span
                 >
               </div>

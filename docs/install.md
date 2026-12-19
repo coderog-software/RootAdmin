@@ -45,6 +45,8 @@ Files:
 | `/opt/rootadmin/releases/<version>` | Panel releases; `current` points at the running one |
 | `/var/lib/rootadmin/panel` | Panel database, uploads and panel backups |
 | `/var/lib/rootadmin/agent` | Agent identity and working files |
+| `/var/lib/rootadmin/sites` | Native projects: releases, static files, app data |
+| `/opt/rootadmin/runtimes` | Language runtimes for native projects (Node.js) |
 | `/var/lib/rootadmin/backups` | Database copies taken by `rootadmin-update` |
 
 Logs: `journalctl -u rootadmin-panel` (or `-caddy`, `-agent`).
@@ -54,6 +56,17 @@ Logs: `journalctl -u rootadmin-panel` (or `-caddy`, `-agent`).
 The installer sets `SETUP_TOKEN`, so `/setup` only creates the owner when opened with the
 printed link. Anyone else who finds the new panel first sees a locked page. Read the link
 again with `sudo cat /etc/rootadmin/setup-link`.
+
+### Sites and apps without Docker
+
+A default install runs projects natively. Static sites (plain HTML, or a Vite, Astro, Vue or
+React build) are served by Caddy straight from disk. Node.js apps (Next.js, Nuxt, Express,
+any `start` script) run as sandboxed systemd services, each project as its own Linux user,
+with Node.js 24 installed once by the agent. Deploys are blue/green with a health check, as
+with containers. Project files live in `/var/lib/rootadmin/sites/<project>`.
+
+PHP, Python, workers, cron jobs, databases and catalogue apps need Docker for now. A
+project's **Runtime** setting picks Automatic (native when possible), Native or Docker.
 
 ### Docker, later
 

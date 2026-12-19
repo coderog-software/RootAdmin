@@ -34,6 +34,8 @@ type Agent struct {
 	AccessLog, Wake bool
 	// Docker and DockerInstall are reported as facts (M19).
 	Docker, DockerInstall bool
+	// Native is reported as a fact (M19).
+	Native bool
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -77,6 +79,7 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 	facts := sysinfo.CollectFacts(a.Version)
 	facts.AccessLog, facts.Wake = a.AccessLog, a.Wake
 	facts.Docker, facts.DockerInstall = a.Docker, a.DockerInstall
+	facts.Native = a.Native
 	interval := 30 * time.Second
 	backoff := a.MinBackoff
 	var cpu sysinfo.CPU

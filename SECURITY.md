@@ -148,6 +148,14 @@ reports within 3 working days.
   build provenance. `SETUP_TOKEN` keeps a fresh panel from being claimed by whoever finds it
   first. Docker is not installed by default; the agent installs it only for an admin
   operation and only when `docker.manage` is set. See ADR 0041.
+- Native projects (module M19): each project runs as its own system user. Builds (`npm ci`
+  and build scripts, which run the project's code) run in a transient systemd unit with a
+  read-only system, no home folders and capped memory; apps run as sandboxed services
+  (`ProtectSystem=strict`, empty capability set, `NoNewPrivileges`, private `/tmp`,
+  `RestrictAddressFamilies`) that may write only their own data folder and listen on
+  loopback. Static files are copied out of the release (no `.git`, `.env` or
+  `node_modules`), owned by root, and Caddy hides dot files. The Node.js runtime is pinned
+  and checked against its sha256. See ADR 0042.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

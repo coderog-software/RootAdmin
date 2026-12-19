@@ -32,6 +32,8 @@ type Args struct {
 	Token   string `json:"token"`
 	RootDir string `json:"rootDir"`
 	Image   string `json:"image"`
+	// Engine is "native", "docker" or "" (native when this server can, M19).
+	Engine string `json:"engine,omitempty"`
 }
 
 // Result goes back to the panel.
@@ -146,6 +148,9 @@ func (a *Args) Validate() error {
 			}
 		}
 	}
+	if a.Engine != "" && a.Engine != "native" && a.Engine != "docker" {
+		return fmt.Errorf("invalid engine %q", a.Engine)
+	}
 	if !image.MatchString(a.Image) {
 		return fmt.Errorf("invalid image name %q", a.Image)
 	}
@@ -201,39 +206,9 @@ func (b *Builder) Build(ctx context.Context, a Args, log io.Writer) (*Result, er
 	defer os.RemoveAll(dir)
 
 	log = &redactor{w: log, secret: a.Token}
-	env := gitEnv(a.Token)
-
-	fmt.Fprintf(log, "==> Cloning %s (%s)\n", a.RepoURL, a.Branch)
-	if err := b.Run(ctx, b.WorkDir, env, log, "git", "clone", "--depth", "50", "--single-branch",
-		"--no-tags", "--branch", a.Branch, "--", a.RepoURL, dir); err != nil {
-		return nil, fmt.Errorf("git clone failed: %w", err)
-	}
-	if a.Commit != "" {
-		fmt.Fprintf(log, "==> Checking out %s\n", a.Commit[:12])
-		if err := b.Run(ctx, dir, env, log, "git", "checkout", "--quiet", "--detach", a.Commit); err != nil {
-			// Not in the shallow history: fetch that one commit.
-			if err := b.Run(ctx, dir, env, log, "git", "fetch", "--quiet", "--depth", "1", "origin", a.Commit); err != nil {
-				return nil, fmt.Errorf("commit %s not found on %s", a.Commit[:12], a.Branch)
-			}
-			if err := b.Run(ctx, dir, env, log, "git", "checkout", "--quiet", "--detach", a.Commit); err != nil {
-				return nil, fmt.Errorf("git checkout failed: %w", err)
-			}
-		}
-	}
-	var head, msg strings.Builder
-	if err := b.Run(ctx, dir, env, &head, "git", "rev-parse", "HEAD"); err != nil {
-		return nil, fmt.Errorf("git rev-parse failed: %w", err)
-	}
-	_ = b.Run(ctx, dir, env, &msg, "git", "log", "-1", "--format=%s")
-	sha := strings.TrimSpace(head.String())
-	fmt.Fprintf(log, "==> Commit %s %s\n", short(sha), strings.TrimSpace(msg.String()))
-
-	ctxDir := dir
-	if a.RootDir != "" {
-		ctxDir = filepath.Join(dir, filepath.FromSlash(a.RootDir))
-		if !isDir(ctxDir) {
-			return nil, fmt.Errorf("root directory %q does not exist in the repo", a.RootDir)
-		}
+	sha, msg, ctxDir, err := Checkout(ctx, b.Run, b.WorkDir, dir, a, log)
+	if err != nil {
+		return nil, err
 	}
 	plan, err := Detect(ctxDir)
 	if err != nil {
@@ -269,7 +244,49 @@ func (b *Builder) Build(ctx context.Context, a Args, log io.Writer) (*Result, er
 	}
 	fmt.Fprintf(log, "==> Built %s (also tagged %s)\n", a.Image, shaTag)
 	inv := b.takeInventory(ctx, ctxDir, a.Image, log)
-	return &Result{Commit: sha, Message: strings.TrimSpace(msg.String()), Framework: plan.Framework, Image: a.Image, Inventory: inv}, nil
+	return &Result{Commit: sha, Message: msg, Framework: plan.Framework, Image: a.Image, Inventory: inv}, nil
+}
+
+// Checkout clones the repository into dir (inside workDir) at the requested
+// branch or commit, and returns the commit, its subject line and the build
+// context (dir, or its root directory). Shared by Docker and native builds.
+// log should already hide the token.
+func Checkout(ctx context.Context, run Stream, workDir, dir string, a Args, log io.Writer) (sha, subject, ctxDir string, err error) {
+	env := gitEnv(a.Token)
+
+	fmt.Fprintf(log, "==> Cloning %s (%s)\n", a.RepoURL, a.Branch)
+	if err := run(ctx, workDir, env, log, "git", "clone", "--depth", "50", "--single-branch",
+		"--no-tags", "--branch", a.Branch, "--", a.RepoURL, dir); err != nil {
+		return "", "", "", fmt.Errorf("git clone failed: %w", err)
+	}
+	if a.Commit != "" {
+		fmt.Fprintf(log, "==> Checking out %s\n", a.Commit[:12])
+		if err := run(ctx, dir, env, log, "git", "checkout", "--quiet", "--detach", a.Commit); err != nil {
+			// Not in the shallow history: fetch that one commit.
+			if err := run(ctx, dir, env, log, "git", "fetch", "--quiet", "--depth", "1", "origin", a.Commit); err != nil {
+				return "", "", "", fmt.Errorf("commit %s not found on %s", a.Commit[:12], a.Branch)
+			}
+			if err := run(ctx, dir, env, log, "git", "checkout", "--quiet", "--detach", a.Commit); err != nil {
+				return "", "", "", fmt.Errorf("git checkout failed: %w", err)
+			}
+		}
+	}
+	var head, msg strings.Builder
+	if err := run(ctx, dir, env, &head, "git", "rev-parse", "HEAD"); err != nil {
+		return "", "", "", fmt.Errorf("git rev-parse failed: %w", err)
+	}
+	_ = run(ctx, dir, env, &msg, "git", "log", "-1", "--format=%s")
+	sha = strings.TrimSpace(head.String())
+	fmt.Fprintf(log, "==> Commit %s %s\n", short(sha), strings.TrimSpace(msg.String()))
+
+	ctxDir = dir
+	if a.RootDir != "" {
+		ctxDir = filepath.Join(dir, filepath.FromSlash(a.RootDir))
+		if !isDir(ctxDir) {
+			return "", "", "", fmt.Errorf("root directory %q does not exist in the repo", a.RootDir)
+		}
+	}
+	return sha, strings.TrimSpace(msg.String()), ctxDir, nil
 }
 
 // gitEnv keeps git non-interactive, https only, and passes the token as an

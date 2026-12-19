@@ -31,6 +31,7 @@ function present(s: Server) {
     // Docker is optional (M19): container work only runs where it is on.
     docker: facts?.docker === true,
     dockerInstall: facts?.dockerInstall === true,
+    native: facts?.native === true,
     meshIp: s.meshJoinedAt ? s.meshIp : null,
     meshEndpoint: s.meshJoinedAt ? s.meshEndpoint : null,
     metrics: parse(s.metrics),

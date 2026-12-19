@@ -33,6 +33,7 @@ export type ProjectView = {
   containerPort: number | null
   autoDeploy: boolean
   healthPath: string | null
+  runtime: 'auto' | 'native' | 'docker'
   memoryMb: number | null
   cpus: number | null
   replicas: number

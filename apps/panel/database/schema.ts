@@ -902,7 +902,7 @@ export class ProcessSchema extends BaseModel {
 }
 
 export class ProjectSchema extends BaseModel {
-  static $columns = ['app', 'autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
+  static $columns = ['app', 'autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'runtime', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
   $columns = ProjectSchema.$columns
   @column()
   declare app: string | null
@@ -942,6 +942,8 @@ export class ProjectSchema extends BaseModel {
   declare repoUrl: string
   @column()
   declare rootDir: string
+  @column()
+  declare runtime: string
   @column()
   declare serverId: string
   @column()

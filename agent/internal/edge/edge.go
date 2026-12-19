@@ -53,6 +53,9 @@ type Route struct {
 	// Suspended answers every request with a fixed "unavailable" page and
 	// reaches no app: the hosting customer is suspended (module M17).
 	Suspended bool `json:"suspended,omitempty"`
+	// Root serves files from this folder instead of proxying: a native
+	// static site (M19). Set by the agent only, never by the panel.
+	Root string `json:"-"`
 }
 
 var hostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -266,6 +269,9 @@ func buildServer(routes []Route, bans map[string][]string) map[string]any {
 }
 
 func proxy(r Route) map[string]any {
+	if r.Root != "" {
+		return fileServer(r.Root)
+	}
 	if len(r.Upstreams) < 2 {
 		return map[string]any{
 			"handler":   "reverse_proxy",
@@ -436,4 +442,29 @@ func issuerName(c *x509.Certificate) string {
 		return c.Issuer.CommonName
 	}
 	return c.Issuer.String()
+}
+
+// fileServer serves a native static site. Hidden files are never served,
+// and Caddy does not follow links out of the root.
+func fileServer(root string) map[string]any {
+	return map[string]any{
+		"handler": "subroute",
+		"routes": []any{
+			map[string]any{
+				"handle": []any{map[string]any{
+					"handler":   "encode",
+					"encodings": map[string]any{"gzip": map[string]any{}, "zstd": map[string]any{}},
+					"prefer":    []any{"zstd", "gzip"},
+				}},
+			},
+			map[string]any{
+				"handle": []any{map[string]any{
+					"handler":     "file_server",
+					"root":        root,
+					"hide":        []any{".*"},
+					"index_names": []any{"index.html"},
+				}},
+			},
+		},
+	}
 }

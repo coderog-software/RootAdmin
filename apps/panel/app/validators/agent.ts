@@ -16,6 +16,7 @@ const facts = vine
     wake: vine.boolean().optional(),
     docker: vine.boolean().optional(),
     dockerInstall: vine.boolean().optional(),
+    native: vine.boolean().optional(),
   })
   .optional()
 
