@@ -573,8 +573,7 @@ function addVar() {
         <CrCard v-if="!project.app" title="Cron jobs">
           <div class="cr-card__section cr-stack">
             <p v-if="!cronJobs.length" class="cr-text-secondary" style="margin: 0">
-              Commands on a schedule (UTC), each in a fresh container from the live production
-              image.
+              Commands on a schedule (UTC), each run fresh from the live production build.
             </p>
             <div v-for="c in cronJobs" :key="c.id" class="cr-stack cr-stack--tight">
               <div class="cr-inline cr-inline--between">

@@ -256,7 +256,7 @@ func TestNodeServiceUnit(t *testing.T) {
 	for _, want := range []string{
 		"User=ra-api", "WorkingDirectory=" + rec.Release, "MemoryMax=256M", "CPUQuota=50%",
 		"ProtectSystem=strict", "NoNewPrivileges=yes", "CapabilityBoundingSet=\n",
-		"ExecStart=" + filepath.Join(m.NodeDir(), "bin", "npm") + " start",
+		"ExecStart=\"" + filepath.Join(m.NodeDir(), "bin", "npm") + "\" \"start\"",
 	} {
 		if !strings.Contains(string(unit), want) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
@@ -300,9 +300,9 @@ func TestNodeServiceFailsCleanly(t *testing.T) {
 
 func TestRunRefusesContainerOnlyFeatures(t *testing.T) {
 	m := manager(t, &fake{t: t})
-	rec := &Record{Kind: KindNode}
+	rec := &Record{Kind: KindStatic}
 	for _, a := range []container.RunArgs{
-		{Name: "ra-x-1", Port: 20000, Worker: true},
+		{Name: "ra-x-1", Port: 20000, Worker: true, Command: []string{"node", "w.js"}},
 		{Name: "ra-x-1", Port: 20000, Command: []string{"x"}},
 		{Name: "ra-x-1", Port: 20000, App: "wordpress"},
 		{Name: "ra-x-1", Port: 20000, BindIP: "10.88.0.2"},
@@ -398,7 +398,7 @@ func TestLaravelBuildAndRun(t *testing.T) {
 	}
 	unit, _ := os.ReadFile(filepath.Join(m.UnitDir, "ra-shop-prod-4.service"))
 	conf, _ := os.ReadFile(filepath.Join(m.PHPConfDir, "ra-shop-prod-4.conf"))
-	for _, want := range []string{"User=ra-shop", "php-fpm8.3 --nodaemonize --fpm-config", "ProtectSystem=strict",
+	for _, want := range []string{"User=ra-shop", "php-fpm8.3\" \"--nodaemonize\" \"--fpm-config\"", "ProtectSystem=strict",
 		"ReadWritePaths=" + filepath.Dir(link) + " " + filepath.Join(rec.Release, "bootstrap", "cache")} {
 		if !strings.Contains(string(unit), want) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)

@@ -38,7 +38,7 @@ for those who want containers. Builds and deploys were Docker-only (images, cont
 
 - A fresh server hosts static sites and Node apps with only the panel, Caddy and the agent
   running, plus one small service per app.
-- Not native yet: PHP (added in ADR 0043), Python, workers, cron jobs, copies on other servers,
+- Not native yet: PHP (added in ADR 0043), Python, workers, cron jobs (added in ADR 0044), copies on other servers,
   per-app resource stats. Those still need Docker. Databases and catalogue apps stay on
   Docker.
 - The project user and systemd sandbox are the isolation boundary natively, weaker than a

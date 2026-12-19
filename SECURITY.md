@@ -159,7 +159,9 @@ reports within 3 working days.
   and pool per copy (no shared PHP process), sandboxed the same way, listening on loopback;
   their environment comes from systemd, so secrets are not written to pool files. PHP comes
   from the distribution's signed packages. Caddy never serves `.php` or dot files as
-  files. See ADR 0043.
+  files. See ADR 0043. Workers and cron jobs of native projects run under the same sandbox
+  as the project's user; a cron job's secrets reach it through a root-only environment
+  file, not its command line (ADR 0044).
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

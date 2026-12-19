@@ -156,12 +156,17 @@ With `native.enabled`, projects build and run without Docker:
   common extensions and Composer come from the distribution (`apt-get`) on the first PHP
   build; the distribution's shared `php-fpm` service is turned off. Laravel's `storage/`
   lives in `<sites_dir>/<project>/data/storage` and survives deploys.
+- **Workers** run as services like apps, without a port, and restart always. **Cron
+  jobs** run in a transient systemd unit with the same sandbox and the job's timeout;
+  their environment goes through a root-only file, never the command line. `node`, `npm`
+  and `npx` are the agent's Node.js, `./path` is inside the release, other names come
+  from `/usr/bin` or `/bin`.
 - **Builds** (`npm ci`, `composer install`, the build script) run as that user in a transient systemd unit with
   a read-only system and a memory cap; only the release folder and the npm cache are
   writable.
 
 Projects choose Automatic (native when possible, Docker when the project needs it and
-Docker is on), Native or Docker. Python, workers and cron jobs still need Docker.
+Docker is on), Native or Docker. Python projects still need Docker.
 
 ```json
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
