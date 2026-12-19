@@ -149,12 +149,19 @@ With `native.enabled`, projects build and run without Docker:
   nodejs.org's sha256) under `/opt/rootadmin/runtimes`. The service is sandboxed
   (`ProtectSystem=strict`, no capabilities, private `/tmp`, memory and CPU limits from the
   project); it can write only `<sites_dir>/<project>/data`.
-- **Builds** (`npm ci`, the build script) run as that user in a transient systemd unit with
+- **PHP apps** (`composer.json`, `index.php` or `public/index.php`; Laravel when
+  `artisan` exists) run as their own PHP-FPM master and pool, a systemd service under the
+  project's user like Node apps, listening on a loopback port. Caddy serves the web root
+  (`public/` when present) from a root-owned copy and sends PHP requests over FastCGI. PHP,
+  common extensions and Composer come from the distribution (`apt-get`) on the first PHP
+  build; the distribution's shared `php-fpm` service is turned off. Laravel's `storage/`
+  lives in `<sites_dir>/<project>/data/storage` and survives deploys.
+- **Builds** (`npm ci`, `composer install`, the build script) run as that user in a transient systemd unit with
   a read-only system and a memory cap; only the release folder and the npm cache are
   writable.
 
 Projects choose Automatic (native when possible, Docker when the project needs it and
-Docker is on), Native or Docker. PHP, Python, workers and cron jobs still need Docker.
+Docker is on), Native or Docker. Python, workers and cron jobs still need Docker.
 
 ```json
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}

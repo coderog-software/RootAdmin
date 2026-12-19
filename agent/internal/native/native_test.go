@@ -122,7 +122,8 @@ func TestDetect(t *testing.T) {
 		"vite":     {files: map[string]string{"package.json": `{"scripts":{"build":"vite build"},"devDependencies":{"vite":"7"}}`}, fw: "static-build", kind: KindStatic},
 		"next":     {files: map[string]string{"package.json": `{"scripts":{"build":"next build","start":"next start"},"dependencies":{"next":"16"}}`}, fw: "nextjs", kind: KindNode},
 		"node":     {files: map[string]string{"package.json": `{"scripts":{"start":"node server.js"}}`}, fw: "node", kind: KindNode},
-		"php":      {files: map[string]string{"index.php": "<?php"}, err: "needs Docker"},
+		"php":      {files: map[string]string{"index.php": "<?php"}, fw: "php", kind: KindPHP},
+		"laravel":  {files: map[string]string{"artisan": "", "composer.json": "{}"}, fw: "laravel", kind: KindPHP},
 		"docker":   {files: map[string]string{"Dockerfile": "FROM x"}, err: "needs Docker"},
 		"nothing":  {files: map[string]string{"README": "x"}, err: "could not detect"},
 		"no start": {files: map[string]string{"package.json": `{"scripts":{}}`}, err: "no start script"},
@@ -146,9 +147,9 @@ func TestDetect(t *testing.T) {
 		}
 	}
 	dir := t.TempDir()
-	_ = os.WriteFile(filepath.Join(dir, "composer.json"), []byte("{}"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM x"), 0o644)
 	if _, err := Detect(dir); !errors.Is(err, ErrNeedsDocker) {
-		t.Errorf("PHP must ask for Docker: %v", err)
+		t.Errorf("a Dockerfile project must ask for Docker: %v", err)
 	}
 }
 
@@ -190,8 +191,8 @@ func TestStaticBuildRunRemove(t *testing.T) {
 	if _, err := m.Run(context.Background(), run, rec, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.StaticRoots()["127.0.0.1:20001"]; got != rec.Root {
-		t.Fatalf("static roots %v", m.StaticRoots())
+	if got := m.Sites()["127.0.0.1:20001"].Root; got != rec.Root {
+		t.Fatalf("sites %v", m.Sites())
 	}
 	if !m.Has("ra-site-prod-1") {
 		t.Fatal("Has")
@@ -199,7 +200,7 @@ func TestStaticBuildRunRemove(t *testing.T) {
 	if _, err := m.Remove(context.Background(), "ra-site-prod-1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(m.StaticRoots()) != 0 || m.Has("ra-site-prod-1") {
+	if len(m.Sites()) != 0 || m.Has("ra-site-prod-1") {
 		t.Fatal("static copy not removed")
 	}
 }
@@ -330,5 +331,91 @@ func TestEnsureNodeChecksChecksum(t *testing.T) {
 	}
 	if _, err := os.Stat(m.NodeDir()); err == nil {
 		t.Fatal("nothing may be installed after a bad download")
+	}
+}
+
+func TestLaravelBuildAndRun(t *testing.T) {
+	f := &fake{t: t, active: true, repo: map[string]string{
+		"artisan":                    "#!/usr/bin/env php",
+		"composer.json":              "{}",
+		"public/index.php":           "<?php echo 'hi';",
+		"public/robots.txt":          "User-agent: *",
+		"storage/app/.gitignore":     "*",
+		"storage/logs/.gitignore":    "*",
+		"bootstrap/cache/.gitignore": "*",
+		".env":                       "APP_KEY=secret",
+	}}
+	m := manager(t, f)
+	sbin := t.TempDir()
+	m.SbinDir = sbin
+	m.PHPConfDir = t.TempDir()
+	// PHP is "installed" by apt-get in this test.
+	exec0 := f.exec
+	m.Exec = func(ctx context.Context, name string, args ...string) (string, int, error) {
+		if name == "env" && strings.Contains(strings.Join(args, " "), "apt-get install") {
+			_ = os.WriteFile(filepath.Join(sbin, "php-fpm8.3"), nil, 0o755)
+		}
+		return exec0(ctx, name, args...)
+	}
+	res, err := m.Build(context.Background(), args("rootadmin/shop:4"), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Framework != "laravel" {
+		t.Fatal(res.Framework)
+	}
+	var composer string
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "systemd-run ") && strings.Contains(c, "-- composer install --no-dev") {
+			composer = c
+		}
+	}
+	if composer == "" || !strings.Contains(composer, "COMPOSER_HOME=") {
+		t.Fatalf("composer did not run sandboxed: %v", f.calls)
+	}
+	joined := strings.Join(f.calls, "\n")
+	if !strings.Contains(joined, "systemctl disable --now php8.3-fpm.service") {
+		t.Error("the distribution's php-fpm service must be turned off")
+	}
+	rec, _ := m.Lookup("rootadmin/shop:4")
+	if rec.Kind != KindPHP || rec.DocRoot != filepath.Join(rec.Release, "public") {
+		t.Fatalf("record %+v", rec)
+	}
+	link, err := os.Readlink(filepath.Join(rec.Release, "storage"))
+	if err != nil || !strings.HasSuffix(link, filepath.Join("data", "storage")) {
+		t.Fatalf("storage must point at the data folder: %q %v", link, err)
+	}
+	if _, err := os.Stat(filepath.Join(link, "framework", "views")); err != nil {
+		t.Fatal("Laravel's storage folders were not made")
+	}
+	if _, err := os.Stat(filepath.Join(rec.Root, "robots.txt")); err != nil {
+		t.Fatal("the web root was not published")
+	}
+	run := container.RunArgs{Name: "ra-shop-prod-4", Image: rec.Image, Port: 20010, HealthPath: "/up",
+		Limits: container.Limits{MemoryMB: 512}, Env: map[string]string{"APP_KEY": "base64:x"}}
+	if _, err := m.Run(context.Background(), run, rec, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	unit, _ := os.ReadFile(filepath.Join(m.UnitDir, "ra-shop-prod-4.service"))
+	conf, _ := os.ReadFile(filepath.Join(m.PHPConfDir, "ra-shop-prod-4.conf"))
+	for _, want := range []string{"User=ra-shop", "php-fpm8.3 --nodaemonize --fpm-config", "ProtectSystem=strict",
+		"ReadWritePaths=" + filepath.Dir(link) + " " + filepath.Join(rec.Release, "bootstrap", "cache")} {
+		if !strings.Contains(string(unit), want) {
+			t.Errorf("unit lacks %q:\n%s", want, unit)
+		}
+	}
+	if !strings.Contains(string(conf), "listen = 127.0.0.1:20010") || !strings.Contains(string(conf), "pm.max_children = 8") ||
+		strings.Contains(string(conf), "base64:x") {
+		t.Errorf("pool config:\n%s", conf)
+	}
+	site := m.Sites()["127.0.0.1:20010"]
+	if site.PHPRoot != rec.DocRoot || site.Root != rec.Root {
+		t.Fatalf("site %+v", site)
+	}
+	if _, err := m.Remove(context.Background(), "ra-shop-prod-4"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(m.PHPConfDir, "ra-shop-prod-4.conf")); err == nil || len(m.Sites()) != 0 {
+		t.Fatal("pool config or site left behind")
 	}
 }

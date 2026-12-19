@@ -56,6 +56,10 @@ type Route struct {
 	// Root serves files from this folder instead of proxying: a native
 	// static site (M19). Set by the agent only, never by the panel.
 	Root string `json:"-"`
+	// PHPRoot sends .php requests to the upstream over FastCGI with this
+	// document root, and serves other files from Root: a native PHP site
+	// (M19). Set by the agent only.
+	PHPRoot string `json:"-"`
 }
 
 var hostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
@@ -269,6 +273,9 @@ func buildServer(routes []Route, bans map[string][]string) map[string]any {
 }
 
 func proxy(r Route) map[string]any {
+	if r.PHPRoot != "" {
+		return phpSite(r.Root, r.PHPRoot, r.Upstream)
+	}
 	if r.Root != "" {
 		return fileServer(r.Root)
 	}
@@ -462,6 +469,49 @@ func fileServer(root string) map[string]any {
 					"handler":     "file_server",
 					"root":        root,
 					"hide":        []any{".*"},
+					"index_names": []any{"index.html"},
+				}},
+			},
+		},
+	}
+}
+
+// phpSite is Caddy's php_fastcgi, written out: directories get index.php,
+// requests for files that do not exist go to index.php (front controller),
+// .php requests go to PHP-FPM, and everything else is a static file. Caddy
+// reads only the public copy (root); PHP-FPM reads the release (phpRoot).
+func phpSite(root, phpRoot, upstream string) map[string]any {
+	file := func(try ...any) map[string]any {
+		return map[string]any{"file": map[string]any{"root": root, "try_files": try, "split_path": []any{".php"}}}
+	}
+	return map[string]any{
+		"handler": "subroute",
+		"routes": []any{
+			map[string]any{"handle": []any{map[string]any{"handler": "vars", "root": root}}},
+			map[string]any{
+				"match": []any{file("{http.request.uri.path}", "{http.request.uri.path}/index.php", "index.php")},
+				"handle": []any{map[string]any{
+					"handler": "rewrite",
+					"uri":     "{http.matchers.file.relative}",
+				}},
+			},
+			map[string]any{
+				"match": []any{map[string]any{"path": []any{"*.php"}}},
+				"handle": []any{map[string]any{
+					"handler": "reverse_proxy",
+					"transport": map[string]any{
+						"protocol":   "fastcgi",
+						"root":       phpRoot,
+						"split_path": []any{".php"},
+					},
+					"upstreams": []any{map[string]any{"dial": upstream}},
+				}},
+			},
+			map[string]any{
+				"handle": []any{map[string]any{
+					"handler":     "file_server",
+					"root":        root,
+					"hide":        []any{".*", "*.php"},
 					"index_names": []any{"index.html"},
 				}},
 			},
