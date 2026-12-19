@@ -117,6 +117,23 @@ jobs:
           test "$code" = 200
           test "$(docker inspect -f '{{.Config.User}}' rootadmin/panel:ci)" = "nonroot" \
             || test "$(docker inspect -f '{{.Config.User}}' rootadmin/panel:ci)" = "65532"
+      - name: Native bundle boots outside a container
+        run: |
+          docker build -f apps/panel/Dockerfile --target bundle --output type=local,dest=bundle .
+          cd bundle/app/apps/panel
+          mkdir -p tmp
+          export NODE_ENV=production HOST=127.0.0.1 PORT=3334 SESSION_DRIVER=cookie \
+            DB_DATABASE=db.sqlite3 LIMITER_STORE=memory LOG_LEVEL=info TZ=UTC \
+            APP_KEY="$(openssl rand -base64 32)" APP_URL=http://localhost:3334
+          ../../../node/bin/node ace migration:run --force
+          ../../../node/bin/node bin/server.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3334/setup || true)
+            [ "$code" = 200 ] && break
+            sleep 2
+          done
+          cat server.log
+          test "$code" = 200
 
   scripts:
     runs-on: ubuntu-24.04

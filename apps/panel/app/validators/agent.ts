@@ -14,6 +14,8 @@ const facts = vine
     memoryMb: num(),
     accessLog: vine.boolean().optional(),
     wake: vine.boolean().optional(),
+    docker: vine.boolean().optional(),
+    dockerInstall: vine.boolean().optional(),
   })
   .optional()
 

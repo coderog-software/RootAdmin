@@ -1,8 +1,9 @@
 name: Release
 
 # Push a tag such as v0.2.0 (stable) or v0.2.0-beta.1 (beta) to publish:
-# - the panel image on ghcr.io, tagged with the version and its channel
-# - agent and Terraform provider binaries with SHA256SUMS
+# - the native panel bundle (Node included) that install.sh and rootadmin-update use
+# - agent and Terraform provider binaries, the scripts and SHA256SUMS
+# - the optional panel image on ghcr.io, tagged with the version and its channel
 # - build provenance attestations for all of them (gh attestation verify)
 on:
   push:
@@ -93,10 +94,19 @@ jobs:
         with:
           go-version: stable
           cache: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Panel bundles (native install)
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            docker buildx build -f apps/panel/Dockerfile --target bundle \
+              --platform "linux/$arch" --output "type=local,dest=bundle-$arch" .
+            tar -C "bundle-$arch" -czf "dist/rootadmin-panel_${VERSION}_linux_${arch}.tar.gz" .
+          done
       - name: Agent (Linux servers)
         working-directory: agent
         run: |
-          mkdir -p ../dist
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
               -ldflags="-s -w -X main.version=v$VERSION" \

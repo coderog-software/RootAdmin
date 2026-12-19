@@ -16,6 +16,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 const parse = (s: string | null) => (s ? (JSON.parse(s) as Record<string, Json>) : null)
 
 function present(s: Server) {
+  const facts = parse(s.facts)
   return {
     id: s.id,
     name: s.name,
@@ -27,6 +28,9 @@ function present(s: Server) {
     agentVersion: s.agentVersion,
     remoteIp: s.remoteIp,
     mtls: Boolean(s.agentCertPin),
+    // Docker is optional (M19): container work only runs where it is on.
+    docker: facts?.docker === true,
+    dockerInstall: facts?.dockerInstall === true,
     meshIp: s.meshJoinedAt ? s.meshIp : null,
     meshEndpoint: s.meshJoinedAt ? s.meshEndpoint : null,
     metrics: parse(s.metrics),

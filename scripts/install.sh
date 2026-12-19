@@ -4,34 +4,41 @@
 #   curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
 #     | sudo sh -s -- --domain panel.example.com
 #
-# Sets up, on one Debian 12/13 or Ubuntu 22.04/24.04 server:
-#   - Docker (the distribution's own docker.io package)
-#   - Caddy in a pinned container, serving the panel's domain with automatic HTTPS
-#   - the panel container (distroless, read-only, no capabilities) on 127.0.0.1:3333
+# Sets up, natively, on one Debian 12/13 or Ubuntu 22.04/24.04 server:
+#   - the panel as a sandboxed systemd service (own user, bundled Node 24) on 127.0.0.1:3333
+#   - Caddy (pinned, checksum-checked) serving the panel's domain with automatic HTTPS
 #   - the agent, enrolled to that panel over loopback
 #   - rootadmin-update, which moves to the newest release of your channel
+# Docker is not installed unless you ask for it (--with-docker), and can be
+# added later.
 #
 # Options:
 #   --domain NAME      panel address (required); point its DNS A/AAAA records here first
 #   --email ADDRESS    contact for Let's Encrypt (optional)
 #   --channel NAME     stable (default) or beta
 #   --version X.Y.Z    a specific release instead of the newest in the channel
+#   --with-docker      also install Docker (the distribution's docker.io) for container apps
 #
 # Safe to run again: existing keys, data and the owner account are kept.
 set -eu
 
 REPO="coderog-software/RootAdmin"
-# Mirrors (for example without internet access) can override these two.
+# Mirrors (for example without internet access) can override these.
 DOWNLOAD_BASE="${ROOTADMIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
-IMAGE_REPO="${ROOTADMIN_IMAGE_REPO:-ghcr.io/coderog-software/rootadmin-panel}"
-CADDY_IMAGE="caddy:2.11@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7"
+CADDY_BASE="${ROOTADMIN_CADDY_BASE:-https://github.com/caddyserver/caddy/releases/download}"
+CADDY_VERSION=2.11.9
+# sha512 values from Caddy's checksums file for that release.
+CADDY_SHA512_amd64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
+CADDY_SHA512_arm64=9e5e76d7888542924de2c25353ae87c5f77e2a22c5b1198633cae13688922282e05383d142599205c88d8d80eee5e967d291214d7abce4835329a191b20dd6e0
 ETC=/etc/rootadmin
 DATA=/var/lib/rootadmin
+OPT=/opt/rootadmin
 
 DOMAIN=""
 EMAIL=""
 CHANNEL="stable"
 VERSION=""
+WITH_DOCKER=0
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 die() { printf 'rootadmin install: %s\n' "$*" >&2; exit 1; }
@@ -42,6 +49,7 @@ while [ $# -gt 0 ]; do
     --email) EMAIL="${2:-}"; shift 2 ;;
     --channel) CHANNEL="${2:-}"; shift 2 ;;
     --version) VERSION="${2:-}"; shift 2 ;;
+    --with-docker) WITH_DOCKER=1; shift ;;
     -h|--help) sed -n '2,22p' "$0" 2>/dev/null || true; exit 0 ;;
     *) die "unknown option $1 (try --help)" ;;
   esac
@@ -64,11 +72,13 @@ if [ -n "$VERSION" ]; then
   printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' \
     || die "--version must look like 0.2.0 or 0.2.0-beta.1"
 fi
+for base in "$DOWNLOAD_BASE" "$CADDY_BASE"; do
+  case "$base" in
+    https://*|http://127.0.0.1:*|http://localhost:*) ;;
+    *) die "download mirrors must use https ($base)" ;;
+  esac
+done
 
-case "$DOWNLOAD_BASE" in
-  https://*|http://127.0.0.1:*|http://localhost:*) ;;
-  *) die "ROOTADMIN_DOWNLOAD_BASE must use https" ;;
-esac
 [ -r /etc/os-release ] || die "cannot read /etc/os-release"
 # Read os-release in a subshell: it defines VERSION, which is ours.
 # shellcheck disable=SC1091
@@ -88,16 +98,19 @@ command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 
 # ---- Packages -----------------------------------------------------------
 
-say "Installing Docker and tools from $OS_NAME"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl >/dev/null
-if ! command -v docker >/dev/null 2>&1; then
+if [ "$WITH_DOCKER" = 1 ] && ! command -v docker >/dev/null 2>&1; then
+  say "Installing Docker from $OS_NAME"
   apt-get install -y -qq docker.io >/dev/null
 fi
-systemctl enable --now docker >/dev/null
+if command -v docker >/dev/null 2>&1; then
+  systemctl enable --now docker >/dev/null
+  WITH_DOCKER=1
+fi
 
-# ---- Release ------------------------------------------------------------
+# ---- Downloads ----------------------------------------------------------
 
 latest_version() {
   # Newest release of the channel, from the GitHub API (no jq needed).
@@ -109,30 +122,60 @@ latest_version() {
 }
 [ -n "$VERSION" ] || VERSION=$(latest_version)
 [ -n "$VERSION" ] || die "could not find a $CHANNEL release of $REPO"
-say "Installing RootAdmin $VERSION ($CHANNEL)"
+say "Installing RootAdmin $VERSION ($CHANNEL) on $OS_NAME"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 BASE="$DOWNLOAD_BASE/v$VERSION"
 AGENT_FILE="rootadmin-agent_${VERSION}_linux_${ARCH}"
+PANEL_FILE="rootadmin-panel_${VERSION}_linux_${ARCH}.tar.gz"
 curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS"
-curl -fsSL -o "$TMP/$AGENT_FILE" "$BASE/$AGENT_FILE"
-(cd "$TMP" && grep " $AGENT_FILE\$" SHA256SUMS | sha256sum -c --quiet -) \
-  || die "agent checksum does not match SHA256SUMS"
-install -m 0755 "$TMP/$AGENT_FILE" /usr/local/bin/rootadmin-agent
+for f in "$AGENT_FILE" "$PANEL_FILE" rootadmin-update; do
+  curl -fsSL -o "$TMP/$f" "$BASE/$f"
+  (cd "$TMP" && grep " $f\$" SHA256SUMS | sha256sum -c --quiet -) \
+    || die "$f does not match SHA256SUMS"
+done
 
-IMAGE="$IMAGE_REPO:$VERSION"
-docker pull -q "$IMAGE" >/dev/null
-docker pull -q "$CADDY_IMAGE" >/dev/null
-# The digest from this repository (an image can carry digests of several).
-DIGEST=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" \
-  | grep "^$IMAGE_REPO@sha256:" | head -n 1)
-[ -n "$DIGEST" ] || die "could not read the digest of $IMAGE"
+CADDY_FILE="caddy_${CADDY_VERSION}_linux_${ARCH}.tar.gz"
+if [ "$ARCH" = amd64 ]; then CADDY_SHA512=$CADDY_SHA512_amd64; else CADDY_SHA512=$CADDY_SHA512_arm64; fi
+curl -fsSL -o "$TMP/$CADDY_FILE" "$CADDY_BASE/v$CADDY_VERSION/$CADDY_FILE"
+printf '%s  %s\n' "$CADDY_SHA512" "$CADDY_FILE" > "$TMP/caddy.sha512"
+(cd "$TMP" && sha512sum -c --quiet caddy.sha512) || die "Caddy download does not match its checksum"
 
 # ---- Files --------------------------------------------------------------
 
-install -d -m 0700 "$ETC" "$DATA" "$DATA/backups" "$DATA/caddy" "$DATA/caddy-config"
-install -d -m 0700 -o 65532 -g 65532 "$DATA/panel"
+# System users: the panel and Caddy never run as root.
+for u in rootadmin rootadmin-caddy; do
+  id -u "$u" >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --no-create-home \
+    --shell /usr/sbin/nologin "$u"
+done
+
+install -d -m 0755 "$OPT" "$OPT/releases" "$OPT/caddy"
+# 0751: services may open the files meant for them, but not list the folder.
+install -d -m 0751 "$ETC"
+install -d -m 0711 "$DATA"
+install -d -m 0700 "$DATA/backups" "$DATA/agent"
+install -d -m 0700 -o rootadmin -g rootadmin "$DATA/panel"
+install -d -m 0700 -o rootadmin-caddy -g rootadmin-caddy "$DATA/caddy"
+
+# The panel release: code owned by root and read-only, data outside it.
+REL="$OPT/releases/$VERSION"
+if [ ! -d "$REL" ]; then
+  rm -rf "$REL.new"
+  install -d -m 0755 "$REL.new"
+  tar -xzf "$TMP/$PANEL_FILE" -C "$REL.new" --no-same-owner
+  rm -rf "$REL.new/app/apps/panel/tmp"
+  ln -s "$DATA/panel" "$REL.new/app/apps/panel/tmp"
+  chmod -R go-w "$REL.new"
+  mv "$REL.new" "$REL"
+fi
+ln -sfn "$REL" "$OPT/current"
+
+tar -xzf "$TMP/$CADDY_FILE" -C "$TMP" caddy
+install -m 0755 "$TMP/caddy" "$OPT/caddy/caddy-$CADDY_VERSION"
+ln -sfn "$OPT/caddy/caddy-$CADDY_VERSION" "$OPT/caddy/caddy"
+install -m 0755 "$TMP/$AGENT_FILE" /usr/local/bin/rootadmin-agent
+install -m 0755 "$TMP/rootadmin-update" /usr/local/sbin/rootadmin-update
 
 random() { head -c "$1" /dev/urandom | base64 | tr -d '\n=' | tr '+/' '-_'; }
 
@@ -146,14 +189,23 @@ SETUP_TOKEN=$(random 24)
 EOF
   umask 022
 fi
-chmod 0600 "$ETC/panel.env"
+chown root:rootadmin "$ETC/panel.env"
+chmod 0640 "$ETC/panel.env"
 
-cat > "$ETC/release" <<EOF
-VERSION=$VERSION
-CHANNEL=$CHANNEL
-PANEL_IMAGE=$DIGEST
-CADDY_IMAGE=$CADDY_IMAGE
+# Settings the panel always runs with (also used for one-off ace commands).
+cat > "$ETC/panel.defaults" <<'EOF'
+NODE_ENV=production
+HOST=127.0.0.1
+PORT=3333
+TZ=UTC
+LOG_LEVEL=info
+SESSION_DRIVER=cookie
+DB_DATABASE=db.sqlite3
+LIMITER_STORE=memory
 EOF
+chmod 0644 "$ETC/panel.defaults"
+
+printf 'VERSION=%s\nCHANNEL=%s\n' "$VERSION" "$CHANNEL" > "$ETC/release"
 chmod 0644 "$ETC/release"
 
 TLS_JSON=""
@@ -174,24 +226,34 @@ cat > "$ETC/caddy-initial.json" <<EOF
   }
 }
 EOF
+chown root:rootadmin-caddy "$ETC/caddy-initial.json"
+chmod 0640 "$ETC/caddy-initial.json"
 
 # ---- Services -----------------------------------------------------------
 
 cat > /etc/systemd/system/rootadmin-caddy.service <<'EOF'
 [Unit]
 Description=RootAdmin edge (Caddy)
-After=docker.service
-Requires=docker.service
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-EnvironmentFile=/etc/rootadmin/release
-ExecStartPre=-/usr/bin/docker rm -f rootadmin-caddy
-ExecStart=/usr/bin/docker run --rm --name rootadmin-caddy --network host \
-  --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges \
-  -v /var/lib/rootadmin/caddy:/data -v /var/lib/rootadmin/caddy-config:/config \
-  -v /etc/rootadmin/caddy-initial.json:/etc/caddy/initial.json:ro \
-  ${CADDY_IMAGE} caddy run --resume --config /etc/caddy/initial.json
-ExecStop=/usr/bin/docker stop rootadmin-caddy
+User=rootadmin-caddy
+Group=rootadmin-caddy
+Environment=XDG_DATA_HOME=/var/lib/rootadmin/caddy XDG_CONFIG_HOME=/var/lib/rootadmin/caddy
+ExecStart=/opt/rootadmin/caddy/caddy run --resume --config /etc/rootadmin/caddy-initial.json
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadWritePaths=/var/lib/rootadmin/caddy
+LimitNOFILE=1048576
 Restart=always
 RestartSec=3
 
@@ -202,18 +264,37 @@ EOF
 cat > /etc/systemd/system/rootadmin-panel.service <<'EOF'
 [Unit]
 Description=RootAdmin panel
-After=docker.service
-Requires=docker.service
+After=network-online.target
+Wants=network-online.target
 
 [Service]
-EnvironmentFile=/etc/rootadmin/release
-ExecStartPre=-/usr/bin/docker rm -f rootadmin-panel
-ExecStart=/usr/bin/docker run --rm --name rootadmin-panel \
-  --env-file /etc/rootadmin/panel.env -p 127.0.0.1:3333:3333 \
-  -v /var/lib/rootadmin/panel:/app/apps/panel/tmp \
-  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
-  ${PANEL_IMAGE}
-ExecStop=/usr/bin/docker stop rootadmin-panel
+User=rootadmin
+Group=rootadmin
+WorkingDirectory=/opt/rootadmin/current/app/apps/panel
+EnvironmentFile=/etc/rootadmin/panel.defaults
+EnvironmentFile=/etc/rootadmin/panel.env
+ExecStartPre=/opt/rootadmin/current/node/bin/node ace migration:run --force
+ExecStart=/opt/rootadmin/current/node/bin/node bin/server.js
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/rootadmin/panel
+UMask=0077
 Restart=always
 RestartSec=3
 
@@ -224,7 +305,7 @@ EOF
 cat > /etc/systemd/system/rootadmin-agent.service <<'EOF'
 [Unit]
 Description=RootAdmin agent
-After=network-online.target docker.service rootadmin-panel.service
+After=network-online.target rootadmin-panel.service
 Wants=network-online.target
 
 [Service]
@@ -235,11 +316,6 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
-
-curl -fsSL -o "$TMP/rootadmin-update" "$BASE/rootadmin-update"
-(cd "$TMP" && grep " rootadmin-update\$" SHA256SUMS | sha256sum -c --quiet -) \
-  || die "rootadmin-update checksum does not match SHA256SUMS"
-install -m 0755 "$TMP/rootadmin-update" /usr/local/sbin/rootadmin-update
 
 systemctl daemon-reload
 systemctl enable --now rootadmin-caddy rootadmin-panel >/dev/null
@@ -255,23 +331,44 @@ done
 
 # ---- Agent --------------------------------------------------------------
 
-if [ ! -f "$DATA/credentials.json" ]; then
+panel_ace() {
+  # One-off ace command as the panel user, with the panel's settings.
+  (
+    cd "$OPT/current/app/apps/panel"
+    set -a
+    # shellcheck disable=SC1091
+    . "$ETC/panel.defaults"
+    # shellcheck disable=SC1091
+    . "$ETC/panel.env"
+    set +a
+    runuser -u rootadmin -- "$OPT/current/node/bin/node" ace "$@"
+  )
+}
+
+BUILDS=false
+[ "$WITH_DOCKER" = 1 ] && BUILDS=true
+if [ ! -f "$DATA/agent/credentials.json" ]; then
   say "Enrolling this server"
   cat > "$ETC/agent.json" <<EOF
 {
   "control_plane_url": "http://127.0.0.1:3333",
-  "data_dir": "$DATA",
+  "data_dir": "$DATA/agent",
   "edge": {
     "caddy_admin_url": "http://127.0.0.1:2019",
     "local_routes": [{"host": "$DOMAIN", "upstream": "127.0.0.1:3333"}]
   },
-  "builds": {"enabled": true}
+  "builds": {"enabled": $BUILDS},
+  "docker": {"manage": true}
 }
 EOF
   chmod 0600 "$ETC/agent.json"
-  CODE=$(docker exec rootadmin-panel /nodejs/bin/node ace server:add --name "$(hostname)" | tail -n 1)
+  CODE=$(panel_ace server:add --name "$(hostname)" | tail -n 1)
   case "$CODE" in rae_*) ;; *) die "could not create an enroll code" ;; esac
   /usr/local/bin/rootadmin-agent enroll --config "$ETC/agent.json" --url http://127.0.0.1:3333 --code "$CODE"
+fi
+if [ "$WITH_DOCKER" = 1 ] && [ -f "$ETC/agent.json" ]; then
+  # The agent may have rewritten the file over several lines.
+  sed -i '/"builds"/,/}/ s/"enabled": *false/"enabled": true/' "$ETC/agent.json"
 fi
 systemctl enable --now rootadmin-agent >/dev/null
 systemctl restart rootadmin-agent
@@ -286,6 +383,12 @@ echo
 echo "  Create the owner account (this link works once, until the owner exists):"
 echo "    $(cat "$ETC/setup-link")"
 echo
+if [ "$WITH_DOCKER" = 1 ]; then
+  echo "  Docker:             on (container apps, databases and builds available)"
+else
+  echo "  Docker:             off (lighter). Add it later from the server's page in the panel,"
+  echo "                      or run this again with --with-docker"
+fi
 echo "  Update later with:  sudo rootadmin-update"
 echo "  Settings:           $ETC/panel.env (keep a copy of APP_KEY)"
 echo "  Data:               $DATA"

@@ -137,6 +137,17 @@ is ignored.
 }
 ```
 
+### Docker on demand (optional)
+
+Docker is not needed for the agent itself. With `docker.manage`, an admin can install it
+from the panel (operation `server.docker.install`): the agent installs the distribution's
+`docker.io`, starts it, sets `builds.enabled` in this file and restarts (systemd brings it
+back). The installer sets it; leave it out to manage Docker yourself.
+
+```json
+"docker": {"manage": true}
+```
+
 ### Several panels (optional)
 
 If you run more than one panel process on a shared Postgres, list the others:

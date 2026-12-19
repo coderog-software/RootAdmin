@@ -38,7 +38,19 @@ type Config struct {
 	// Fleet lets the panel join this server to the WireGuard mesh and the
 	// private image registry (module M16). Off when absent.
 	Fleet *Fleet `json:"fleet,omitempty"`
+	// Docker lets the panel install Docker here on demand (module M19).
+	// Off when absent; the native installer turns it on.
+	Docker *Docker `json:"docker,omitempty"`
 }
+
+// Docker configures Docker management.
+type Docker struct {
+	// Manage allows the docker.install job (the distribution's docker.io).
+	Manage bool `json:"manage"`
+}
+
+// DockerManaged reports whether the panel may install Docker here.
+func (c *Config) DockerManaged() bool { return c.Docker != nil && c.Docker.Manage }
 
 // Fleet configures multi-server projects.
 type Fleet struct {

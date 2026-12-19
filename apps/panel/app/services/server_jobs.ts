@@ -36,6 +36,7 @@ export const jobKinds = [
   'image.push',
   'image.pull',
   'cpanel.site',
+  'docker.install',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 

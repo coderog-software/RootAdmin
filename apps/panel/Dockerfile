@@ -1,5 +1,9 @@
-# RootAdmin panel image (M19). Build from the repository root:
-#   docker build -f apps/panel/Dockerfile -t rootadmin/panel .
+# RootAdmin panel build (M19). Build from the repository root:
+#   docker build -f apps/panel/Dockerfile -t rootadmin/panel .          optional image
+#   docker buildx build -f apps/panel/Dockerfile --target bundle \
+#     --output type=local,dest=out .                                     native bundle
+# Building on Debian 12 keeps the bundle's glibc needs low enough for every
+# supported system (Debian 12/13, Ubuntu 22.04/24.04).
 # Base images are pinned by digest; a release bumps them. The runtime image is
 # distroless: Node and its libraries only, no shell or package manager, and it
 # runs as an unprivileged user. Build and runtime share Debian 12 (same glibc).
@@ -12,7 +16,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 make g++ \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json LICENSE ./
 COPY apps/panel/package.json apps/panel/
 COPY packages/ui/package.json packages/ui/
 COPY packages/cli/package.json packages/cli/
@@ -29,6 +33,16 @@ RUN rm -rf node_modules && npm ci --omit=dev --omit=peer --no-audit --no-fund --
  && cd node_modules && rm -rf typescript @faker-js @ts-morph @ast-grep rolldown @rolldown \
       lightningcss lightningcss-linux-* vite @japa playwright playwright-core
 
+# Native install bundle (the default install): Node, dependencies and the built
+# panel, exported with: docker buildx build --target bundle --output type=local,dest=out
+FROM scratch AS bundle
+COPY --from=build /usr/local/bin/node /node/bin/node
+COPY --from=build /src/LICENSE /LICENSE
+COPY --from=build /src/node_modules /app/node_modules
+COPY --from=build /src/packages /app/packages
+COPY --from=build /src/apps/panel/build /app/apps/panel
+
+# Optional container image (the last stage, so a plain docker build makes it).
 FROM ${RUNTIME_IMAGE}
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

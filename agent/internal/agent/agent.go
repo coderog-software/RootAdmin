@@ -32,6 +32,8 @@ type Agent struct {
 	AfterHeartbeat func(ctx context.Context, res client.HeartbeatResult)
 	// AccessLog and Wake are reported as facts (scale to zero, M16).
 	AccessLog, Wake bool
+	// Docker and DockerInstall are reported as facts (M19).
+	Docker, DockerInstall bool
 }
 
 // Run blocks until ctx is cancelled or the credential is revoked.
@@ -74,6 +76,7 @@ func (a *Agent) Run(ctx context.Context) error {
 func (a *Agent) heartbeats(ctx context.Context) error {
 	facts := sysinfo.CollectFacts(a.Version)
 	facts.AccessLog, facts.Wake = a.AccessLog, a.Wake
+	facts.Docker, facts.DockerInstall = a.Docker, a.DockerInstall
 	interval := 30 * time.Second
 	backoff := a.MinBackoff
 	var cpu sysinfo.CPU

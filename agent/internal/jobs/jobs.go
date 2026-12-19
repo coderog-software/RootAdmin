@@ -65,6 +65,11 @@ type Runner struct {
 	Security *security.Scanner
 	// Fleet joins the WireGuard mesh and the private registry (M16).
 	Fleet *fleet.Manager
+	// ConfigPath is where Config was loaded from (docker.install saves it).
+	ConfigPath string
+	// Restart asks the agent to restart itself (systemd brings it back),
+	// so new settings take effect. Nil does nothing.
+	Restart func()
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -80,6 +85,8 @@ var errEdgeOff = errors.New("edge is not enabled on this agent; set edge.caddy_a
 var errFirewallOff = errors.New("firewall management is not enabled on this agent; set firewall.enabled in agent.json")
 
 var errFleetOff = errors.New("multi-server projects are not enabled on this agent; set fleet.enabled in agent.json")
+
+var errDockerManageOff = errors.New("Docker management is not enabled on this agent; set docker.manage in agent.json")
 
 var errBuildsOff = errors.New("builds and deploys are not enabled on this agent; set builds.enabled in agent.json")
 
@@ -387,6 +394,17 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 
 	case "security.scan":
 		return r.Security.Scan(ctx, r.Now()), nil
+
+	case "docker.install":
+		if !r.Config.DockerManaged() {
+			return nil, errDockerManageOff
+		}
+		if err := strictJSON(j.Args, &struct{}{}); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+		defer cancel()
+		return r.installDocker(ctx, j.ID)
 
 	case "firewall.apply":
 		if !r.Config.FirewallEnabled() {
