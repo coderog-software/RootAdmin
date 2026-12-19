@@ -252,6 +252,7 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir st
 		"-E", "PATH=" + pathFor(nodeDir),
 		"-E", "npm_config_cache=" + filepath.Join(home, ".npm"),
 		"-E", "COMPOSER_HOME=" + filepath.Join(home, ".composer"),
+		"-E", "PIP_CACHE_DIR=" + filepath.Join(home, ".cache", "pip"),
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
 		"--",
@@ -329,6 +330,16 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 			composer := []string{"composer", "install", "--no-dev", "--optimize-autoloader",
 				"--no-interaction", "--no-progress", "--prefer-dist"}
 			steps = append([][]string{composer}, steps...)
+		}
+	}
+	if plan.Kind == KindPython {
+		py, err := m.EnsurePython(ctx, log)
+		if err != nil {
+			return nil, err
+		}
+		steps = append(pythonSteps(py, release, plan), steps...)
+		if len(plan.PipExtra) > 0 {
+			fmt.Fprintf(log, "==> Adding %s to run the app\n", strings.Join(plan.PipExtra, " "))
 		}
 	}
 	for _, step := range steps {
@@ -558,6 +569,8 @@ func (m *Manager) Run(ctx context.Context, a container.RunArgs, rec *Record, log
 		return m.runStatic(a, rec, log)
 	case KindPHP:
 		return m.runPHP(ctx, a, rec, log)
+	case KindPython:
+		return m.runPython(ctx, a, rec, log)
 	}
 	return m.runService(ctx, a, rec, log)
 }

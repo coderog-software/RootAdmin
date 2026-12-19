@@ -32,4 +32,4 @@ with a queue or a scheduler, or a Node app with a background job, needed Docker.
 
 - Laravel's `php artisan queue:work` and `schedule:work`, and Node workers, run without
   Docker.
-- Still not native: Python, copies on other servers, per-process resource stats.
+- Still not native: Python (added in ADR 0045), copies on other servers, per-process resource stats.

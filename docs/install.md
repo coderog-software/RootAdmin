@@ -65,12 +65,12 @@ React build) are served by Caddy straight from disk. Node.js apps (Next.js, Nuxt
 any `start` script) run as sandboxed systemd services, each project as its own Linux user,
 with Node.js 24 installed once by the agent. PHP and Laravel sites run on their own PHP-FPM
 pool as the project's user, with PHP and Composer installed from the system's packages the
-first time they are needed. Workers (a queue worker, for example) run as services too, and
+first time they are needed. Python apps (Django, FastAPI, Flask, or a `Procfile`) get a
+virtual environment and run under Gunicorn or Uvicorn. Workers (a queue worker, for example) run as services too, and
 cron jobs run as sandboxed one-off commands. Deploys are blue/green with a health check, as
 with containers. Project files live in `/var/lib/rootadmin/sites/<project>`.
 
-Python, databases and catalogue apps need Docker for now. A
-project's **Runtime** setting picks Automatic (native when possible), Native or Docker.
+Databases and catalogue apps need Docker for now. A project's **Runtime** setting picks Automatic (native when possible), Native or Docker.
 
 ### Docker, later
 

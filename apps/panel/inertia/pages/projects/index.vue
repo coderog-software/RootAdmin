@@ -21,7 +21,8 @@ defineProps<{
       <div>
         <h1 class="cr-h1">Projects</h1>
         <div class="cr-page-header__meta">
-          Git repositories built into Docker images on your servers, on every push or on demand.
+          Git repositories built and run on your servers, natively or with Docker, on every push or
+          on demand.
         </div>
       </div>
     </div>

@@ -161,7 +161,8 @@ reports within 3 working days.
   from the distribution's signed packages. Caddy never serves `.php` or dot files as
   files. See ADR 0043. Workers and cron jobs of native projects run under the same sandbox
   as the project's user; a cron job's secrets reach it through a root-only environment
-  file, not its command line (ADR 0044).
+  file, not its command line (ADR 0044). Python apps run the same way from a per-release
+  virtual environment; app servers added by RootAdmin are pinned versions (ADR 0045).
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
