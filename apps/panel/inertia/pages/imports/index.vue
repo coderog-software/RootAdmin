@@ -27,6 +27,7 @@ const props = defineProps<{
   canImport: boolean
   canImportCpanel: boolean
   canFetchCpanel: boolean
+  canFetchUrl: boolean
   maxUploadMb: number
   isAdmin: boolean
 }>()
@@ -53,7 +54,8 @@ type SitePick = { on: boolean; name: string; database: string }
 
 // The token lives only in this page: it is sent with each request and never stored.
 const form = reactive({
-  provider: 'vercel' as 'vercel' | 'netlify' | 'cpanel' | 'cpanel-api',
+  provider: 'vercel' as 'vercel' | 'netlify' | 'cpanel' | 'cpanel-api' | 'cpanel-url',
+  cpUrl: '',
   cpHost: '',
   cpPort: '2083',
   cpUser: '',
@@ -74,7 +76,7 @@ const error = ref('')
 const label = computed(() =>
   form.provider === 'vercel' ? 'Vercel' : form.provider === 'netlify' ? 'Netlify' : 'cPanel'
 )
-const isCpanel = computed(() => form.provider === 'cpanel' || form.provider === 'cpanel-api')
+const isCpanel = computed(() => form.provider.startsWith('cpanel'))
 
 // cPanel: the backup file is uploaded once; the sites in it are picked below.
 const backup = ref<File | null>(null)
@@ -166,23 +168,30 @@ async function jsonCall(url: string, init: RequestInit = {}) {
 }
 
 async function fetchBackup() {
+  const byLink = form.provider === 'cpanel-url'
   busy.value = true
   error.value = ''
   uploaded.value = null
-  fetchState.value = 'Asking cPanel for a full backup…'
+  fetchState.value = byLink ? 'Starting the download…' : 'Asking cPanel for a full backup…'
   try {
-    const started = await jsonCall(urlFor('imports.cpanel.fetch'), {
-      method: 'POST',
-      body: JSON.stringify({
-        host: form.cpHost.trim(),
-        port: form.cpPort.trim(),
-        user: form.cpUser.trim(),
-        token: form.cpToken.trim(),
-      }),
-    })
+    const started = byLink
+      ? await jsonCall(urlFor('imports.cpanel.url'), {
+          method: 'POST',
+          body: JSON.stringify({ url: form.cpUrl.trim() }),
+        })
+      : await jsonCall(urlFor('imports.cpanel.fetch'), {
+          method: 'POST',
+          body: JSON.stringify({
+            host: form.cpHost.trim(),
+            port: form.cpPort.trim(),
+            user: form.cpUser.trim(),
+            token: form.cpToken.trim(),
+          }),
+        })
     form.cpToken = ''
-    fetchState.value =
-      'cPanel is making the backup. This can take several minutes for a big account.'
+    fetchState.value = byLink
+      ? 'Downloading the backup from the link. A big backup takes a few minutes.'
+      : 'cPanel is making the backup. This can take several minutes for a big account.'
     for (;;) {
       await new Promise((r) => setTimeout(r, 5000))
       const s = await jsonCall(
@@ -304,7 +313,7 @@ function runImport() {
             @submit.prevent="
               form.provider === 'cpanel'
                 ? upload()
-                : form.provider === 'cpanel-api'
+                : form.provider === 'cpanel-api' || form.provider === 'cpanel-url'
                   ? fetchBackup()
                   : find()
             "
@@ -316,6 +325,7 @@ function runImport() {
                 <option value="netlify">Netlify</option>
                 <option value="cpanel">cPanel backup file</option>
                 <option value="cpanel-api">cPanel account (API token)</option>
+                <option value="cpanel-url">cPanel backup from a link</option>
               </select>
             </div>
             <template v-if="form.provider === 'cpanel'">
@@ -342,6 +352,32 @@ function runImport() {
                   >{{ busy ? `Uploading ${progress}%` : 'Upload and read' }}</CrButton
                 >
               </div>
+            </template>
+            <template v-if="form.provider === 'cpanel-url'">
+              <div class="cr-field">
+                <label class="cr-field__label" for="cp-url">Backup link</label>
+                <input
+                  id="cp-url"
+                  v-model="form.cpUrl"
+                  class="cr-input cr-mono"
+                  type="url"
+                  placeholder="https://…/backup-12.18.2026_10-00-00_user.tar.gz"
+                  autocomplete="off"
+                  maxlength="4000"
+                  required
+                />
+                <div class="cr-field__help">
+                  A direct https link to a cPanel full backup, such as a signed storage link. The
+                  server downloads it itself (up to {{ maxUploadMb }} MB), so nothing passes through
+                  your computer. Links to private or internal addresses are refused.
+                </div>
+              </div>
+              <div>
+                <CrButton type="submit" variant="primary" :disabled="busy || !canFetchUrl">{{
+                  busy ? 'Downloading…' : 'Download and read'
+                }}</CrButton>
+              </div>
+              <CrBanner v-if="fetchState" tone="info">{{ fetchState }}</CrBanner>
             </template>
             <template v-if="form.provider === 'cpanel-api'">
               <div class="cr-grid cr-grid--2">

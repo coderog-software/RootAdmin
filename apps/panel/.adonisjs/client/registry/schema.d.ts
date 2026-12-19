@@ -463,6 +463,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
     }
   }
+  'imports.cpanel.url': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel/url'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+    }
+  }
   'imports.cpanel.fetch.status': {
     methods: ["GET","HEAD"]
     pattern: '/imports/cpanel/fetch/:id'

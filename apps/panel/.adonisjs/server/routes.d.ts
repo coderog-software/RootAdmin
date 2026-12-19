@@ -39,6 +39,7 @@ export type ScannedRoutes = {
     'imports.preview': { paramsTuple?: []; params?: {} }
     'imports.cpanel': { paramsTuple?: []; params?: {} }
     'imports.cpanel.fetch': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.url': { paramsTuple?: []; params?: {} }
     'imports.cpanel.fetch.status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'deployments.index': { paramsTuple?: []; params?: {} }
     'projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -294,6 +295,7 @@ export type ScannedRoutes = {
     'imports.preview': { paramsTuple?: []; params?: {} }
     'imports.cpanel': { paramsTuple?: []; params?: {} }
     'imports.cpanel.fetch': { paramsTuple?: []; params?: {} }
+    'imports.cpanel.url': { paramsTuple?: []; params?: {} }
     'settings.mfa.start': { paramsTuple?: []; params?: {} }
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }

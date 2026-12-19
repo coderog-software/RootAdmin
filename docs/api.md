@@ -337,3 +337,10 @@ cPanel afterwards. Its result has the same shape as an upload (`importId`, `file
 `summary`) for `cpanel.import`. In the browser: `POST /imports/cpanel/fetch` answers
 `{operationId}`; `GET /imports/cpanel/fetch/:id` answers `{status: "running"|"done"|"failed",
 upload?, error?}` to the person who started it.
+
+`cpanel.fetch_url` (`{url}`, member with `projects:write`) downloads a cPanel full backup from an
+https link (no user name or password in it; public addresses only; at most 3 redirects, each
+checked again; capped at `CPANEL_IMPORT_MAX_MB`). The link is a sensitive field (stored
+encrypted), since signed links carry their own credentials. Its result has the upload's shape.
+In the browser: `POST /imports/cpanel/url` (`{url}`) answers `{operationId}`; follow it with
+`GET /imports/cpanel/fetch/:id`.

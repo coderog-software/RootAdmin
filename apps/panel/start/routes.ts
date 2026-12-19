@@ -121,6 +121,7 @@ router
     router
       .post('/imports/cpanel/fetch', [controllers.Imports, 'cpanelFetch'])
       .as('imports.cpanel.fetch')
+    router.post('/imports/cpanel/url', [controllers.Imports, 'cpanelUrl']).as('imports.cpanel.url')
     router
       .get('/imports/cpanel/fetch/:id', [controllers.Imports, 'cpanelFetchStatus'])
       .as('imports.cpanel.fetch.status')

@@ -88,6 +88,7 @@ export interface ApiDefinition {
       fetch: typeof routes['imports.cpanel.fetch'] & {
         status: typeof routes['imports.cpanel.fetch.status']
       }
+      url: typeof routes['imports.cpanel.url']
     }
   }
   deployments: {

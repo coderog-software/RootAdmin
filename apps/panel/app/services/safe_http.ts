@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import http from 'node:http'
 import https from 'node:https'
 import net from 'node:net'
+import type { Writable } from 'node:stream'
 import env from '#start/env'
 
 /**
@@ -170,4 +172,95 @@ export async function publicAddress(host: string, privateOk = false) {
     throw new Error(`${host} resolves to a private address`)
   }
   return addresses[0].address
+}
+
+/**
+ * Downloads an https URL into `out` with the same address guard as
+ * safeRequest: https only, no credentials in the URL, a size cap, an idle
+ * timeout, and at most `maxRedirects` redirects, each one checked again
+ * (still https, still a public address). No cookies or auth are sent.
+ * Errors never repeat the URL, which may carry a signed token.
+ */
+export async function safeDownload(
+  target: string,
+  out: Writable,
+  opts: {
+    maxBytes: number
+    maxRedirects?: number
+    idleMs?: number
+    ca?: string
+    privateOk?: boolean
+  }
+): Promise<{ size: number; sha256: string; finalUrl: string }> {
+  let url = new URL(target)
+  for (let hop = 0; ; hop++) {
+    if (url.protocol !== 'https:' || url.username || url.password) {
+      throw new Error('Only https links without a user name or password can be used')
+    }
+    const host = url.hostname.replace(/^\[|\]$/g, '')
+    if (net.isIP(host) && !allowPrivate() && !opts.privateOk && isPrivateAddress(host)) {
+      throw new Error('The link points at a private address')
+    }
+    const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      const req = https.request(url, {
+        method: 'GET',
+        headers: { 'User-Agent': 'RootAdmin-Import/1', 'Accept': '*/*' },
+        timeout: opts.idleMs ?? 60_000,
+        lookup: opts.privateOk ? undefined : (guardedLookup as never),
+        agent: false,
+        ...(opts.ca ? { ca: opts.ca } : {}),
+      })
+      req.on('response', resolve)
+      req.on('timeout', () => req.destroy(new Error('The link stopped answering')))
+      req.on('error', (e: NodeJS.ErrnoException) =>
+        reject(
+          e.code === 'EPRIVATE'
+            ? new Error('The link points at a private address')
+            : new Error(`Could not download the link: ${e.code ?? e.message}`)
+        )
+      )
+      req.end()
+    })
+    const status = res.statusCode ?? 0
+    if (status >= 300 && status < 400 && res.headers.location) {
+      res.resume()
+      if (hop >= (opts.maxRedirects ?? 3)) throw new Error('The link redirects too many times')
+      url = new URL(res.headers.location, url)
+      continue
+    }
+    if (status !== 200) {
+      res.resume()
+      throw new Error(`The link answered ${status}`)
+    }
+    const declared = Number(res.headers['content-length'] ?? 0)
+    if (declared > opts.maxBytes) {
+      res.destroy()
+      throw new Error('The backup is larger than the import limit')
+    }
+    const hash = createHash('sha256')
+    let size = 0
+    await new Promise<void>((resolve, reject) => {
+      res.on('data', (chunk: Buffer) => {
+        size += chunk.length
+        if (size > opts.maxBytes) {
+          res.destroy(new Error('The backup is larger than the import limit'))
+          return
+        }
+        hash.update(chunk)
+        if (!out.write(chunk)) {
+          res.pause()
+          out.once('drain', () => res.resume())
+        }
+      })
+      res.once('error', reject)
+      res.once('aborted', () => reject(new Error('The download stopped early')))
+      res.once('end', resolve)
+    })
+    if (declared && size !== declared) throw new Error('The download stopped early')
+    await new Promise<void>((resolve, reject) =>
+      out.end((err?: Error | null) => (err ? reject(err) : resolve()))
+    )
+    if (!size) throw new Error('The link gave an empty file')
+    return { size, sha256: hash.digest('hex'), finalUrl: url.toString() }
+  }
 }

@@ -218,6 +218,12 @@ const routes = {
     tokens: [[0,"imports"],[0,"cpanel"],[0,"fetch"]],
     types: placeholder as Registry['imports.cpanel.fetch']['types'],
   },
+  'imports.cpanel.url': {
+    methods: ["POST"],
+    pattern: '/imports/cpanel/url',
+    tokens: [[0,"imports"],[0,"cpanel"],[0,"url"]],
+    types: placeholder as Registry['imports.cpanel.url']['types'],
+  },
   'imports.cpanel.fetch.status': {
     methods: ["GET","HEAD"],
     pattern: '/imports/cpanel/fetch/:id',
