@@ -33,6 +33,7 @@ declare module '@adonisjs/inertia/types' {
     'operations/index': ExtractProps<(typeof import('../../inertia/pages/operations/index.vue'))['default']>
     'operations/show': ExtractProps<(typeof import('../../inertia/pages/operations/show.vue'))['default']>
     'overview': ExtractProps<(typeof import('../../inertia/pages/overview.vue'))['default']>
+    'plugins/index': ExtractProps<(typeof import('../../inertia/pages/plugins/index.vue'))['default']>
     'portal/index': ExtractProps<(typeof import('../../inertia/pages/portal/index.vue'))['default']>
     'portal/operation': ExtractProps<(typeof import('../../inertia/pages/portal/operation.vue'))['default']>
     'portal/project': ExtractProps<(typeof import('../../inertia/pages/portal/project.vue'))['default']>

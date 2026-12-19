@@ -261,6 +261,7 @@ router
         router.get('/approvals', [controllers.Approvals, 'index']).as('approvals.index')
         router.get('/runbooks', [controllers.Runbooks, 'index']).as('runbooks.index')
         router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
+        router.get('/plugins', [controllers.Plugins, 'index']).as('plugins.index')
         router.get('/security', [controllers.Security, 'index']).as('security.index')
         // Hosting customers and packages (M17); changes run as operations.
         router.get('/customers', [controllers.Customers, 'index']).as('customers.index')

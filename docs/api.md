@@ -344,3 +344,11 @@ checked again; capped at `CPANEL_IMPORT_MAX_MB`). The link is a sensitive field 
 encrypted), since signed links carry their own credentials. Its result has the upload's shape.
 In the browser: `POST /imports/cpanel/url` (`{url}`) answers `{operationId}`; follow it with
 `GET /imports/cpanel/fetch/:id`.
+
+## Plugins (M18)
+
+Admins manage plugins with `plugin.install` (`{url, setupCode, privateOk?}`), `plugin.refresh`,
+`plugin.approve`, `plugin.set` (`{pluginId, enabled}`) and `plugin.remove`, all with
+`team:admin`. A plugin's operations appear as `plugin.<id>.<name>` (scope `tools:call`) in the
+catalog, the CLI and MCP. The protocol a plugin implements is in
+[packages/plugin-sdk/README.md](../packages/plugin-sdk/README.md) and ADR 0039.

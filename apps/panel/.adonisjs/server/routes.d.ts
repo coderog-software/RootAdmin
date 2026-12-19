@@ -85,6 +85,7 @@ export type ScannedRoutes = {
     'approvals.index': { paramsTuple?: []; params?: {} }
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
+    'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -182,6 +183,7 @@ export type ScannedRoutes = {
     'approvals.index': { paramsTuple?: []; params?: {} }
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
+    'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -256,6 +258,7 @@ export type ScannedRoutes = {
     'approvals.index': { paramsTuple?: []; params?: {} }
     'runbooks.index': { paramsTuple?: []; params?: {} }
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
+    'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

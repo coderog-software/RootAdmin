@@ -845,6 +845,45 @@ export class PanelLeaseSchema extends BaseModel {
   declare name: string
 }
 
+export class PluginSchema extends BaseModel {
+  static $columns = ['agentUserId', 'createdAt', 'createdById', 'enabled', 'id', 'lastCalledAt', 'lastError', 'manifest', 'manifestHash', 'name', 'pendingManifest', 'privateOk', 'secret', 'slug', 'updatedAt', 'url', 'version'] as const
+  $columns = PluginSchema.$columns
+  @column()
+  declare agentUserId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastCalledAt: DateTime | null
+  @column()
+  declare lastError: string | null
+  @column()
+  declare manifest: string
+  @column()
+  declare manifestHash: string
+  @column()
+  declare name: string
+  @column()
+  declare pendingManifest: string | null
+  @column()
+  declare privateOk: boolean
+  @column()
+  declare secret: string
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+  @column()
+  declare version: string
+}
+
 export class ProcessSchema extends BaseModel {
   static $columns = ['command', 'createdAt', 'id', 'name', 'projectId', 'updatedAt'] as const
   $columns = ProcessSchema.$columns

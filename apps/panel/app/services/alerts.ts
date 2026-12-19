@@ -252,6 +252,9 @@ export async function emit(
   message: string
 ) {
   try {
+    // Plugins (M18) that subscribed get it too, whatever the alert rules say.
+    const { deliverEvent } = await import('#services/plugins')
+    deliverEvent(event, { subject, serverId, state: 'firing', message })
     for (const rule of await rulesFor(event, serverId)) {
       await startRunbooks(rule.id, event, subject, serverId, message)
       const channel = await AlertChannel.find(rule.channelId)

@@ -60,6 +60,12 @@ export function defineOperation<I, R>(def: OperationDefinition<I, R>): Operation
   return def
 }
 
+/** Plugins (M18) add and remove their operations at run time; nothing else may. */
+export function unregisterOperation(name: string) {
+  if (!name.startsWith('plugin.')) throw new Error('Only plugin operations can be removed')
+  registry.delete(name)
+}
+
 export const operations = {
   get: (name: string) => registry.get(name),
   all: () => [...registry.values()],

@@ -97,6 +97,12 @@ const navItems = computed(() =>
               label: 'MCP tools',
               icon: 'puzzle' as const,
             },
+            {
+              route: 'plugins.index',
+              href: '/plugins',
+              label: 'Plugins',
+              icon: 'layers' as const,
+            },
             { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
             { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
           ]

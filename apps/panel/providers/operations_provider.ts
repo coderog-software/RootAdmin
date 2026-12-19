@@ -12,6 +12,10 @@ export default class OperationsProvider {
 
   async ready() {
     if (this.app.getEnvironment() !== 'web') return
+    // Plugin operations (M18) must be known before queued ones run.
+    const { syncPlugins, startPluginSync } = await import('#services/plugins')
+    await syncPlugins()
+    startPluginSync()
     const { default: engine } = await import('#services/operation_engine')
     await engine.recover()
     engine.start()
@@ -36,6 +40,8 @@ export default class OperationsProvider {
     if (this.app.getEnvironment() !== 'web') return
     this.agentListener?.close()
     this.agentListener?.closeAllConnections()
+    const { stopPluginSync } = await import('#services/plugins')
+    stopPluginSync()
     const { default: scheduler } = await import('#services/scheduler')
     scheduler.stop()
     const { default: engine } = await import('#services/operation_engine')

@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "npm run dev -w @rootadmin/panel",
     "build": "npm run build -w @rootadmin/panel",
-    "test": "npm test -w @rootadmin/panel && npm test -w @rootadmin/cli",
+    "test": "npm test -w @rootadmin/panel && npm test -w @rootadmin/cli && npm test -w @rootadmin/plugin-sdk",
     "lint": "npm run lint -w @rootadmin/panel",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "agent:build": "cd agent && go build -trimpath -ldflags='-s -w' -o ../dist/rootadmin-agent ./cmd/rootadmin-agent",
