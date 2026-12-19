@@ -1,3 +1,4 @@
+import type { ProjectRuntime } from '#services/builds'
 import Addon from '#models/addon'
 import AddonLink from '#models/addon_link'
 import Build from '#models/build'
@@ -61,6 +62,7 @@ function presentProject(p: Project, serverName: string) {
     containerPort: p.containerPort,
     autoDeploy: !!p.autoDeploy,
     healthPath: p.healthPath,
+    runtime: p.runtime as ProjectRuntime,
     memoryMb: p.memoryMb,
     replicas: p.replicas,
     nodes: nodesOf(p),

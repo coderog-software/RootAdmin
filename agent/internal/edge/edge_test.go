@@ -268,3 +268,18 @@ func TestSuspendedRoutesNeverReachTheApp(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStaticRootServesFiles(t *testing.T) {
+	h := handlers(Route{Host: "a.example.com", Upstream: "127.0.0.1:20001", Root: "/var/lib/rootadmin/sites/a/public/1"}, nil)
+	raw, _ := json.Marshal(h)
+	s := string(raw)
+	if !strings.Contains(s, `"file_server"`) || !strings.Contains(s, `"root":"/var/lib/rootadmin/sites/a/public/1"`) || strings.Contains(s, "reverse_proxy") || !strings.Contains(s, `"hide":[".*"]`) {
+		t.Fatal(s)
+	}
+	// The panel cannot set a root.
+	var r Route
+	_ = json.Unmarshal([]byte(`{"host":"a.example.com","upstream":"127.0.0.1:1","Root":"/etc"}`), &r)
+	if r.Root != "" {
+		t.Fatal("root must not come from JSON")
+	}
+}

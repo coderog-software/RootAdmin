@@ -155,6 +155,10 @@ install -d -m 0755 "$OPT" "$OPT/releases" "$OPT/caddy"
 install -d -m 0751 "$ETC"
 install -d -m 0711 "$DATA"
 install -d -m 0700 "$DATA/backups" "$DATA/agent"
+# Native projects (no Docker): each has its own user under sites/; Caddy may
+# pass through to their public files but not list the folders.
+install -d -m 0711 "$DATA/sites"
+install -d -m 0755 "$OPT/runtimes"
 install -d -m 0700 -o rootadmin -g rootadmin "$DATA/panel"
 install -d -m 0700 -o rootadmin-caddy -g rootadmin-caddy "$DATA/caddy"
 
@@ -358,13 +362,18 @@ if [ ! -f "$DATA/agent/credentials.json" ]; then
     "local_routes": [{"host": "$DOMAIN", "upstream": "127.0.0.1:3333"}]
   },
   "builds": {"enabled": $BUILDS},
-  "docker": {"manage": true}
+  "docker": {"manage": true},
+  "native": {"enabled": true}
 }
 EOF
   chmod 0600 "$ETC/agent.json"
   CODE=$(panel_ace server:add --name "$(hostname)" | tail -n 1)
   case "$CODE" in rae_*) ;; *) die "could not create an enroll code" ;; esac
   /usr/local/bin/rootadmin-agent enroll --config "$ETC/agent.json" --url http://127.0.0.1:3333 --code "$CODE"
+fi
+if [ -f "$ETC/agent.json" ] && ! grep -q '"native"' "$ETC/agent.json"; then
+  # Older installs: turn on native projects (static sites, Node apps).
+  sed -i '$ s/^}$/  ,"native": {"enabled": true}\n}/' "$ETC/agent.json"
 fi
 if [ "$WITH_DOCKER" = 1 ] && [ -f "$ETC/agent.json" ]; then
   # The agent may have rewritten the file over several lines.
@@ -386,7 +395,8 @@ echo
 if [ "$WITH_DOCKER" = 1 ]; then
   echo "  Docker:             on (container apps, databases and builds available)"
 else
-  echo "  Docker:             off (lighter). Add it later from the server's page in the panel,"
+  echo "  Docker:             off (lighter): static sites and Node apps run natively."
+  echo "                      Add Docker later from the server's page in the panel,"
   echo "                      or run this again with --with-docker"
 fi
 echo "  Update later with:  sudo rootadmin-update"

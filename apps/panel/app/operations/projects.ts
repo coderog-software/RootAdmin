@@ -33,6 +33,7 @@ import {
 import { assertActive, assertProjectChange } from '#services/customer_limits'
 import { denyCustomer } from '#app/operations/policy'
 import { createProject } from '#services/project_setup'
+import { PROJECT_RUNTIMES, type ProjectRuntime } from '#services/builds'
 
 /** Project and build operations (M7). */
 
@@ -317,7 +318,7 @@ defineOperation({
   version: 1,
   title: 'Change project settings',
   description:
-    'Sets the production domain, preview domain, container port and auto-deploy. Takes effect on the next deploy.',
+    'Sets the production domain, preview domain, container port, auto-deploy and runtime (automatic, native without Docker, or Docker). Takes effect on the next build or deploy.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
@@ -335,9 +336,18 @@ defineOperation({
       .optional(),
     memoryMb: vine.number().withoutDecimals().min(32).max(1048576).nullable().optional(),
     cpus: vine.number().min(0.05).max(256).nullable().optional(),
+    runtime: vine.enum(PROJECT_RUNTIMES).optional(),
   }),
   fields: [
     { name: 'projectId', label: 'Project id', type: 'text' },
+    {
+      name: 'runtime',
+      label: 'Runtime',
+      type: 'select',
+      options: [...PROJECT_RUNTIMES],
+      optional: true,
+      help: 'auto: native (no Docker) when the server can; docker: always a container',
+    },
     { name: 'productionDomain', label: 'Production domain', type: 'text', optional: true },
     { name: 'previewDomain', label: 'Preview domain', type: 'text', optional: true },
     { name: 'containerPort', label: 'Container port', type: 'text', optional: true },
@@ -358,6 +368,7 @@ defineOperation({
       healthPath?: string | null
       memoryMb?: number | null
       cpus?: number | null
+      runtime?: ProjectRuntime
     },
     _ctx
   ) {
@@ -371,6 +382,12 @@ defineOperation({
     if (input.containerPort !== undefined) project.containerPort = input.containerPort
     if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy
     if (input.healthPath !== undefined) project.healthPath = input.healthPath
+    if (input.runtime !== undefined) {
+      if (project.app && input.runtime === 'native') {
+        throw new Error(`${project.name} runs a catalogue app, which needs Docker`)
+      }
+      project.runtime = input.runtime
+    }
     await assertProjectChange(project, () => {
       if (input.memoryMb !== undefined) project.memoryMb = input.memoryMb
       if (input.cpus !== undefined) project.cpus = input.cpus
@@ -384,6 +401,7 @@ defineOperation({
       previewDomain: project.previewDomain,
       containerPort: project.containerPort,
       autoDeploy: project.autoDeploy,
+      runtime: project.runtime,
     }
   },
 })

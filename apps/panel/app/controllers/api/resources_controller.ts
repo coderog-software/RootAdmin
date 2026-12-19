@@ -33,6 +33,7 @@ function presentProject(p: Project, env: EnvVar[], links: AddonLink[]) {
     containerPort: p.containerPort,
     autoDeploy: Boolean(p.autoDeploy),
     healthPath: p.healthPath,
+    runtime: p.runtime,
     memoryMb: p.memoryMb,
     cpus: p.cpus,
     replicas: p.replicas,

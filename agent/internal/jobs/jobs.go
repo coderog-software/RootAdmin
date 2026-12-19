@@ -25,6 +25,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/cpanel"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
+	"github.com/coderog-software/rootadmin/agent/internal/native"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
 	"github.com/coderog-software/rootadmin/agent/internal/wake"
 )
@@ -65,6 +66,8 @@ type Runner struct {
 	Security *security.Scanner
 	// Fleet joins the WireGuard mesh and the private registry (M16).
 	Fleet *fleet.Manager
+	// Native builds and runs projects without Docker (M19).
+	Native *native.Manager
 	// ConfigPath is where Config was loaded from (docker.install saves it).
 	ConfigPath string
 	// Restart asks the agent to restart itself (systemd brings it back),
@@ -87,6 +90,8 @@ var errFirewallOff = errors.New("firewall management is not enabled on this agen
 var errFleetOff = errors.New("multi-server projects are not enabled on this agent; set fleet.enabled in agent.json")
 
 var errDockerManageOff = errors.New("Docker management is not enabled on this agent; set docker.manage in agent.json")
+
+var errNativeOff = errors.New("native projects are not enabled on this agent; set native.enabled in agent.json")
 
 var errBuildsOff = errors.New("builds and deploys are not enabled on this agent; set builds.enabled in agent.json")
 
@@ -142,6 +147,14 @@ func NewRunner(cfg *config.Config) *Runner {
 			Exec: container.Exec(systemExec),
 			Dir:  filepath.Join(cfg.DataDir, "backups"),
 		},
+	}
+	r.Native = &native.Manager{
+		Exec:        native.Exec(systemExec),
+		Stream:      build.SystemStream,
+		SitesDir:    cfg.SitesDir(),
+		StateDir:    filepath.Join(cfg.DataDir, "native"),
+		WorkDir:     filepath.Join(cfg.DataDir, "native-builds"),
+		RuntimesDir: "/opt/rootadmin/runtimes",
 	}
 	r.CPanel = &cpanel.Manager{
 		Pipe:       backup.SystemPipe,
@@ -208,7 +221,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Waker != nil {
 			caddy.WakeAddr = r.Config.Edge.Wake()
 		}
-		out, err := r.Shield.Apply(ctx, caddy, withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes))
+		out, err := r.Shield.Apply(ctx, caddy, withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.StaticRoots()))
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
@@ -227,18 +240,29 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		return map[string]any{"bans": r.Shield.Bans()}, nil
 
 	case "build.run":
-		if !r.Config.BuildsEnabled() {
-			return nil, errBuildsOff
-		}
 		var a build.Args
 		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		useNative, err := r.buildEngine(a.Engine)
+		if err != nil {
 			return nil, err
 		}
 		log := r.openLog(j.ID)
 		defer log.Close()
 		ctx, cancel := context.WithTimeout(ctx, BuildTimeout)
 		defer cancel()
-		res, err := r.Builder.Build(ctx, a, log)
+		var res *build.Result
+		if useNative {
+			res, err = r.Native.Build(ctx, a, log)
+			// Automatic engine: what cannot build natively uses Docker when it is on.
+			if errors.Is(err, native.ErrNeedsDocker) && a.Engine == "" && r.Config.BuildsEnabled() {
+				fmt.Fprintf(log, "==> %v; building with Docker instead\n", err)
+				res, err = r.Builder.Build(ctx, a, log)
+			}
+		} else {
+			res, err = r.Builder.Build(ctx, a, log)
+		}
 		if err != nil {
 			fmt.Fprintf(log, "==> Failed: %v\n", err)
 			return nil, err
@@ -249,6 +273,20 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		var a container.RunArgs
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
+		}
+		if rec, ok := r.Native.Lookup(a.Image); ok {
+			if !r.Config.NativeEnabled() {
+				return nil, errNativeOff
+			}
+			log := r.openLog(j.ID)
+			defer log.Close()
+			ctx, cancel := context.WithTimeout(ctx, 11*time.Minute)
+			defer cancel()
+			res, err := r.Native.Run(ctx, a, rec, log)
+			if err != nil {
+				fmt.Fprintf(log, "==> Failed: %v\n", err)
+			}
+			return res, err
 		}
 		// A fleet server without builds may still run copies for a project
 		// on another server (M16): only on its mesh address.
@@ -267,12 +305,15 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		return res, nil
 
 	case "container.once":
-		if !r.Config.BuildsEnabled() {
-			return nil, errBuildsOff
-		}
 		var a container.OnceArgs
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
+		}
+		if _, ok := r.Native.Lookup(a.Image); ok {
+			return nil, fmt.Errorf("scheduled jobs are %w; set the project's runtime to Docker", native.ErrUnsupported)
+		}
+		if !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
 		}
 		log := r.openLog(j.ID)
 		defer log.Close()
@@ -284,9 +325,6 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		return res, nil
 
 	case "container.remove":
-		if !r.Config.BuildsEnabled() && !r.Config.FleetEnabled() {
-			return nil, errBuildsOff
-		}
 		var a struct {
 			Name string `json:"name"`
 		}
@@ -295,12 +333,19 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
+		if r.Native.Has(a.Name) {
+			return r.Native.Remove(ctx, a.Name)
+		}
+		if !r.Config.BuildsEnabled() && !r.Config.FleetEnabled() {
+			if r.Config.NativeEnabled() {
+				// No Docker here, so there is no container by that name.
+				return map[string]any{"name": a.Name, "removed": true}, nil
+			}
+			return nil, errBuildsOff
+		}
 		return r.Containers.Remove(ctx, a.Name)
 
 	case "container.logs":
-		if !r.Config.BuildsEnabled() {
-			return nil, errBuildsOff
-		}
 		var a struct {
 			Name string `json:"name"`
 			Tail int    `json:"tail"`
@@ -308,10 +353,17 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
+		native := r.Native.Has(a.Name)
+		if !native && !r.Config.BuildsEnabled() {
+			return nil, errBuildsOff
+		}
 		log := r.openLog(j.ID)
 		defer log.Close()
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
+		if native {
+			return r.Native.Logs(ctx, a.Name, a.Tail, log)
+		}
 		return r.Containers.Logs(ctx, a.Name, a.Tail, log)
 
 	case "addon.run":
@@ -537,6 +589,55 @@ func (r *Runner) runFleet(ctx context.Context, j Job) (any, error) {
 // withLocalRoutes adds the server's own routes from its config. A local route
 // wins over a panel route for the same host, so the panel cannot move the
 // address it is reached on.
+// buildEngine picks native or Docker for a build.run job.
+func (r *Runner) buildEngine(engine string) (useNative bool, err error) {
+	switch engine {
+	case "native":
+		if !r.Config.NativeEnabled() {
+			return false, errNativeOff
+		}
+		return true, nil
+	case "docker":
+		if !r.Config.BuildsEnabled() {
+			return false, errBuildsOff
+		}
+		return false, nil
+	}
+	if r.Config.NativeEnabled() {
+		return true, nil
+	}
+	if r.Config.BuildsEnabled() {
+		return false, nil
+	}
+	return false, errors.New("builds are not enabled on this agent; set native.enabled in agent.json, or install Docker")
+}
+
+// withStatic serves native static sites from their folders: a route whose
+// upstreams are all static copies gets that folder as its root (M19).
+func withStatic(routes []edge.Route, roots map[string]string) []edge.Route {
+	if len(roots) == 0 {
+		return routes
+	}
+	out := make([]edge.Route, len(routes))
+	for i, rt := range routes {
+		out[i] = rt
+		ups := rt.Upstreams
+		if len(ups) == 0 {
+			ups = []string{rt.Upstream}
+		}
+		root, ok := roots[ups[0]]
+		for _, u := range ups[1:] {
+			if _, also := roots[u]; !also {
+				ok = false
+			}
+		}
+		if ok {
+			out[i].Root = root
+		}
+	}
+	return out
+}
+
 func withLocalRoutes(routes []edge.Route, local []config.LocalRoute) []edge.Route {
 	if len(local) == 0 {
 		return routes

@@ -137,6 +137,29 @@ is ignored.
 }
 ```
 
+### Native projects (no Docker)
+
+With `native.enabled`, projects build and run without Docker:
+
+- **Static sites** (an `index.html`, or a Vite, Astro, Vue CLI or Create React App build)
+  are served by Caddy from `<sites_dir>/<project>/public/<build>`. No process runs.
+- **Node apps** (Next.js, Nuxt, or any `start` script) run as a systemd service
+  `ra-<project>-<env>-<n>` under the project's own system user `ra-<project>`, on a
+  loopback port, with Node.js 24 that the agent installs once (checked against
+  nodejs.org's sha256) under `/opt/rootadmin/runtimes`. The service is sandboxed
+  (`ProtectSystem=strict`, no capabilities, private `/tmp`, memory and CPU limits from the
+  project); it can write only `<sites_dir>/<project>/data`.
+- **Builds** (`npm ci`, the build script) run as that user in a transient systemd unit with
+  a read-only system and a memory cap; only the release folder and the npm cache are
+  writable.
+
+Projects choose Automatic (native when possible, Docker when the project needs it and
+Docker is on), Native or Docker. PHP, Python, workers and cron jobs still need Docker.
+
+```json
+"native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
+```
+
 ### Docker on demand (optional)
 
 Docker is not needed for the agent itself. With `docker.manage`, an admin can install it

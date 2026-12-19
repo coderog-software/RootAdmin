@@ -71,6 +71,7 @@ const settings = reactive({
   containerPort: props.project.containerPort ? String(props.project.containerPort) : '',
   autoDeploy: props.project.autoDeploy,
   healthPath: props.project.healthPath ?? '',
+  runtime: props.project.runtime,
   memoryMb: props.project.memoryMb ? String(props.project.memoryMb) : '',
   cpus: props.project.cpus ? String(props.project.cpus) : '',
 })
@@ -81,6 +82,7 @@ function saveSettings() {
     containerPort: settings.containerPort ? Number(settings.containerPort) : null,
     autoDeploy: settings.autoDeploy,
     healthPath: settings.healthPath.trim() || null,
+    runtime: settings.runtime,
     memoryMb: settings.memoryMb ? Number(settings.memoryMb) : null,
     cpus: settings.cpus ? Number(settings.cpus) : null,
   })
@@ -339,6 +341,23 @@ function addVar() {
               <div class="cr-field__help">
                 Branches get &lt;branch&gt;.{{ settings.previewDomain || 'preview.example.com' }}.
                 Needs a wildcard DNS record.
+              </div>
+            </div>
+            <div v-if="!project.app" class="cr-field">
+              <label class="cr-field__label" for="set-runtime">Runtime</label>
+              <select
+                id="set-runtime"
+                v-model="settings.runtime"
+                class="cr-select"
+                :disabled="!can('project.configure')"
+              >
+                <option value="auto">Automatic: native when the server can</option>
+                <option value="native">Native (no Docker)</option>
+                <option value="docker">Docker container</option>
+              </select>
+              <div class="cr-field__help">
+                Native: static sites are served by Caddy and Node apps run as their own system user.
+                Takes effect on the next build.
               </div>
             </div>
             <div class="cr-field">

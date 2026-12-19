@@ -14,6 +14,18 @@ import { assertActive } from '#services/customer_limits'
  * Source code never passes through the panel.
  */
 
+/** How a project builds and runs (M19). 'auto': native when the server can. */
+export const PROJECT_RUNTIMES = ['auto', 'native', 'docker'] as const
+export type ProjectRuntime = (typeof PROJECT_RUNTIMES)[number]
+
+/** The agent's build engine for a project: '' lets the server choose. */
+export const engineFor = (project: Project) =>
+  project.app || project.runtime === 'docker'
+    ? 'docker'
+    : project.runtime === 'native'
+      ? 'native'
+      : ''
+
 export const BUILD_TIMEOUT_MS = 30 * 60_000
 
 // https only, no credentials in the URL, a host and a path.
@@ -98,6 +110,7 @@ export async function runBuild(
         token: project.revealGitToken() ?? '',
         rootDir: project.rootDir,
         image,
+        engine: engineFor(project),
       },
       opts.operationId,
       BUILD_TIMEOUT_MS

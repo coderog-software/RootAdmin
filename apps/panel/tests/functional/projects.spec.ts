@@ -158,6 +158,8 @@ test.group('Projects and builds', (group) => {
     assert.equal(job.args.repoUrl, 'https://github.com/acme/site.git')
     assert.equal(job.args.token, 'ghp_privateToken123')
     assert.equal(job.args.image, 'rootadmin/marketing-site:1')
+    // Automatic runtime: the server picks native or Docker (M19).
+    assert.equal(job.args.engine, '')
 
     // Arguments (with the token) are encrypted at rest.
     const stored = await db.from('server_jobs').where('id', job.id).first()
@@ -591,5 +593,29 @@ test.group('Runtimes: cron, workers, limits', (group) => {
     assert.equal(cron.lastStatus, 'succeeded')
     const op = await Operation.findOrFail(cron.lastOperationId!)
     assert.equal(op.actorName, 'Scheduler')
+  })
+  test('the runtime picks the build engine: automatic, native or Docker (M19)', async ({
+    assert,
+  }) => {
+    const { serverId, token } = await enrolled()
+    const { project, user } = await createProject(serverId)
+    const actor = actorFromUser(user, 'ui')
+    assert.equal(project.runtime ?? 'auto', 'auto')
+    await engine.request('project.configure', { projectId: project.id, runtime: 'native' }, actor)
+    await engine.drain()
+    await project.refresh()
+    assert.equal(project.runtime, 'native')
+    await assert.rejects(() =>
+      engine.request('project.configure', { projectId: project.id, runtime: 'podman' }, actor)
+    )
+    await engine.request('project.build', { projectId: project.id }, actor)
+    const running = engine.drain()
+    const job = await nextJob(token)
+    assert.equal(job.args.engine, 'native')
+    await agentApi(`/jobs/${job.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: false, error: 'stop here' }),
+    })
+    await running
   })
 })

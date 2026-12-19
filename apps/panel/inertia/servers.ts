@@ -13,6 +13,7 @@ export type ServerView = {
   mtls: boolean
   docker: boolean
   dockerInstall: boolean
+  native: boolean
   meshIp: string | null
   meshEndpoint: string | null
   metrics: Record<string, Json> | null

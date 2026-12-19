@@ -2,12 +2,14 @@ package jobs
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/coderog-software/rootadmin/agent/internal/config"
+	"github.com/coderog-software/rootadmin/agent/internal/edge"
 )
 
 func TestDockerInstallNeedsOptIn(t *testing.T) {
@@ -65,5 +67,46 @@ func TestDockerInstallStopsOnFailure(t *testing.T) {
 	}
 	if _, err := r.Run(context.Background(), Job{Kind: "docker.install", Args: []byte(`{}`)}); err == nil || r.Config.BuildsEnabled() {
 		t.Fatalf("err=%v builds=%v", err, r.Config.BuildsEnabled())
+	}
+}
+
+func TestWithStatic(t *testing.T) {
+	roots := map[string]string{"127.0.0.1:20001": "/s/a/public/1", "127.0.0.1:20002": "/s/a/public/1"}
+	out := withStatic([]edge.Route{
+		{Host: "a.example.com", Upstream: "127.0.0.1:20001"},
+		{Host: "b.example.com", Upstream: "127.0.0.1:20009"},
+		{Host: "c.example.com", Upstream: "127.0.0.1:20001", Upstreams: []string{"127.0.0.1:20001", "127.0.0.1:20002"}},
+		{Host: "d.example.com", Upstream: "127.0.0.1:20001", Upstreams: []string{"127.0.0.1:20001", "127.0.0.1:20009"}},
+	}, roots)
+	if out[0].Root != "/s/a/public/1" || out[1].Root != "" || out[2].Root != "/s/a/public/1" || out[3].Root != "" {
+		t.Fatalf("%+v", out)
+	}
+}
+
+func TestNativeBuildNeedsOptIn(t *testing.T) {
+	r, _ := runner()
+	args := []byte(`{"buildId":"0b7d8f6e-1111-4a2b-9c3d-123456789abc","repoUrl":"https://example.com/a.git","branch":"main","image":"rootadmin/a:1","engine":"native"}`)
+	if _, err := r.Run(context.Background(), Job{Kind: "build.run", Args: args}); err == nil || !strings.Contains(err.Error(), "native.enabled") {
+		t.Fatalf("err = %v", err)
+	}
+	bad := []byte(`{"buildId":"0b7d8f6e-1111-4a2b-9c3d-123456789abc","repoUrl":"https://example.com/a.git","branch":"main","image":"rootadmin/a:1","engine":"podman"}`)
+	r.Config.Native = &config.Native{Enabled: true}
+	r.Native.Stream = func(context.Context, string, []string, io.Writer, string, ...string) error {
+		t.Fatal("nothing may run for an invalid engine")
+		return nil
+	}
+	if _, err := r.Run(context.Background(), Job{Kind: "build.run", Args: bad}); err == nil {
+		t.Fatal("invalid engine accepted")
+	}
+}
+
+func TestRemoveWithoutDockerOnNativeServer(t *testing.T) {
+	r, calls := runner()
+	r.Config.Native = &config.Native{Enabled: true}
+	r.Native.UnitDir = t.TempDir()
+	r.Native.StateDir = t.TempDir()
+	out, err := r.Run(context.Background(), Job{Kind: "container.remove", Args: []byte(`{"name":"ra-x-prod-1"}`)})
+	if err != nil || out.(map[string]any)["removed"] != true || len(*calls) != 0 {
+		t.Fatalf("%v %v %v", out, err, *calls)
 	}
 }

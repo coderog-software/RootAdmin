@@ -27,6 +27,8 @@ type Facts struct {
 	// DockerInstall: the panel may install Docker here (M19).
 	Docker        bool `json:"docker"`
 	DockerInstall bool `json:"dockerInstall,omitempty"`
+	// Native: projects can build and run here without Docker (M19).
+	Native bool `json:"native,omitempty"`
 }
 
 // Metrics are sampled on every heartbeat.
