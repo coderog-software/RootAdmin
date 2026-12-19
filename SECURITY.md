@@ -155,7 +155,11 @@ reports within 3 working days.
   `RestrictAddressFamilies`) that may write only their own data folder and listen on
   loopback. Static files are copied out of the release (no `.git`, `.env` or
   `node_modules`), owned by root, and Caddy hides dot files. The Node.js runtime is pinned
-  and checked against its sha256. See ADR 0042.
+  and checked against its sha256. See ADR 0042. PHP projects get their own PHP-FPM master
+  and pool per copy (no shared PHP process), sandboxed the same way, listening on loopback;
+  their environment comes from systemd, so secrets are not written to pool files. PHP comes
+  from the distribution's signed packages. Caddy never serves `.php` or dot files as
+  files. See ADR 0043.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

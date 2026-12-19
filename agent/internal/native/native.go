@@ -55,6 +55,10 @@ type Manager struct {
 	RuntimesDir string
 	// UnitDir is where service files go (default /etc/systemd/system).
 	UnitDir string
+	// SbinDir is where php-fpm is looked for (default /usr/sbin).
+	SbinDir string
+	// PHPConfDir holds PHP-FPM pool files (default /etc/rootadmin/php).
+	PHPConfDir string
 	// NodeBase overrides where Node.js is downloaded from (a mirror).
 	NodeBase string
 	// Download fetches a URL and returns its sha256. Replaceable in tests.
@@ -79,12 +83,17 @@ type Record struct {
 	Release   string   `json:"release"`
 	Root      string   `json:"root,omitempty"`
 	Start     []string `json:"start,omitempty"`
+	// DocRoot is the PHP web root inside the release (PHP-FPM's root).
+	DocRoot string `json:"docRoot,omitempty"`
 }
 
 // static is a static site copy: Caddy serves Root for 127.0.0.1:Port.
 type static struct {
 	Port int    `json:"port"`
 	Root string `json:"root"`
+	// PHPRoot is set for PHP copies: Caddy sends .php requests to PHP-FPM
+	// on Port with this document root, and serves other files from Root.
+	PHPRoot string `json:"php_root,omitempty"`
 }
 
 var (
@@ -235,13 +244,21 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir st
 		"-p", "TasksMax=1024",
 		"-p", "RuntimeMaxSec=1500",
 		"-E", "HOME=" + home,
-		"-E", "PATH=" + filepath.Join(nodeDir, "bin") + ":/usr/bin:/bin",
+		"-E", "PATH=" + pathFor(nodeDir),
 		"-E", "npm_config_cache=" + filepath.Join(home, ".npm"),
+		"-E", "COMPOSER_HOME=" + filepath.Join(home, ".composer"),
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
 		"--",
 	}
 	return m.Stream(ctx, release, nil, log, "systemd-run", append(args, argv...)...)
+}
+
+func pathFor(nodeDir string) string {
+	if nodeDir == "" {
+		return "/usr/bin:/bin"
+	}
+	return filepath.Join(nodeDir, "bin") + ":/usr/bin:/bin"
 }
 
 // Build clones a repository and builds it natively into a new release.
@@ -298,7 +315,18 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 			return nil, err
 		}
 	}
-	for _, step := range [][]string{plan.Install, plan.Build} {
+	steps := [][]string{plan.Install, plan.Build}
+	if plan.Kind == KindPHP {
+		if _, _, err := m.EnsurePHP(ctx, log); err != nil {
+			return nil, err
+		}
+		if plan.Composer {
+			composer := []string{"composer", "install", "--no-dev", "--optimize-autoloader",
+				"--no-interaction", "--no-progress", "--prefer-dist"}
+			steps = append([][]string{composer}, steps...)
+		}
+	}
+	for _, step := range steps {
 		if len(step) == 0 {
 			continue
 		}
@@ -312,12 +340,27 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 		Image: a.Image, Slug: slug, User: user, Framework: plan.Framework,
 		Kind: plan.Kind, Release: release, Start: plan.Start,
 	}
-	if plan.Kind == KindStatic {
-		root, err := m.publish(ctx, base, release, plan.Out, tag)
+	switch plan.Kind {
+	case KindStatic:
+		root, err := m.publish(ctx, base, release, plan.Out, tag, "index.html")
 		if err != nil {
 			return nil, err
 		}
 		rec.Root = root
+	case KindPHP:
+		if plan.Laravel {
+			if err := m.shareStorage(ctx, user, base, release); err != nil {
+				return nil, err
+			}
+		}
+		// Caddy serves the web root's other files from a public copy and
+		// passes .php requests to PHP-FPM, which reads the release itself.
+		root, err := m.publish(ctx, base, release, plan.DocRoot, tag, "index.php")
+		if err != nil {
+			return nil, err
+		}
+		rec.Root = root
+		rec.DocRoot = filepath.Join(release, filepath.FromSlash(plan.DocRoot))
 	}
 	if err := writeJSON(m.recordPath(a.Image), rec); err != nil {
 		return nil, err
@@ -339,7 +382,7 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 
 // publish copies a static build's output to public/<tag>, owned by root
 // and readable by all (Caddy serves it; these files are public anyway).
-func (m *Manager) publish(ctx context.Context, base, release, out, tag string) (string, error) {
+func (m *Manager) publish(ctx context.Context, base, release, out, tag, index string) (string, error) {
 	src := filepath.Join(release, filepath.FromSlash(out))
 	rel, err := filepath.Rel(release, src)
 	if err != nil || strings.HasPrefix(rel, "..") {
@@ -349,8 +392,8 @@ func (m *Manager) publish(ctx context.Context, base, release, out, tag string) (
 	if err != nil || !st.IsDir() {
 		return "", fmt.Errorf("the build did not produce %s/", out)
 	}
-	if _, err := os.Stat(filepath.Join(src, "index.html")); err != nil {
-		return "", fmt.Errorf("%s/ has no index.html", out)
+	if _, err := os.Stat(filepath.Join(src, index)); err != nil {
+		return "", fmt.Errorf("%s/ has no %s", out, index)
 	}
 	root := filepath.Join(base, "public", tag)
 	_ = os.RemoveAll(root)
@@ -445,14 +488,20 @@ func (m *Manager) statics() map[string]static {
 	return out
 }
 
-// StaticRoots maps the loopback upstream of each static site copy to the
-// folder Caddy serves for it.
-func (m *Manager) StaticRoots() map[string]string {
+// Site is how Caddy serves a native copy without a plain proxy.
+type Site struct {
+	Root    string // files served from disk
+	PHPRoot string // PHP-FPM document root, for PHP copies
+}
+
+// Sites maps the loopback upstream of each static or PHP copy to how Caddy
+// serves it.
+func (m *Manager) Sites() map[string]Site {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := map[string]string{}
+	out := map[string]Site{}
 	for _, s := range m.statics() {
-		out[net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Port))] = s.Root
+		out[net.JoinHostPort("127.0.0.1", strconv.Itoa(s.Port))] = Site{Root: s.Root, PHPRoot: s.PHPRoot}
 	}
 	return out
 }
@@ -497,8 +546,11 @@ func (m *Manager) Run(ctx context.Context, a container.RunArgs, rec *Record, log
 	case a.Port < container.MinPort || a.Port > container.MaxPort:
 		return nil, fmt.Errorf("port %d is outside %d-%d", a.Port, container.MinPort, container.MaxPort)
 	}
-	if rec.Kind == KindStatic {
+	switch rec.Kind {
+	case KindStatic:
 		return m.runStatic(a, rec, log)
+	case KindPHP:
+		return m.runPHP(ctx, a, rec, log)
 	}
 	return m.runService(ctx, a, rec, log)
 }
@@ -520,13 +572,17 @@ func (m *Manager) runStatic(a container.RunArgs, rec *Record, log io.Writer) (ma
 
 var envKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 
-// unit is the systemd service of one copy of a Node app.
-func (m *Manager) unit(a container.RunArgs, rec *Record, nodeDir, envFile string) string {
-	base := filepath.Dir(filepath.Dir(rec.Release))
-	start := slices.Clone(rec.Start)
-	if len(start) > 0 && (start[0] == "npm" || start[0] == "node") {
-		start[0] = filepath.Join(nodeDir, "bin", start[0])
-	}
+// service is what a native copy runs: its command, the environment the
+// agent adds and the folders it may write.
+type service struct {
+	start    []string
+	env      map[string]string
+	writable []string
+}
+
+// unit is the systemd service of one copy of an app.
+func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile string) string {
+	start := svc.start
 	var b strings.Builder
 	w := func(s string) { b.WriteString(s + "\n") }
 	w("# Written by rootadmin-agent; changes are overwritten.")
@@ -566,7 +622,7 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, nodeDir, envFile string
 	w("RestrictRealtime=yes")
 	w("LockPersonality=yes")
 	w("RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX")
-	w("ReadWritePaths=" + filepath.Join(base, "data"))
+	w("ReadWritePaths=" + strings.Join(svc.writable, " "))
 	w("UMask=0077")
 	w("")
 	w("[Install]")
@@ -586,6 +642,26 @@ func (m *Manager) runService(ctx context.Context, a container.RunArgs, rec *Reco
 		return nil, err
 	}
 	base := filepath.Dir(filepath.Dir(rec.Release))
+	start := slices.Clone(rec.Start)
+	if start[0] == "npm" || start[0] == "node" {
+		start[0] = filepath.Join(nodeDir, "bin", start[0])
+	}
+	port := strconv.Itoa(a.Port)
+	// The app listens on its own loopback port; Caddy is the only way in.
+	return m.startService(ctx, a, rec, service{
+		start: start,
+		env: map[string]string{
+			"PORT": port, "HOST": "127.0.0.1", "HOSTNAME": "127.0.0.1",
+			"NITRO_HOST": "127.0.0.1", "NITRO_PORT": port, "NODE_ENV": "production",
+			"HOME": filepath.Join(base, "data"), "PATH": pathFor(nodeDir),
+		},
+		writable: []string{filepath.Join(base, "data")},
+	}, log)
+}
+
+// startService writes and starts a copy's systemd service and waits until
+// it is healthy; on failure it is removed again.
+func (m *Manager) startService(ctx context.Context, a container.RunArgs, rec *Record, svc service, log io.Writer) (map[string]any, error) {
 	env := map[string]string{}
 	for k, v := range a.Env {
 		if !envKey.MatchString(k) || strings.ContainsAny(v, "\x00\r\n") || len(v) > 32*1024 {
@@ -593,13 +669,7 @@ func (m *Manager) runService(ctx context.Context, a container.RunArgs, rec *Reco
 		}
 		env[k] = v
 	}
-	port := strconv.Itoa(a.Port)
-	// The app listens on its own loopback port; Caddy is the only way in.
-	for k, v := range map[string]string{
-		"PORT": port, "HOST": "127.0.0.1", "HOSTNAME": "127.0.0.1",
-		"NITRO_HOST": "127.0.0.1", "NITRO_PORT": port, "NODE_ENV": "production",
-		"HOME": filepath.Join(base, "data"), "PATH": filepath.Join(nodeDir, "bin") + ":/usr/bin:/bin",
-	} {
+	for k, v := range svc.env {
 		env[k] = v
 	}
 	envFile := m.envPath(a.Name)
@@ -607,7 +677,7 @@ func (m *Manager) runService(ctx context.Context, a container.RunArgs, rec *Reco
 		return nil, err
 	}
 	unitFile := m.unitPath(a.Name)
-	if err := os.WriteFile(unitFile, []byte(m.unit(a, rec, nodeDir, envFile)), 0o644); err != nil {
+	if err := os.WriteFile(unitFile, []byte(m.unit(a, rec, svc, envFile)), 0o644); err != nil {
 		return nil, err
 	}
 	fail := func(err error) (map[string]any, error) {
@@ -711,6 +781,7 @@ func (m *Manager) Remove(ctx context.Context, name string) (map[string]any, erro
 			return nil, err
 		}
 		_ = os.Remove(m.envPath(name))
+		_ = os.Remove(filepath.Join(m.phpConfDir(), name+".conf"))
 		_, _, _ = m.Exec(ctx, "systemctl", "daemon-reload")
 	}
 	m.mu.Lock()

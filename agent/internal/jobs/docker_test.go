@@ -10,6 +10,7 @@ import (
 
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
+	"github.com/coderog-software/rootadmin/agent/internal/native"
 )
 
 func TestDockerInstallNeedsOptIn(t *testing.T) {
@@ -71,14 +72,16 @@ func TestDockerInstallStopsOnFailure(t *testing.T) {
 }
 
 func TestWithStatic(t *testing.T) {
-	roots := map[string]string{"127.0.0.1:20001": "/s/a/public/1", "127.0.0.1:20002": "/s/a/public/1"}
+	roots := map[string]native.Site{"127.0.0.1:20001": {Root: "/s/a/public/1"}, "127.0.0.1:20002": {Root: "/s/a/public/1"}, "127.0.0.1:20005": {Root: "/s/p/public/2", PHPRoot: "/s/p/releases/2/public"}}
 	out := withStatic([]edge.Route{
 		{Host: "a.example.com", Upstream: "127.0.0.1:20001"},
 		{Host: "b.example.com", Upstream: "127.0.0.1:20009"},
 		{Host: "c.example.com", Upstream: "127.0.0.1:20001", Upstreams: []string{"127.0.0.1:20001", "127.0.0.1:20002"}},
 		{Host: "d.example.com", Upstream: "127.0.0.1:20001", Upstreams: []string{"127.0.0.1:20001", "127.0.0.1:20009"}},
+		{Host: "e.example.com", Upstream: "127.0.0.1:20005"},
 	}, roots)
-	if out[0].Root != "/s/a/public/1" || out[1].Root != "" || out[2].Root != "/s/a/public/1" || out[3].Root != "" {
+	if out[0].Root != "/s/a/public/1" || out[1].Root != "" || out[2].Root != "/s/a/public/1" || out[3].Root != "" ||
+		out[4].PHPRoot != "/s/p/releases/2/public" || out[4].Root != "/s/p/public/2" || out[0].PHPRoot != "" {
 		t.Fatalf("%+v", out)
 	}
 }

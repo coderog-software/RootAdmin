@@ -12,6 +12,7 @@ import (
 const (
 	KindStatic = "static" // files served by Caddy, no process
 	KindNode   = "node"   // a Node.js process behind Caddy
+	KindPHP    = "php"    // a PHP-FPM pool behind Caddy (M19)
 )
 
 // Plan is how a project builds and runs without Docker.
@@ -26,6 +27,12 @@ type Plan struct {
 	Out string
 	// Start runs the app (node plans). Argv, no shell.
 	Start []string
+	// PHP plans: DocRoot is the web root ("public" or "."), Composer runs
+	// composer install, Assets builds front-end files with npm first.
+	DocRoot  string
+	Composer bool
+	Assets   bool
+	Laravel  bool
 }
 
 type pkgJSON struct {
@@ -43,8 +50,8 @@ func Detect(dir string) (*Plan, error) {
 		_, err := os.Stat(filepath.Join(dir, name))
 		return err == nil
 	}
-	if has("composer.json") || has("index.php") {
-		return nil, fmt.Errorf("PHP apps run natively in a later release; %w (or set the project's runtime to Docker)", ErrNeedsDocker)
+	if has("composer.json") || has("index.php") || has("public/index.php") {
+		return phpPlan(dir, has), nil
 	}
 	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
 		return nodePlan(dir, raw)
@@ -95,4 +102,28 @@ func nodePlan(dir string, raw []byte) (*Plan, error) {
 		return node("node", "npm", "start"), nil
 	}
 	return nil, errors.New("package.json has no start script and no known static build")
+}
+
+func phpPlan(dir string, has func(string) bool) *Plan {
+	p := &Plan{Framework: "php", Kind: KindPHP, DocRoot: ".", Composer: has("composer.json"), Laravel: has("artisan")}
+	if has("public/index.php") {
+		p.DocRoot = "public"
+	}
+	if p.Laravel {
+		p.Framework = "laravel"
+	}
+	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+		var pk pkgJSON
+		if json.Unmarshal(raw, &pk) == nil {
+			if _, ok := pk.Scripts["build"]; ok {
+				p.Assets = true
+				p.Install = []string{"npm", "install", "--no-audit", "--no-fund"}
+				if has("package-lock.json") {
+					p.Install = []string{"npm", "ci", "--no-audit", "--no-fund"}
+				}
+				p.Build = []string{"npm", "run", "build"}
+			}
+		}
+	}
+	return p
 }

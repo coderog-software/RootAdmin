@@ -221,7 +221,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Waker != nil {
 			caddy.WakeAddr = r.Config.Edge.Wake()
 		}
-		out, err := r.Shield.Apply(ctx, caddy, withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.StaticRoots()))
+		out, err := r.Shield.Apply(ctx, caddy, withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.Sites()))
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
@@ -612,10 +612,10 @@ func (r *Runner) buildEngine(engine string) (useNative bool, err error) {
 	return false, errors.New("builds are not enabled on this agent; set native.enabled in agent.json, or install Docker")
 }
 
-// withStatic serves native static sites from their folders: a route whose
-// upstreams are all static copies gets that folder as its root (M19).
-func withStatic(routes []edge.Route, roots map[string]string) []edge.Route {
-	if len(roots) == 0 {
+// withStatic serves native static and PHP sites (M19): a route whose
+// upstreams are all copies of the same site gets its folders.
+func withStatic(routes []edge.Route, sites map[string]native.Site) []edge.Route {
+	if len(sites) == 0 {
 		return routes
 	}
 	out := make([]edge.Route, len(routes))
@@ -625,14 +625,14 @@ func withStatic(routes []edge.Route, roots map[string]string) []edge.Route {
 		if len(ups) == 0 {
 			ups = []string{rt.Upstream}
 		}
-		root, ok := roots[ups[0]]
+		site, ok := sites[ups[0]]
 		for _, u := range ups[1:] {
-			if _, also := roots[u]; !also {
+			if other, also := sites[u]; !also || other.PHPRoot != site.PHPRoot {
 				ok = false
 			}
 		}
 		if ok {
-			out[i].Root = root
+			out[i].Root, out[i].PHPRoot = site.Root, site.PHPRoot
 		}
 	}
 	return out

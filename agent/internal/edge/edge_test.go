@@ -283,3 +283,14 @@ func TestStaticRootServesFiles(t *testing.T) {
 		t.Fatal("root must not come from JSON")
 	}
 }
+
+func TestPHPSiteUsesFastCGI(t *testing.T) {
+	h := handlers(Route{Host: "a.example.com", Upstream: "127.0.0.1:20010", Root: "/s/a/public/4", PHPRoot: "/s/a/releases/4/public"}, nil)
+	raw, _ := json.Marshal(h)
+	s := string(raw)
+	for _, want := range []string{`"protocol":"fastcgi"`, `"root":"/s/a/releases/4/public"`, `"dial":"127.0.0.1:20010"`, `"*.php"`, `"file_server"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %s in %s", want, s)
+		}
+	}
+}
