@@ -9,11 +9,13 @@ export type Risk = (typeof risks)[number]
 export interface FieldSpec {
   name: string
   label: string
-  /** `server` renders a picker of enrolled servers. */
-  type: 'boolean' | 'text' | 'select' | 'server'
+  /** `server` renders a picker of enrolled servers; `json` takes a JSON object. */
+  type: 'boolean' | 'text' | 'select' | 'server' | 'json'
   options?: readonly string[]
   help?: string
   sensitive?: boolean
+  /** Not required. Fields are required unless marked optional. */
+  optional?: boolean
 }
 
 export interface RunContext {
@@ -39,6 +41,11 @@ export interface OperationDefinition<Input = any, Result = any> {
   idempotent: boolean
   maxAttempts?: number
   timeoutMs?: number
+  /**
+   * Extra checks on who may request this input, run at request time (the
+   * role and token scopes are only known then). Returns why it is refused.
+   */
+  authorize?(input: Input, actor: Actor): string | null
   run(input: Input, ctx: RunContext): Promise<Result>
 }
 
@@ -51,6 +58,12 @@ export function defineOperation<I, R>(def: OperationDefinition<I, R>): Operation
   if (registry.has(def.name)) throw new Error(`Operation "${def.name}" is already registered`)
   registry.set(def.name, def)
   return def
+}
+
+/** Plugins (M18) add and remove their operations at run time; nothing else may. */
+export function unregisterOperation(name: string) {
+  if (!name.startsWith('plugin.')) throw new Error('Only plugin operations can be removed')
+  registry.delete(name)
 }
 
 export const operations = {
@@ -76,6 +89,33 @@ export function describe(def: OperationDefinition) {
       options: f.options ? [...f.options] : null,
       help: f.help ?? null,
       sensitive: f.sensitive ?? false,
+      optional: f.optional ?? false,
     })),
+    inputSchema: inputSchema(def),
+  }
+}
+
+/** JSON Schema (2020-12) for an operation's input, for the API and MCP tools. */
+export function inputSchema(def: OperationDefinition) {
+  const properties: Record<string, Record<string, string | string[]>> = {}
+  for (const f of def.fields) {
+    const p: Record<string, string | string[]> = { description: f.help ?? f.label }
+    if (f.type === 'boolean') p.type = 'boolean'
+    else if (f.type === 'json') p.type = 'object'
+    else if (f.type === 'server') {
+      p.type = 'string'
+      p.format = 'uuid'
+      p.description = 'Server id (see the servers list)'
+    } else {
+      p.type = 'string'
+      if (f.options) p.enum = [...f.options]
+    }
+    properties[f.name] = p
+  }
+  return {
+    type: 'object',
+    properties,
+    required: def.fields.filter((f) => !f.optional).map((f) => f.name),
+    additionalProperties: false,
   }
 }

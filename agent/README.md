@@ -34,9 +34,170 @@ panel may restart:
 }
 ```
 
+### Domains (optional)
+
+To let the panel route domains to apps on this server with automatic HTTPS, install
+[Caddy](https://caddyserver.com/docs/install), run it with its API config
+(`systemctl enable --now caddy-api`, which uses `caddy run --resume`) and add:
+
+```json
+"edge": { "caddy_admin_url": "http://127.0.0.1:2019" }
+```
+
+The admin URL must be on loopback. The agent manages one Caddy server named `rootadmin`
+on `:443` and leaves everything else in the Caddy config alone. Upstreams may only be
+on this machine or a private network. `tls_addr` (default `127.0.0.1:443`) is where the
+agent checks the certificate Caddy serves.
+
+With the edge on, Caddy also streams its access log to the agent on
+`127.0.0.1:2021` (`"access_log_addr"` in `edge`, loopback only, `"off"` to disable).
+The agent turns it into per-minute request counts and privacy-first analytics (no IP
+addresses, query strings or cookies; see ADR 0014) and sends only those to the panel.
+
+### Backups
+
+With builds enabled, the agent can back up and restore add-on databases and storage
+buckets (module M12).
+Backups are encrypted before they leave the server. Local backups are stored under
+`<data_dir>/backups/store`. To decrypt a backup without the panel:
+
+```sh
+rootadmin-agent decrypt-backup --key-file key.txt < backup.rab | gunzip > dump
+```
+
+### Builds (optional)
+
+To let the panel build projects from Git on this server, install Git and Docker, then add:
+
+```json
+"builds": { "enabled": true }
+```
+
+The agent clones into `<data_dir>/builds` (or `builds.work_dir`), runs `docker build`, and
+removes the checkout afterwards. One build runs at a time. The same switch allows
+deployments: containers named `ra-*`, published on `127.0.0.1` ports 20000-29999. Images are tagged
+`rootadmin/<project>:<build number>` and `:<commit>`.
+
+After each build the agent lists what it contains, for vulnerability checks in the panel:
+app packages from the lockfiles in the checkout (npm, Yarn, pnpm, Composer, pip, Poetry, uv,
+Pipfile, Cargo, Go modules, Bundler) and OS packages from the image's package database
+(Debian, Ubuntu, Alpine). It reads files only: the image is opened with `docker create`
+(no network, never started) and `docker cp`, then removed. Nothing is sent anywhere but the
+panel.
+
+### Firewall (optional)
+
+The panel can always scan this server (`security.scan`: `sshd -T`, the last 24 hours of
+sshd logs, `apt-get -s upgrade` and `ufw status`; it changes nothing). To let it manage
+ufw rules as well, install ufw and add:
+
+```json
+"firewall": { "enabled": true }
+```
+
+The agent only touches rules commented `rootadmin`. It first allows every port sshd
+listens on (comment `rootadmin-ssh`, never removed), refuses rules that would deny SSH
+from everywhere, then sets incoming traffic to deny by default and turns ufw on.
+
+### Scale to zero
+
+With `edge` set, the agent also serves a small "Starting…" page on loopback
+(`edge.wake_addr`, default `127.0.0.1:2022`; `"off"` turns it off). Caddy sends hostnames
+of sleeping projects there, and the first request asks the panel to start the project
+again. Scale to zero also needs the access log (on by default).
+
+### Several servers per project (optional)
+
+To let the panel join this server to the WireGuard mesh, run the private image registry on
+it and run copies of projects from other servers, install `wireguard-tools` and add:
+
+```json
+"fleet": { "enabled": true }
+```
+
+Open the WireGuard UDP port (default 51888) between your servers. The agent creates the
+interface `ra-mesh`, keeps its WireGuard and registry keys in `<data_dir>/fleet` (mode
+0600) and writes registry certificates to `/etc/docker/certs.d/`. With fleet but not
+builds, it only runs containers published on its mesh address.
+
 If the panel disconnects the server, the credential stops working and the agent exits;
-run `enroll` again with a new code. A systemd unit and an install script arrive with
-module M19 (Distribution).
+run `enroll` again with a new code. The one-line installer ([docs/install.md](../docs/install.md))
+sets up the agent with a systemd unit on the panel's own server.
+
+### Domains the server always serves
+
+`edge.local_routes` lists domains that always go to a loopback port, whatever the panel
+sends. The installer uses it for the panel's own address; a panel route for the same host
+is ignored.
+
+```json
+"edge": {
+  "caddy_admin_url": "http://127.0.0.1:2019",
+  "local_routes": [{"host": "panel.example.com", "upstream": "127.0.0.1:3333"}]
+}
+```
+
+### Native projects (no Docker)
+
+With `native.enabled`, projects build and run without Docker:
+
+- **Static sites** (an `index.html`, or a Vite, Astro, Vue CLI or Create React App build)
+  are served by Caddy from `<sites_dir>/<project>/public/<build>`. No process runs.
+- **Node apps** (Next.js, Nuxt, or any `start` script) run as a systemd service
+  `ra-<project>-<env>-<n>` under the project's own system user `ra-<project>`, on a
+  loopback port, with Node.js 24 that the agent installs once (checked against
+  nodejs.org's sha256) under `/opt/rootadmin/runtimes`. The service is sandboxed
+  (`ProtectSystem=strict`, no capabilities, private `/tmp`, memory and CPU limits from the
+  project); it can write only `<sites_dir>/<project>/data`.
+- **PHP apps** (`composer.json`, `index.php` or `public/index.php`; Laravel when
+  `artisan` exists) run as their own PHP-FPM master and pool, a systemd service under the
+  project's user like Node apps, listening on a loopback port. Caddy serves the web root
+  (`public/` when present) from a root-owned copy and sends PHP requests over FastCGI. PHP,
+  common extensions and Composer come from the distribution (`apt-get`) on the first PHP
+  build; the distribution's shared `php-fpm` service is turned off. Laravel's `storage/`
+  lives in `<sites_dir>/<project>/data/storage` and survives deploys.
+- **Python apps** (`requirements.txt` or `pyproject.toml`) get a virtual environment in
+  the release and run their `Procfile` `web:` command, Django under Gunicorn, or a
+  FastAPI/Starlette (Uvicorn) or Flask (Gunicorn) app found in `main.py` or `app.py`, on a
+  loopback port. Python comes from the distribution; a pinned Gunicorn or Uvicorn is added
+  when the requirements name no server.
+- **Workers** run as services like apps, without a port, and restart always. **Cron
+  jobs** run in a transient systemd unit with the same sandbox and the job's timeout;
+  their environment goes through a root-only file, never the command line. `node`, `npm`
+  and `npx` are the agent's Node.js, `./path` is inside the release, other names come
+  from `/usr/bin` or `/bin`.
+- **Builds** (`npm ci`, `composer install`, the build script) run as that user in a transient systemd unit with
+  a read-only system and a memory cap; only the release folder and the npm cache are
+  writable.
+
+Projects choose Automatic (native when possible, Docker when the project needs it and
+Docker is on), Native or Docker.
+
+```json
+"native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
+```
+
+### Docker on demand (optional)
+
+Docker is not needed for the agent itself. With `docker.manage`, an admin can install it
+from the panel (operation `server.docker.install`): the agent installs the distribution's
+`docker.io`, starts it, sets `builds.enabled` in this file and restarts (systemd brings it
+back). The installer sets it; leave it out to manage Docker yourself.
+
+```json
+"docker": {"manage": true}
+```
+
+### Several panels (optional)
+
+If you run more than one panel process on a shared Postgres, list the others:
+
+```json
+"fallback_urls": ["https://panel-2.example.com"]
+```
+
+When a panel cannot be reached or answers 502, 503 or 504, the agent tries the next one
+and stays with it. With mutual TLS, the panels' `AGENT_MTLS_URL` lists the same set.
 
 ## How it talks to the panel
 
@@ -46,6 +207,10 @@ module M19 (Distribution).
 | `POST /agent/v1/heartbeat` | Facts and metrics every 30 s |
 | `GET /agent/v1/jobs` | Long-poll (25 s) for work |
 | `POST /agent/v1/jobs/:id` | Report a job's result |
+
+Job kinds: `ping`, `service.status`, `service.restart` (allow-listed units only),
+`edge.apply` and `edge.status` (only when `edge` is configured), `build.run`,
+`container.run`, `container.once`, `container.remove`, `container.logs`, `addon.run` and `addon.remove` (only when `builds.enabled`), `security.scan`, `firewall.apply` (only when `firewall.enabled`), `edge.bans`, and `mesh.init`, `mesh.apply`, `mesh.status`, `fleet.key`, `registry.trust`, `registry.run`, `image.push`, `image.pull` (only when `fleet.enabled`). Domains in `edge.apply` may carry `protect` settings (allow and deny lists, blocked paths, body limit, security headers, rate limit); rate limits need the access log and are enforced from it in memory. Add-ons (databases, Redis/Valkey, S3 storage) come from a fixed table in `internal/addon` and join the private `rootadmin` network; `go test -tags docker ./internal/addon/` runs every kind against a real Docker daemon. Build output streams to the panel through `POST /agent/v1/jobs/:id/log`. Heartbeats carry CPU % and, with `builds.enabled`, CPU and memory for each managed container.
 
 ## Develop
 

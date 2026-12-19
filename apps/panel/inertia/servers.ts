@@ -10,6 +10,12 @@ export type ServerView = {
   kernel: string | null
   agentVersion: string | null
   remoteIp: string | null
+  mtls: boolean
+  docker: boolean
+  dockerInstall: boolean
+  native: boolean
+  meshIp: string | null
+  meshEndpoint: string | null
   metrics: Record<string, Json> | null
   lastSeenAt: string | null
   enrolledAt: string | null

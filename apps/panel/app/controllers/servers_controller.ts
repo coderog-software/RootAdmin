@@ -1,18 +1,22 @@
 import { DateTime } from 'luxon'
 import Server from '#models/server'
 import ServerJob from '#models/server_job'
+import MetricSample from '#models/metric_sample'
+import { type ContainerStat, history } from '#services/metrics'
 import env from '#start/env'
 import { audit } from '#services/audit_log'
 import { actorFrom } from '#services/actor'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
 import { serverValidator } from '#validators/server'
+import { registryState } from '#services/fleet'
 import type { Json } from '#app/operations/present'
 import type { HttpContext } from '@adonisjs/core/http'
 
 const parse = (s: string | null) => (s ? (JSON.parse(s) as Record<string, Json>) : null)
 
 function present(s: Server) {
+  const facts = parse(s.facts)
   return {
     id: s.id,
     name: s.name,
@@ -23,6 +27,13 @@ function present(s: Server) {
     kernel: s.kernel,
     agentVersion: s.agentVersion,
     remoteIp: s.remoteIp,
+    mtls: Boolean(s.agentCertPin),
+    // Docker is optional (M19): container work only runs where it is on.
+    docker: facts?.docker === true,
+    dockerInstall: facts?.dockerInstall === true,
+    native: facts?.native === true,
+    meshIp: s.meshJoinedAt ? s.meshIp : null,
+    meshEndpoint: s.meshJoinedAt ? s.meshEndpoint : null,
     metrics: parse(s.metrics),
     lastSeenAt: s.lastSeenAt?.toISO() ?? null,
     enrolledAt: s.enrolledAt?.toISO() ?? null,
@@ -35,9 +46,12 @@ function present(s: Server) {
 export default class ServersController {
   async index({ inertia, auth }: HttpContext) {
     const servers = await Server.query().orderBy('name')
+    const registry = await registryState()
     return inertia.render('servers/index', {
       servers: servers.map(present),
       canManage: auth.getUserOrFail().can('admin'),
+      // The WireGuard mesh and private registry (M16).
+      registry: registry?.host ? { host: registry.host, serverId: registry.serverId } : null,
     })
   }
 
@@ -49,8 +63,19 @@ export default class ServersController {
       .orderBy('created_at', 'desc')
       .limit(20)
     const actor = actorFrom(ctx)
+    const range = [1, 24, 168].includes(Number(ctx.request.qs().hours))
+      ? Number(ctx.request.qs().hours)
+      : 24
+    const latest = await MetricSample.query()
+      .where('server_id', server.id)
+      .whereNotNull('containers')
+      .orderBy('at', 'desc')
+      .first()
     return inertia.render('servers/show', {
       server: present(server),
+      range,
+      history: await history(server.id, range),
+      containers: latest?.containers ? (JSON.parse(latest.containers) as ContainerStat[]) : [],
       jobs: jobs.map((j) => ({
         id: j.id,
         kind: j.kind,

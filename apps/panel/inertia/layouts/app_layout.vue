@@ -6,7 +6,6 @@ import {
   CrAppShell,
   CrBanner,
   CrCommandPalette,
-  CrEmptyState,
   CrIcon,
   CrNavItem,
   useTheme,
@@ -14,6 +13,8 @@ import {
   type Command,
 } from '@rootadmin/ui'
 import FlashToasts from '~/components/flash_toasts.vue'
+import CopilotDrawer from '~/components/copilot_drawer.vue'
+import BrandMark from '~/components/brand_mark.vue'
 
 defineProps<{ title?: string }>()
 
@@ -22,23 +23,90 @@ const { toggleTheme } = useTheme()
 
 const nav = [
   { route: 'overview', href: '/overview', label: 'Overview', icon: 'home' },
-  { route: 'section.projects', href: '/projects', label: 'Projects', icon: 'folder' },
-  { route: 'section.deployments', href: '/deployments', label: 'Deployments', icon: 'rocket' },
+  { route: 'projects.index', href: '/projects', label: 'Projects', icon: 'folder' },
+  { route: 'catalogue.index', href: '/catalogue', label: 'Catalogue', icon: 'store' },
+  { route: 'imports.index', href: '/imports', label: 'Import', icon: 'download' },
+  { route: 'deployments.index', href: '/deployments', label: 'Deployments', icon: 'rocket' },
   { route: 'servers.index', href: '/servers', label: 'Servers', icon: 'server' },
-  { route: 'section.domains', href: '/domains', label: 'Domains', icon: 'globe' },
-  { route: 'section.databases', href: '/databases', label: 'Databases', icon: 'database' },
+  { route: 'domains.index', href: '/domains', label: 'Domains', icon: 'globe' },
+  { route: 'databases.index', href: '/databases', label: 'Databases', icon: 'database' },
+  { route: 'backups.index', href: '/backups', label: 'Backups', icon: 'archive' },
+  { route: 'secrets.index', href: '/secrets', label: 'Secrets', icon: 'key' },
+  { route: 'monitoring.index', href: '/monitoring', label: 'Monitoring', icon: 'chart' },
   { route: 'operations.index', href: '/operations', label: 'Operations', icon: 'activity' },
 ] as const satisfies readonly { route: string; href: string; label: string; icon: AnyIconName }[]
 
 const isAdmin = computed(() => ['owner', 'admin'].includes(page.props.user?.role ?? ''))
+// A hosting customer's person (M17) sees only the portal, a reseller's person only its area.
+const isCustomer = computed(() => Boolean(page.props.user?.customerId))
+const isReseller = computed(() => Boolean(page.props.user?.resellerId))
+const isTenant = computed(() => isCustomer.value || isReseller.value)
+const portalNav = [
+  { route: 'portal.index', href: '/portal', label: 'Projects', icon: 'folder' as const },
+]
+const resellerNav = [
+  { route: 'reseller.index', href: '/reseller', label: 'Customers', icon: 'users' as const },
+  {
+    route: 'reseller.account',
+    href: '/reseller/account',
+    label: 'Team and brand',
+    icon: 'store' as const,
+  },
+]
 const navItems = computed(() =>
-  isAdmin.value
-    ? [
-        ...nav,
-        { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
-        { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
-      ]
-    : nav
+  isCustomer.value
+    ? portalNav
+    : isReseller.value
+      ? resellerNav
+      : isAdmin.value
+        ? [
+            ...nav,
+            {
+              route: 'approvals.index',
+              href: '/approvals',
+              label: 'Approvals',
+              icon: 'inbox' as const,
+            },
+            {
+              route: 'security.index',
+              href: '/security',
+              label: 'Security',
+              icon: 'lock' as const,
+            },
+            {
+              route: 'customers.index',
+              href: '/customers',
+              label: 'Customers',
+              icon: 'users' as const,
+            },
+            {
+              route: 'resellers.index',
+              href: '/resellers',
+              label: 'Resellers',
+              icon: 'store' as const,
+            },
+            {
+              route: 'runbooks.index',
+              href: '/runbooks',
+              label: 'Runbooks',
+              icon: 'list' as const,
+            },
+            {
+              route: 'mcp_servers.index',
+              href: '/mcp-tools',
+              label: 'MCP tools',
+              icon: 'puzzle' as const,
+            },
+            {
+              route: 'plugins.index',
+              href: '/plugins',
+              label: 'Plugins',
+              icon: 'layers' as const,
+            },
+            { route: 'audit.index', href: '/audit', label: 'Audit trail', icon: 'shield' as const },
+            { route: 'agents.index', href: '/agents', label: 'AI agents', icon: 'bot' as const },
+          ]
+        : nav
 )
 
 const isActive = (href: string) =>
@@ -74,6 +142,7 @@ const user = computed(() => page.props.user)
 
 <template>
   <CrAppShell brand="RootAdmin" brand-mark="RA" :title="title">
+    <template #brand><BrandMark /></template>
     <template #nav>
       <CrNavItem
         v-for="n in navItems"
@@ -83,6 +152,7 @@ const user = computed(() => page.props.user)
         :label="n.label"
         :icon="n.icon"
         :active="isActive(n.href)"
+        :count="n.href === '/approvals' ? (page.props.approvals ?? undefined) : undefined"
       />
     </template>
 
@@ -124,16 +194,8 @@ const user = computed(() => page.props.user)
     </CrBanner>
     <slot />
 
-    <template #assistant>
-      <div class="cr-assistant__header">
-        <span class="cr-assistant__title">Assistant</span>
-      </div>
-      <div class="cr-assistant__body">
-        <CrEmptyState title="AI copilot arrives in module M13" icon="sparkles" center>
-          It will explain logs, plan changes with a preview, and ask for your approval before
-          acting.
-        </CrEmptyState>
-      </div>
+    <template v-if="!isTenant" #assistant>
+      <CopilotDrawer :title="title" />
     </template>
   </CrAppShell>
 

@@ -1,6 +1,12 @@
 import { test } from '@japa/runner'
 import vine from '@vinejs/vine'
-import { denyDecision, denyRequest, needsApproval } from '#app/operations/policy'
+import {
+  DEFAULT_AGENT_POLICY,
+  denyByPolicy,
+  denyDecision,
+  denyRequest,
+  needsApproval,
+} from '#app/operations/policy'
 import type { OperationDefinition } from '#app/operations/registry'
 import type { Actor } from '#services/actor'
 import { canonicalJson, redact } from '#services/canonical'
@@ -76,5 +82,28 @@ test.group('Operation policy', () => {
       password: '[redacted]',
       nested: { apiKey: '[redacted]', ok: 1 },
     })
+  })
+
+  test('agent policies set the approval line, allow-list and daily limit', ({ assert }) => {
+    const bot = agent('member')
+    const p = (autoRunMaxRisk: 'none' | 'low' | 'medium' | 'high') => ({
+      ...DEFAULT_AGENT_POLICY,
+      autoRunMaxRisk,
+    })
+    assert.isTrue(needsApproval(def('low'), bot, p('none')))
+    assert.isFalse(needsApproval(def('low'), bot, p('low')))
+    assert.isTrue(needsApproval(def('medium'), bot, p('low')))
+    assert.isFalse(needsApproval(def('high'), bot, p('high')))
+    assert.isTrue(needsApproval(def('critical'), bot, p('high')))
+    // People are not affected by agent policies.
+    assert.isFalse(needsApproval(def('high'), human(), p('none')))
+
+    const listed = { ...DEFAULT_AGENT_POLICY, operations: ['other.op'] }
+    assert.match(denyByPolicy(def('low'), listed, 0)!, /does not allow test.op/)
+    assert.isNull(denyByPolicy(def('low'), { ...listed, operations: ['test.op'] }, 0))
+    const limited = { ...DEFAULT_AGENT_POLICY, dailyLimit: 3 }
+    assert.isNull(denyByPolicy(def('low'), limited, 2))
+    assert.match(denyByPolicy(def('low'), limited, 3)!, /limit of 3/)
+    assert.match(denyByPolicy(def('low'), { ...DEFAULT_AGENT_POLICY, dailyLimit: 0 }, 0)!, /limit/)
   })
 })

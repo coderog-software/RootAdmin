@@ -93,3 +93,49 @@ func TestAllowedServicesAndCredentials(t *testing.T) {
 		t.Fatal("readable credentials must be refused")
 	}
 }
+
+func TestEdgeMustBeLoopback(t *testing.T) {
+	cases := []struct {
+		admin, tls string
+		ok         bool
+	}{
+		{"http://127.0.0.1:2019", "", true},
+		{"http://localhost:2019", "127.0.0.1:8443", true},
+		{"http://[::1]:2019", "", true},
+		{"http://10.0.0.5:2019", "", false},
+		{"https://127.0.0.1:2019", "", false},
+		{"http://127.0.0.1:2019/config", "", false},
+		{"http://127.0.0.1:2019", "203.0.113.9:443", false},
+		{"", "", false},
+	}
+	for _, tc := range cases {
+		c := &Config{ControlPlaneURL: "https://x.example", Edge: &Edge{CaddyAdminURL: tc.admin, TLSAddr: tc.tls}}
+		if err := c.Validate(); (err == nil) != tc.ok {
+			t.Errorf("edge %q/%q err=%v, want ok=%v", tc.admin, tc.tls, err, tc.ok)
+		}
+	}
+}
+
+func TestLocalRoutesStayOnLoopback(t *testing.T) {
+	cases := []struct {
+		host, upstream string
+		ok             bool
+	}{
+		{"panel.example.com", "127.0.0.1:3333", true},
+		{"panel.example.com", "[::1]:3333", true},
+		{"panel.example.com", "10.0.0.5:3333", false},
+		{"panel.example.com", "127.0.0.1", false},
+		{"Panel.Example.com", "127.0.0.1:3333", false},
+		{"localhost", "127.0.0.1:3333", false},
+		{"-bad.example.com", "127.0.0.1:3333", false},
+	}
+	for _, tc := range cases {
+		c := &Config{ControlPlaneURL: "https://x.example", Edge: &Edge{
+			CaddyAdminURL: "http://127.0.0.1:2019",
+			LocalRoutes:   []LocalRoute{{Host: tc.host, Upstream: tc.upstream}},
+		}}
+		if err := c.Validate(); (err == nil) != tc.ok {
+			t.Errorf("%s -> %s: err=%v, want ok=%v", tc.host, tc.upstream, err, tc.ok)
+		}
+	}
+}

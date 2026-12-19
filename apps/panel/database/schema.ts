@@ -7,6 +7,167 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AddonLinkSchema extends BaseModel {
+  static $columns = ['addonId', 'createdAt', 'id', 'prefix', 'projectId', 'updatedAt'] as const
+  $columns = AddonLinkSchema.$columns
+  @column()
+  declare addonId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare prefix: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AddonSchema extends BaseModel {
+  static $columns = ['container', 'createdAt', 'createdById', 'customerId', 'database', 'id', 'kind', 'lastError', 'memoryMb', 'name', 'operationId', 'port', 'secrets', 'serverId', 'slug', 'status', 'updatedAt', 'username', 'version'] as const
+  $columns = AddonSchema.$columns
+  @column()
+  declare container: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare customerId: string | null
+  @column()
+  declare database: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare memoryMb: number | null
+  @column()
+  declare name: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare port: number
+  @column()
+  declare secrets: string
+  @column()
+  declare serverId: string
+  @column()
+  declare slug: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare username: string | null
+  @column()
+  declare version: string
+}
+
+export class AgentPolicySchema extends BaseModel {
+  static $columns = ['autoRunMaxRisk', 'dailyLimit', 'operations', 'updatedAt', 'userId'] as const
+  $columns = AgentPolicySchema.$columns
+  @column()
+  declare autoRunMaxRisk: string
+  @column()
+  declare dailyLimit: number | null
+  @column()
+  declare operations: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare userId: number
+}
+
+export class AlertChannelSchema extends BaseModel {
+  static $columns = ['createdAt', 'enabled', 'id', 'kind', 'lastError', 'lastSentAt', 'name', 'secret', 'target', 'updatedAt'] as const
+  $columns = AlertChannelSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastSentAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare secret: string | null
+  @column()
+  declare target: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AlertEventSchema extends BaseModel {
+  static $columns = ['at', 'delivered', 'error', 'event', 'id', 'message', 'ruleId', 'state', 'subject'] as const
+  $columns = AlertEventSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare delivered: boolean
+  @column()
+  declare error: string | null
+  @column()
+  declare event: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare message: string
+  @column()
+  declare ruleId: string | null
+  @column()
+  declare state: string
+  @column()
+  declare subject: string
+}
+
+export class AlertRuleSchema extends BaseModel {
+  static $columns = ['channelId', 'createdAt', 'enabled', 'event', 'id', 'name', 'serverId', 'threshold', 'updatedAt'] as const
+  $columns = AlertRuleSchema.$columns
+  @column()
+  declare channelId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column()
+  declare event: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare serverId: string | null
+  @column()
+  declare threshold: number | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class AlertStateSchema extends BaseModel {
+  static $columns = ['changedAt', 'firing', 'id', 'ruleId', 'subject'] as const
+  $columns = AlertStateSchema.$columns
+  @column.dateTime()
+  declare changedAt: DateTime
+  @column()
+  declare firing: boolean
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare ruleId: string
+  @column()
+  declare subject: string
+}
+
 export class AuditEventSchema extends BaseModel {
   static $columns = ['action', 'actorId', 'actorKind', 'actorName', 'at', 'hash', 'id', 'ip', 'meta', 'outcome', 'prevHash', 'target', 'via'] as const
   $columns = AuditEventSchema.$columns
@@ -63,13 +224,439 @@ export class AuthAccessTokenSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class BackupScheduleSchema extends BaseModel {
+  static $columns = ['addonId', 'createdAt', 'createdById', 'enabled', 'id', 'keep', 'lastOperationId', 'lastRunAt', 'schedule', 'targetId', 'updatedAt'] as const
+  $columns = BackupScheduleSchema.$columns
+  @column()
+  declare addonId: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare keep: number
+  @column()
+  declare lastOperationId: string | null
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare schedule: string
+  @column()
+  declare targetId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class BackupTargetSchema extends BaseModel {
+  static $columns = ['accessKey', 'bucket', 'createdAt', 'createdById', 'encryptionKey', 'endpoint', 'id', 'kind', 'lastError', 'lastTestedAt', 'name', 'prefix', 'region', 'secret', 'updatedAt'] as const
+  $columns = BackupTargetSchema.$columns
+  @column()
+  declare accessKey: string | null
+  @column()
+  declare bucket: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare encryptionKey: string
+  @column()
+  declare endpoint: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare kind: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastTestedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare prefix: string
+  @column()
+  declare region: string | null
+  @column()
+  declare secret: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class BackupSchema extends BaseModel {
+  static $columns = ['addonId', 'addonKind', 'addonName', 'createdAt', 'dumpBytes', 'error', 'finishedAt', 'id', 'object', 'operationId', 'scheduleId', 'serverId', 'sha256', 'sizeBytes', 'status', 'targetId', 'trigger'] as const
+  $columns = BackupSchema.$columns
+  @column()
+  declare addonId: string | null
+  @column()
+  declare addonKind: string
+  @column()
+  declare addonName: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dumpBytes: bigint | number | null
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare object: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare scheduleId: string | null
+  @column()
+  declare serverId: string | null
+  @column({ columnName: 'sha256' })
+  declare sha256: string | null
+  @column()
+  declare sizeBytes: bigint | number | null
+  @column()
+  declare status: string
+  @column()
+  declare targetId: string
+  @column()
+  declare trigger: string
+}
+
+export class BuildSchema extends BaseModel {
+  static $columns = ['branch', 'commitMessage', 'commitSha', 'createdAt', 'error', 'finishedAt', 'framework', 'id', 'image', 'inventory', 'number', 'operationId', 'projectId', 'scan', 'scannedAt', 'startedAt', 'status', 'trigger', 'triggeredById', 'updatedAt'] as const
+  $columns = BuildSchema.$columns
+  @column()
+  declare branch: string
+  @column()
+  declare commitMessage: string | null
+  @column()
+  declare commitSha: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare framework: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare image: string | null
+  @column()
+  declare inventory: string | null
+  @column()
+  declare number: number
+  @column()
+  declare operationId: string | null
+  @column()
+  declare projectId: string
+  @column()
+  declare scan: string | null
+  @column.dateTime()
+  declare scannedAt: DateTime | null
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column()
+  declare trigger: string
+  @column()
+  declare triggeredById: number | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CopilotConversationSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'title', 'updatedAt', 'userId'] as const
+  $columns = CopilotConversationSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare title: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
+export class CopilotMessageSchema extends BaseModel {
+  static $columns = ['content', 'conversationId', 'createdAt', 'id', 'inputTokens', 'outputTokens', 'provider', 'raw', 'role'] as const
+  $columns = CopilotMessageSchema.$columns
+  @column()
+  declare content: string
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare inputTokens: number | null
+  @column()
+  declare outputTokens: number | null
+  @column()
+  declare provider: string | null
+  @column()
+  declare raw: string | null
+  @column()
+  declare role: string
+}
+
+export class CopilotPlanSchema extends BaseModel {
+  static $columns = ['changes', 'conversationId', 'createdAt', 'decidedAt', 'id', 'input', 'operation', 'operationId', 'status', 'summary', 'userId'] as const
+  $columns = CopilotPlanSchema.$columns
+  @column()
+  declare changes: string | null
+  @column()
+  declare conversationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare decidedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare input: string
+  @column()
+  declare operation: string
+  @column()
+  declare operationId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare summary: string
+  @column()
+  declare userId: number
+}
+
+export class CpanelImportSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'expiresAt', 'fileName', 'id', 'serverId', 'sha256', 'size', 'status', 'summary', 'updatedAt'] as const
+  $columns = CpanelImportSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare fileName: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare serverId: string | null
+  @column({ columnName: 'sha256' })
+  declare sha256: string
+  @column()
+  declare size: bigint | number
+  @column()
+  declare status: string
+  @column()
+  declare summary: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CronJobSchema extends BaseModel {
+  static $columns = ['command', 'createdAt', 'enabled', 'id', 'lastOperationId', 'lastRunAt', 'lastStatus', 'name', 'projectId', 'schedule', 'timeoutSeconds', 'updatedAt'] as const
+  $columns = CronJobSchema.$columns
+  @column()
+  declare command: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare lastOperationId: string | null
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare lastStatus: string | null
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string
+  @column()
+  declare schedule: string
+  @column()
+  declare timeoutSeconds: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CustomerSchema extends BaseModel {
+  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'resellerId', 'status', 'suspendReason', 'suspendedAt', 'suspendedWithReseller', 'updatedAt'] as const
+  $columns = CustomerSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string | null
+  @column()
+  declare externalRef: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare packageId: string
+  @column()
+  declare resellerId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare suspendReason: string | null
+  @column.dateTime()
+  declare suspendedAt: DateTime | null
+  @column()
+  declare suspendedWithReseller: boolean
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class DeploymentSchema extends BaseModel {
+  static $columns = ['branch', 'buildId', 'container', 'createdAt', 'createdById', 'environment', 'error', 'finishedAt', 'hostname', 'id', 'number', 'operationId', 'port', 'projectId', 'replicas', 'serverId', 'sleepingAt', 'startedAt', 'status', 'updatedAt', 'wakeRequestedAt', 'wokenAt', 'workers'] as const
+  $columns = DeploymentSchema.$columns
+  @column()
+  declare branch: string
+  @column()
+  declare buildId: string
+  @column()
+  declare container: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare environment: string
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column()
+  declare hostname: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare number: number
+  @column()
+  declare operationId: string | null
+  @column()
+  declare port: number
+  @column()
+  declare projectId: string
+  @column()
+  declare replicas: string | null
+  @column()
+  declare serverId: string
+  @column.dateTime()
+  declare sleepingAt: DateTime | null
+  @column.dateTime()
+  declare startedAt: DateTime | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare wakeRequestedAt: DateTime | null
+  @column.dateTime()
+  declare wokenAt: DateTime | null
+  @column()
+  declare workers: string | null
+}
+
+export class DomainClaimSchema extends BaseModel {
+  static $columns = ['checkedAt', 'createdAt', 'hostname', 'id', 'lastError', 'resellerId', 'token', 'updatedAt', 'verifiedAt'] as const
+  $columns = DomainClaimSchema.$columns
+  @column.dateTime()
+  declare checkedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare resellerId: string
+  @column()
+  declare token: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column.dateTime()
+  declare verifiedAt: DateTime | null
+}
+
+export class DomainSchema extends BaseModel {
+  static $columns = ['appliedAt', 'createdAt', 'createdById', 'dns', 'hostname', 'id', 'lastError', 'projectId', 'protection', 'serverId', 'status', 'tls', 'updatedAt', 'upstream'] as const
+  $columns = DomainSchema.$columns
+  @column.dateTime()
+  declare appliedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare dns: string | null
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare projectId: string | null
+  @column()
+  declare protection: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: string
+  @column()
+  declare tls: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare upstream: string
+}
+
+export class EnvVarSchema extends BaseModel {
+  static $columns = ['createdAt', 'environment', 'id', 'key', 'projectId', 'updatedAt', 'value'] as const
+  $columns = EnvVarSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare environment: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare key: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare value: string
+}
+
 export class InviteSchema extends BaseModel {
-  static $columns = ['acceptedAt', 'createdAt', 'email', 'expiresAt', 'id', 'invitedById', 'role', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['acceptedAt', 'createdAt', 'customerId', 'email', 'expiresAt', 'id', 'invitedById', 'resellerId', 'role', 'tokenHash', 'updatedAt'] as const
   $columns = InviteSchema.$columns
   @column.dateTime()
   declare acceptedAt: DateTime | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare customerId: string | null
   @column()
   declare email: string
   @column.dateTime()
@@ -79,11 +666,84 @@ export class InviteSchema extends BaseModel {
   @column()
   declare invitedById: number | null
   @column()
+  declare resellerId: string | null
+  @column()
   declare role: string
   @column()
   declare tokenHash: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class LoginLinkSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'expiresAt', 'id', 'tokenHash', 'usedAt', 'userId'] as const
+  $columns = LoginLinkSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare tokenHash: string
+  @column.dateTime()
+  declare usedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
+export class McpServerSchema extends BaseModel {
+  static $columns = ['approved', 'createdAt', 'createdById', 'enabled', 'id', 'lastError', 'lastSyncedAt', 'name', 'serverName', 'token', 'tools', 'updatedAt', 'url'] as const
+  $columns = McpServerSchema.$columns
+  @column()
+  declare approved: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastSyncedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare serverName: string | null
+  @column()
+  declare token: string | null
+  @column()
+  declare tools: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+}
+
+export class MetricSampleSchema extends BaseModel {
+  static $columns = ['at', 'containers', 'cpu', 'diskPct', 'id', 'load1', 'memPct', 'serverId'] as const
+  $columns = MetricSampleSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare containers: string | null
+  @column()
+  declare cpu: number | null
+  @column()
+  declare diskPct: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column({ columnName: 'load1' })
+  declare load1: number | null
+  @column()
+  declare memPct: number | null
+  @column()
+  declare serverId: string
 }
 
 export class OperationSchema extends BaseModel {
@@ -141,8 +801,388 @@ export class OperationSchema extends BaseModel {
   declare via: string
 }
 
+export class PackageSchema extends BaseModel {
+  static $columns = ['copyCpus', 'copyMemoryMb', 'createdAt', 'description', 'id', 'maxAddons', 'maxCopies', 'maxCpus', 'maxMemoryMb', 'maxPreviews', 'maxProjects', 'name', 'resellerId', 'updatedAt'] as const
+  $columns = PackageSchema.$columns
+  @column()
+  declare copyCpus: number
+  @column()
+  declare copyMemoryMb: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare maxAddons: number | null
+  @column()
+  declare maxCopies: number | null
+  @column()
+  declare maxCpus: number | null
+  @column()
+  declare maxMemoryMb: number | null
+  @column()
+  declare maxPreviews: number | null
+  @column()
+  declare maxProjects: number | null
+  @column()
+  declare name: string
+  @column()
+  declare resellerId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class PanelLeaseSchema extends BaseModel {
+  static $columns = ['expiresAt', 'holder', 'name'] as const
+  $columns = PanelLeaseSchema.$columns
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare holder: string
+  @column({ isPrimary: true })
+  declare name: string
+}
+
+export class PluginSchema extends BaseModel {
+  static $columns = ['agentUserId', 'createdAt', 'createdById', 'enabled', 'id', 'lastCalledAt', 'lastError', 'manifest', 'manifestHash', 'name', 'pendingManifest', 'privateOk', 'secret', 'slug', 'updatedAt', 'url', 'version'] as const
+  $columns = PluginSchema.$columns
+  @column()
+  declare agentUserId: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastCalledAt: DateTime | null
+  @column()
+  declare lastError: string | null
+  @column()
+  declare manifest: string
+  @column()
+  declare manifestHash: string
+  @column()
+  declare name: string
+  @column()
+  declare pendingManifest: string | null
+  @column()
+  declare privateOk: boolean
+  @column()
+  declare secret: string
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+  @column()
+  declare version: string
+}
+
+export class ProcessSchema extends BaseModel {
+  static $columns = ['command', 'createdAt', 'id', 'name', 'projectId', 'updatedAt'] as const
+  $columns = ProcessSchema.$columns
+  @column()
+  declare command: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class ProjectSchema extends BaseModel {
+  static $columns = ['app', 'autoDeploy', 'branch', 'containerPort', 'cpus', 'createdAt', 'createdById', 'customerId', 'gitToken', 'healthPath', 'id', 'memoryMb', 'name', 'nodes', 'previewDomain', 'productionDomain', 'replicas', 'repoUrl', 'rootDir', 'runtime', 'serverId', 'sleepAfterMinutes', 'slug', 'updatedAt', 'webhookSecret'] as const
+  $columns = ProjectSchema.$columns
+  @column()
+  declare app: string | null
+  @column()
+  declare autoDeploy: boolean
+  @column()
+  declare branch: string
+  @column()
+  declare containerPort: number | null
+  @column()
+  declare cpus: number | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare customerId: string | null
+  @column()
+  declare gitToken: string | null
+  @column()
+  declare healthPath: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare memoryMb: number | null
+  @column()
+  declare name: string
+  @column()
+  declare nodes: string | null
+  @column()
+  declare previewDomain: string | null
+  @column()
+  declare productionDomain: string | null
+  @column()
+  declare replicas: number
+  @column()
+  declare repoUrl: string
+  @column()
+  declare rootDir: string
+  @column()
+  declare runtime: string
+  @column()
+  declare serverId: string
+  @column()
+  declare sleepAfterMinutes: number | null
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare webhookSecret: string
+}
+
+export class RateLimitSchema extends BaseModel {
+  static $columns = ['expire', 'key', 'points'] as const
+  $columns = RateLimitSchema.$columns
+  @column()
+  declare expire: bigint | number | null
+  @column({ isPrimary: true })
+  declare key: string
+  @column()
+  declare points: number
+}
+
+export class RequestSampleSchema extends BaseModel {
+  static $columns = ['at', 'bytes', 'durationMs', 'host', 'id', 'method', 'network', 'path', 'projectId', 'serverId', 'status', 'userAgent'] as const
+  $columns = RequestSampleSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare bytes: bigint | number
+  @column()
+  declare durationMs: number
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare method: string
+  @column()
+  declare network: string | null
+  @column()
+  declare path: string
+  @column()
+  declare projectId: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: number
+  @column()
+  declare userAgent: string | null
+}
+
+export class RequestStatSchema extends BaseModel {
+  static $columns = ['at', 'bytes', 'host', 'id', 'maxMs', 'pageviews', 'projectId', 'requests', 's2Xx', 's3Xx', 's4Xx', 's5Xx', 'serverId', 'totalMs', 'visitors'] as const
+  $columns = RequestStatSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare bytes: bigint | number
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare maxMs: number
+  @column()
+  declare pageviews: number
+  @column()
+  declare projectId: string | null
+  @column()
+  declare requests: number
+  @column({ columnName: 's2xx' })
+  declare s2Xx: number
+  @column({ columnName: 's3xx' })
+  declare s3Xx: number
+  @column({ columnName: 's4xx' })
+  declare s4Xx: number
+  @column({ columnName: 's5xx' })
+  declare s5Xx: number
+  @column()
+  declare serverId: string
+  @column()
+  declare totalMs: bigint | number
+  @column()
+  declare visitors: number
+}
+
+export class RequestTopSchema extends BaseModel {
+  static $columns = ['count', 'day', 'host', 'id', 'kind', 'projectId', 'value'] as const
+  $columns = RequestTopSchema.$columns
+  @column()
+  declare count: number
+  @column()
+  declare day: string
+  @column()
+  declare host: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare kind: string
+  @column()
+  declare projectId: string | null
+  @column()
+  declare value: string
+}
+
+export class ResellerServerSchema extends BaseModel {
+  static $columns = ['resellerId', 'serverId'] as const
+  $columns = ResellerServerSchema.$columns
+  @column({ isPrimary: true })
+  declare resellerId: string
+  @column()
+  declare serverId: string
+}
+
+export class ResellerSchema extends BaseModel {
+  static $columns = ['brandColor', 'brandLogo', 'brandLogoType', 'brandName', 'createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'status', 'supportEmail', 'supportUrl', 'suspendReason', 'suspendedAt', 'updatedAt'] as const
+  $columns = ResellerSchema.$columns
+  @column()
+  declare brandColor: string | null
+  @column()
+  declare brandLogo: string | null
+  @column()
+  declare brandLogoType: string | null
+  @column()
+  declare brandName: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare email: string | null
+  @column()
+  declare externalRef: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare packageId: string | null
+  @column()
+  declare status: string
+  @column()
+  declare supportEmail: string | null
+  @column()
+  declare supportUrl: string | null
+  @column()
+  declare suspendReason: string | null
+  @column.dateTime()
+  declare suspendedAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class RunbookRunSchema extends BaseModel {
+  static $columns = ['context', 'error', 'finishedAt', 'id', 'operationIds', 'runbookId', 'startedAt', 'status', 'step', 'trigger'] as const
+  $columns = RunbookRunSchema.$columns
+  @column()
+  declare context: string | null
+  @column()
+  declare error: string | null
+  @column.dateTime()
+  declare finishedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare operationIds: string
+  @column()
+  declare runbookId: string
+  @column.dateTime()
+  declare startedAt: DateTime
+  @column()
+  declare status: string
+  @column()
+  declare step: number
+  @column()
+  declare trigger: string
+}
+
+export class RunbookSchema extends BaseModel {
+  static $columns = ['alertRuleId', 'cooldownMinutes', 'createdAt', 'createdById', 'description', 'enabled', 'id', 'lastRunAt', 'name', 'runAsId', 'schedule', 'steps', 'trigger', 'updatedAt'] as const
+  $columns = RunbookSchema.$columns
+  @column()
+  declare alertRuleId: string | null
+  @column()
+  declare cooldownMinutes: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare description: string | null
+  @column()
+  declare enabled: boolean
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastRunAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare runAsId: number
+  @column()
+  declare schedule: string | null
+  @column()
+  declare steps: string
+  @column()
+  declare trigger: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class SecretSchema extends BaseModel {
+  static $columns = ['createdAt', 'description', 'id', 'lastUsedAt', 'name', 'projectId', 'updatedAt', 'updatedById', 'value', 'version'] as const
+  $columns = SecretSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare projectId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare updatedById: number | null
+  @column()
+  declare value: string
+  @column()
+  declare version: number
+}
+
 export class ServerJobSchema extends BaseModel {
-  static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
+  static $columns = ['args', 'createdAt', 'error', 'expiresAt', 'finishedAt', 'id', 'kind', 'log', 'operationId', 'result', 'sentAt', 'serverId', 'status'] as const
   $columns = ServerJobSchema.$columns
   @column()
   declare args: string
@@ -159,6 +1199,8 @@ export class ServerJobSchema extends BaseModel {
   @column()
   declare kind: string
   @column()
+  declare log: string | null
+  @column()
   declare operationId: string | null
   @column()
   declare result: string | null
@@ -170,9 +1212,34 @@ export class ServerJobSchema extends BaseModel {
   declare status: string
 }
 
+export class ServerSecuritySchema extends BaseModel {
+  static $columns = ['findings', 'firewallAppliedAt', 'firewallRules', 'report', 'scannedAt', 'score', 'serverId', 'updatedAt'] as const
+  $columns = ServerSecuritySchema.$columns
+  @column()
+  declare findings: string
+  @column.dateTime()
+  declare firewallAppliedAt: DateTime | null
+  @column()
+  declare firewallRules: string
+  @column()
+  declare report: string | null
+  @column.dateTime()
+  declare scannedAt: DateTime | null
+  @column()
+  declare score: number | null
+  @column({ isPrimary: true })
+  declare serverId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class ServerSchema extends BaseModel {
-  static $columns = ['agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
+  static $columns = ['agentCertExpiresAt', 'agentCertPin', 'agentVersion', 'arch', 'createdAt', 'createdById', 'disabledAt', 'enrollCodeHash', 'enrollExpiresAt', 'enrolledAt', 'facts', 'hostname', 'id', 'kernel', 'lastSeenAt', 'meshEndpoint', 'meshIp', 'meshJoinedAt', 'meshPort', 'meshPublicKey', 'metrics', 'name', 'os', 'remoteIp', 'tokenHash', 'updatedAt'] as const
   $columns = ServerSchema.$columns
+  @column.dateTime()
+  declare agentCertExpiresAt: DateTime | null
+  @column()
+  declare agentCertPin: string | null
   @column()
   declare agentVersion: string | null
   @column()
@@ -200,6 +1267,16 @@ export class ServerSchema extends BaseModel {
   @column.dateTime()
   declare lastSeenAt: DateTime | null
   @column()
+  declare meshEndpoint: string | null
+  @column()
+  declare meshIp: string | null
+  @column.dateTime()
+  declare meshJoinedAt: DateTime | null
+  @column()
+  declare meshPort: number | null
+  @column()
+  declare meshPublicKey: string | null
+  @column()
   declare metrics: string | null
   @column()
   declare name: string
@@ -224,11 +1301,67 @@ export class SettingSchema extends BaseModel {
   declare value: string
 }
 
+export class UptimeCheckSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdById', 'enabled', 'failures', 'id', 'intervalSeconds', 'lastChangeAt', 'lastCheckedAt', 'lastError', 'lastLatencyMs', 'lastStatusCode', 'name', 'status', 'updatedAt', 'url'] as const
+  $columns = UptimeCheckSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdById: number | null
+  @column()
+  declare enabled: boolean
+  @column()
+  declare failures: number
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare intervalSeconds: number
+  @column.dateTime()
+  declare lastChangeAt: DateTime | null
+  @column.dateTime()
+  declare lastCheckedAt: DateTime | null
+  @column()
+  declare lastError: string | null
+  @column()
+  declare lastLatencyMs: number | null
+  @column()
+  declare lastStatusCode: number | null
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare url: string
+}
+
+export class UptimeResultSchema extends BaseModel {
+  static $columns = ['at', 'checkId', 'error', 'id', 'latencyMs', 'ok', 'statusCode'] as const
+  $columns = UptimeResultSchema.$columns
+  @column.dateTime()
+  declare at: DateTime
+  @column()
+  declare checkId: string
+  @column()
+  declare error: string | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare latencyMs: number | null
+  @column()
+  declare ok: boolean
+  @column()
+  declare statusCode: number | null
+}
+
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'role', 'updatedAt'] as const
+  static $columns = ['createdAt', 'customerId', 'description', 'disabledAt', 'email', 'fullName', 'id', 'kind', 'lastLoginAt', 'mfaEnabledAt', 'mfaLastStep', 'mfaRecoveryCodes', 'mfaSecret', 'password', 'resellerId', 'role', 'ssoSubject', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare customerId: string | null
   @column()
   declare description: string | null
   @column.dateTime()
@@ -254,7 +1387,11 @@ export class UserSchema extends BaseModel {
   @column({ serializeAs: null })
   declare password: string
   @column()
+  declare resellerId: string | null
+  @column()
   declare role: string
+  @column()
+  declare ssoSubject: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

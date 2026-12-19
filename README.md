@@ -24,7 +24,22 @@ operate it all through MCP under the same permissions and audit trail as people.
 | `packages/ui` | `@rootadmin/ui`: Vue components over the CodeROG Admin Framework |
 | `agent` | `rootadmin-agent`: Go, standard library only, outbound connections only |
 | `plugins` | Plugin contract and first-party plugins (later modules) |
+| `terraform-provider` | Terraform and OpenTofu provider (own Go module, HashiCorp plugin framework) |
 | `docs/adr` | Architecture decision records |
+
+## Install on a server
+
+On a fresh Debian 12/13 or Ubuntu 22.04/24.04 server whose domain already points at it:
+
+```sh
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
+  | sudo sh -s -- --domain panel.example.com --email you@example.com
+```
+
+It installs the panel, Caddy (automatic HTTPS) and the agent as systemd services, then prints a
+one-time setup link for the owner account. Docker is optional: add `--with-docker`, or install
+it later from the server's page. Update with `sudo rootadmin-update`
+(add `--channel beta` for beta releases). See [docs/install.md](docs/install.md).
 
 ## Run it locally
 
@@ -45,6 +60,11 @@ npm run typecheck      # panel + ui
 npm run lint
 npm run agent:test     # go vet + go test
 ```
+
+## API, MCP and CLI
+
+RootAdmin has a REST API, an MCP server at `/mcp` for AI clients, and a zero-dependency
+`rootadmin` CLI. See [docs/api.md](docs/api.md).
 
 ## Roadmap
 

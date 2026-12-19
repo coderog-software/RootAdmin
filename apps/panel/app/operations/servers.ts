@@ -81,3 +81,21 @@ defineOperation({
       75_000
     ),
 })
+
+defineOperation({
+  name: 'server.docker.install',
+  version: 1,
+  title: 'Install Docker',
+  description:
+    "Installs Docker (the system's docker.io package) on a server that runs without it, and turns on container work there: builds, container apps and databases. Docker is optional in RootAdmin and off by default. The agent must have docker.manage in agent.json (the installer sets it), and restarts itself afterwards.",
+  scope: 'servers:write',
+  minRole: 'admin',
+  risk: 'high',
+  input: vine.create({ serverId: vine.string().uuid() }),
+  fields: [serverField],
+  idempotent: true,
+  maxAttempts: 1,
+  timeoutMs: 16 * 60_000,
+  run: (input: { serverId: string }, ctx) =>
+    runOnServer(input.serverId, 'docker.install', {}, ctx.operationId, 15 * 60_000),
+})
