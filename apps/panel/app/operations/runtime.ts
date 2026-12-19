@@ -10,7 +10,7 @@ import { splitCommand, validCron } from '#services/cron'
 import { NETWORK, assertNotApp, envFor, limitsFor } from '#services/deploys'
 import { runOnServer } from '#services/server_jobs'
 import { emit } from '#services/alerts'
-import { assertActive, assertRoom, oneMore } from '#services/customer_limits'
+import { assertActive, assertRoom, oneMore, tenantArg } from '#services/customer_limits'
 
 /** Worker processes and cron jobs (M9). */
 
@@ -240,6 +240,7 @@ defineOperation({
           limits: limitsFor(project),
           network: NETWORK,
           timeoutSeconds: job.timeoutSeconds,
+          ...(await tenantArg(project.customerId)),
         },
         ctx.operationId,
         (job.timeoutSeconds + 60) * 1000

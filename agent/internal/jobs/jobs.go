@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/coderog-software/rootadmin/agent/internal/tenant"
 	"io"
 	"os/exec"
 	"path/filepath"
@@ -44,8 +45,10 @@ type Exec func(ctx context.Context, name string, args ...string) (output string,
 // Runner executes jobs.
 type Runner struct {
 	Config *config.Config
-	Exec   Exec
-	Now    func() time.Time
+	// Tenants writes customers' systemd slices (M19).
+	Tenants *tenant.Manager
+	Exec    Exec
+	Now     func() time.Time
 	// Roots verifies served certificates; nil means the system pool.
 	Roots *x509.CertPool
 	// Builder runs build.run jobs (one at a time).
@@ -128,6 +131,7 @@ func NewRunner(cfg *config.Config) *Runner {
 		Config:  cfg,
 		Exec:    systemExec,
 		Now:     time.Now,
+		Tenants: &tenant.Manager{Exec: tenant.Exec(systemExec)},
 		Builder: &build.Builder{WorkDir: cfg.BuildDir(), Run: build.SystemStream},
 		Containers: &container.Manager{
 			Exec:        container.Exec(systemExec),
@@ -244,6 +248,11 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
+		slice, err := r.slice(ctx, a.Tenant)
+		if err != nil {
+			return nil, err
+		}
+		a.Slice = slice
 		useNative, err := r.buildEngine(a.Engine)
 		if err != nil {
 			return nil, err
@@ -274,6 +283,11 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
+		slice, err := r.slice(ctx, a.Tenant)
+		if err != nil {
+			return nil, err
+		}
+		a.Slice = slice
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
 				return nil, errNativeOff
@@ -309,6 +323,11 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
+		slice, err := r.slice(ctx, a.Tenant)
+		if err != nil {
+			return nil, err
+		}
+		a.Slice = slice
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
 				return nil, errNativeOff
@@ -383,6 +402,11 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
+		slice, err := r.slice(ctx, a.Tenant)
+		if err != nil {
+			return nil, err
+		}
+		a.Slice = slice
 		log := r.openLog(j.ID)
 		defer log.Close()
 		// The first run may pull a large image.
@@ -665,4 +689,16 @@ func withLocalRoutes(routes []edge.Route, local []config.LocalRoute) []edge.Rout
 		out = append(out, edge.Route{Host: l.Host, Upstream: l.Upstream})
 	}
 	return out
+}
+
+// slice makes sure a customer's slice exists and returns its name; "" when
+// the job is not a customer's.
+func (r *Runner) slice(ctx context.Context, t *tenant.Tenant) (string, error) {
+	if t == nil {
+		return "", nil
+	}
+	if r.Tenants == nil {
+		r.Tenants = &tenant.Manager{Exec: tenant.Exec(r.Exec)}
+	}
+	return r.Tenants.Ensure(ctx, t)
 }

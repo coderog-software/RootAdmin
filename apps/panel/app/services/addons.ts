@@ -3,6 +3,7 @@ import Addon, { type AddonSecrets } from '#models/addon'
 import AddonLink from '#models/addon_link'
 import { slugify } from '#services/builds'
 import { runOnServer } from '#services/server_jobs'
+import { tenantArg } from '#services/customer_limits'
 
 /**
  * Add-ons (M10): managed databases, caches and S3-compatible storage that
@@ -148,6 +149,7 @@ export async function provision(addon: Addon, operationId: string, recreate: boo
         rpcSecret: s.rpcSecret ?? '',
         limits: { memoryMb: addon.memoryMb ?? 0, cpus: 0 },
         recreate,
+        ...(await tenantArg(addon.customerId)),
       },
       operationId,
       ADDON_TIMEOUT_MS

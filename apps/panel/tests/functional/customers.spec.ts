@@ -285,6 +285,10 @@ test.group('Hosting customers (M17)', (group) => {
       ['container.run', 'container.run', 'edge.apply']
     )
     assert.equal(deployed.operation.status, 'succeeded')
+    // The customer's copies and workers share one slice capped by the package (M19).
+    const tenant = { id: customerId.replaceAll('-', '').slice(0, 16), memoryMb: 1024, cpus: 0 }
+    assert.deepEqual(deployed.jobs[0].args.tenant, tenant)
+    assert.deepEqual(deployed.jobs[1].args.tenant, tenant)
 
     const suspended = await run(
       'customer.suspend',

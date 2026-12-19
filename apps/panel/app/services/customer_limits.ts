@@ -215,3 +215,28 @@ export async function startingLimits(customerId: string) {
   const pkg = await Package.findOrFail(customer.packageId)
   return { memoryMb: pkg.copyMemoryMb, cpus: Number(pkg.copyCpus) }
 }
+
+/**
+ * What the agent needs to keep a customer's processes in one systemd slice
+ * (M19): the customer's id (16 hex characters) and the package's totals.
+ * Undefined for projects and add-ons that belong to no customer.
+ */
+export type Tenant = { id: string; memoryMb: number; cpus: number }
+
+export async function tenantFor(customerId: string | null): Promise<Tenant | undefined> {
+  if (!customerId) return undefined
+  const customer = await Customer.find(customerId)
+  if (!customer) return undefined
+  const pkg = await Package.find(customer.packageId)
+  return {
+    id: customer.id.replaceAll('-', '').toLowerCase().slice(0, 16),
+    memoryMb: num(pkg?.maxMemoryMb) ?? 0,
+    cpus: num(pkg?.maxCpus) ?? 0,
+  }
+}
+
+/** Spread into an agent job's arguments: `{ tenant }` for a customer, else nothing. */
+export async function tenantArg(customerId: string | null) {
+  const tenant = await tenantFor(customerId)
+  return tenant ? { tenant } : {}
+}

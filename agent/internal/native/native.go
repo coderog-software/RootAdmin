@@ -234,7 +234,7 @@ func (m *Manager) ensureProject(ctx context.Context, slug string) (string, strin
 // systemd unit: read-only system, no access to home folders, private /tmp,
 // no new privileges, capped memory and process count. Only the release and
 // the project's npm cache are writable.
-func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir string, log io.Writer, argv ...string) error {
+func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir, slice string, log io.Writer, argv ...string) error {
 	args := []string{
 		"--quiet", "--pipe", "--wait", "--collect",
 		"--uid=" + user, "--gid=" + user,
@@ -255,8 +255,11 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir st
 		"-E", "PIP_CACHE_DIR=" + filepath.Join(home, ".cache", "pip"),
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
-		"--",
 	}
+	if slice != "" {
+		args = append(args, "--slice="+slice)
+	}
+	args = append(args, "--")
 	return m.Stream(ctx, release, nil, log, "systemd-run", append(args, argv...)...)
 }
 
@@ -347,7 +350,7 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 			continue
 		}
 		fmt.Fprintf(log, "==> %s\n", strings.Join(step, " "))
-		if err := m.sandboxed(ctx, user, release, home, nodeDir, log, step...); err != nil {
+		if err := m.sandboxed(ctx, user, release, home, nodeDir, a.Slice, log, step...); err != nil {
 			return nil, fmt.Errorf("%s failed: %w", strings.Join(step, " "), err)
 		}
 	}
@@ -630,6 +633,9 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 		w(fmt.Sprintf("CPUQuota=%d%%", int(a.Limits.CPUs*100)))
 	}
 	w("TasksMax=512")
+	if a.Slice != "" {
+		w("Slice=" + a.Slice)
+	}
 	for _, h := range hardening {
 		w(h)
 	}
