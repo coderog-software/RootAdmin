@@ -120,6 +120,11 @@ export type ScannedRoutes = {
     'api.operations.store': { paramsTuple?: []; params?: {} }
     'api.servers.index': { paramsTuple?: []; params?: {} }
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.projects.index': { paramsTuple?: []; params?: {} }
+    'api.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.addons.index': { paramsTuple?: []; params?: {} }
+    'api.addons.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.domains.show': { paramsTuple: [ParamValue]; params: {'hostname': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'api.billing.login_links': { paramsTuple?: []; params?: {} }
@@ -207,6 +212,11 @@ export type ScannedRoutes = {
     'api.operations.index': { paramsTuple?: []; params?: {} }
     'api.servers.index': { paramsTuple?: []; params?: {} }
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.projects.index': { paramsTuple?: []; params?: {} }
+    'api.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.addons.index': { paramsTuple?: []; params?: {} }
+    'api.addons.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.domains.show': { paramsTuple: [ParamValue]; params: {'hostname': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -282,6 +292,11 @@ export type ScannedRoutes = {
     'api.operations.index': { paramsTuple?: []; params?: {} }
     'api.servers.index': { paramsTuple?: []; params?: {} }
     'api.servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.projects.index': { paramsTuple?: []; params?: {} }
+    'api.projects.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.addons.index': { paramsTuple?: []; params?: {} }
+    'api.addons.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'api.domains.show': { paramsTuple: [ParamValue]; params: {'hostname': ParamValue} }
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

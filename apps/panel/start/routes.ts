@@ -384,6 +384,25 @@ router
           .where('id', router.matchers.uuid())
       })
       .use(middleware.scope({ scope: 'servers:read' }))
+    // Read-only views for tools such as the Terraform provider (M18).
+    router
+      .group(() => {
+        router.get('/projects', [controllers.api.Resources, 'projects']).as('api.projects.index')
+        router
+          .get('/projects/:id', [controllers.api.Resources, 'project'])
+          .as('api.projects.show')
+          .where('id', router.matchers.uuid())
+        router.get('/addons', [controllers.api.Resources, 'addons']).as('api.addons.index')
+        router
+          .get('/addons/:id', [controllers.api.Resources, 'addon'])
+          .as('api.addons.show')
+          .where('id', router.matchers.uuid())
+      })
+      .use(middleware.scope({ scope: 'projects:read' }))
+    router
+      .get('/domains/:hostname', [controllers.api.Resources, 'domain'])
+      .as('api.domains.show')
+      .use(middleware.scope({ scope: 'servers:read' }))
     router
       .get('/operations/:id', [controllers.api.Operations, 'show'])
       .as('api.operations.show')

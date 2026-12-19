@@ -11,6 +11,7 @@ export const controllers = {
     Billing: () => import('#controllers/api/billing_controller'),
     Me: () => import('#controllers/api/me_controller'),
     Operations: () => import('#controllers/api/operations_controller'),
+    Resources: () => import('#controllers/api/resources_controller'),
     Servers: () => import('#controllers/api/servers_controller'),
   },
   Approvals: () => import('#controllers/approvals_controller'),

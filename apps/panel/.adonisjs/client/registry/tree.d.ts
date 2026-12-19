@@ -217,6 +217,17 @@ export interface ApiDefinition {
       index: typeof routes['api.servers.index']
       show: typeof routes['api.servers.show']
     }
+    projects: {
+      index: typeof routes['api.projects.index']
+      show: typeof routes['api.projects.show']
+    }
+    addons: {
+      index: typeof routes['api.addons.index']
+      show: typeof routes['api.addons.show']
+    }
+    domains: {
+      show: typeof routes['api.domains.show']
+    }
     billing: {
       loginLinks: typeof routes['api.billing.login_links']
     }

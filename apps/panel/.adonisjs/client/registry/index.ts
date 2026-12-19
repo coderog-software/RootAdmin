@@ -704,6 +704,36 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"servers"],[1,"id"]],
     types: placeholder as Registry['api.servers.show']['types'],
   },
+  'api.projects.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/projects',
+    tokens: [[0,"api"],[0,"v1"],[0,"projects"]],
+    types: placeholder as Registry['api.projects.index']['types'],
+  },
+  'api.projects.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/projects/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"projects"],[1,"id"]],
+    types: placeholder as Registry['api.projects.show']['types'],
+  },
+  'api.addons.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/addons',
+    tokens: [[0,"api"],[0,"v1"],[0,"addons"]],
+    types: placeholder as Registry['api.addons.index']['types'],
+  },
+  'api.addons.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/addons/:id',
+    tokens: [[0,"api"],[0,"v1"],[0,"addons"],[1,"id"]],
+    types: placeholder as Registry['api.addons.show']['types'],
+  },
+  'api.domains.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/domains/:hostname',
+    tokens: [[0,"api"],[0,"v1"],[0,"domains"],[1,"hostname"]],
+    types: placeholder as Registry['api.domains.show']['types'],
+  },
   'api.operations.show': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/operations/:id',

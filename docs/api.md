@@ -18,6 +18,9 @@ Send `Authorization: Bearer <token>`.
 | GET | `/operations/:id` | own, or `operations:read` | |
 | POST | `/operations/:id/cancel` | requester or admin | Only while waiting |
 | GET | `/servers`, `/servers/:id` | `servers:read` | Status and latest metrics |
+| GET | `/projects`, `/projects/:id` | `projects:read` | Settings, env var names with `version` (never values), linked add-ons |
+| GET | `/addons`, `/addons/:id` | `projects:read` | Kind, version, status, host and port (never passwords) |
+| GET | `/domains/:hostname` | `servers:read` | Upstream, server and status |
 
 ## Git push webhooks (`/hooks/git/:projectId`)
 
@@ -352,3 +355,10 @@ Admins manage plugins with `plugin.install` (`{url, setupCode, privateOk?}`), `p
 `team:admin`. A plugin's operations appear as `plugin.<id>.<name>` (scope `tools:call`) in the
 catalog, the CLI and MCP. The protocol a plugin implements is in
 [packages/plugin-sdk/README.md](../packages/plugin-sdk/README.md) and ADR 0039.
+
+## Terraform provider (M18)
+
+`terraform-provider/` is a Terraform and OpenTofu provider built on the read views above and
+on operations: `rootadmin_project`, `rootadmin_env_var`, `rootadmin_addon`,
+`rootadmin_addon_link`, `rootadmin_domain` and the `rootadmin_server` data source. See
+[terraform-provider/README.md](../terraform-provider/README.md) and ADR 0040.

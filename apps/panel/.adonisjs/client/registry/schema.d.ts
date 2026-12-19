@@ -1516,6 +1516,71 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['show']>>>
     }
   }
+  'api.projects.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/projects'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+    }
+  }
+  'api.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+    }
+  }
+  'api.addons.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/addons'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+    }
+  }
+  'api.addons.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/addons/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+    }
+  }
+  'api.domains.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/domains/:hostname'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { hostname: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+    }
+  }
   'api.operations.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/operations/:id'

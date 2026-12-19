@@ -24,6 +24,7 @@ operate it all through MCP under the same permissions and audit trail as people.
 | `packages/ui` | `@rootadmin/ui`: Vue components over the CodeROG Admin Framework |
 | `agent` | `rootadmin-agent`: Go, standard library only, outbound connections only |
 | `plugins` | Plugin contract and first-party plugins (later modules) |
+| `terraform-provider` | Terraform and OpenTofu provider (own Go module, HashiCorp plugin framework) |
 | `docs/adr` | Architecture decision records |
 
 ## Run it locally

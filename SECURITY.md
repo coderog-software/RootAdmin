@@ -136,6 +136,11 @@ reports within 3 working days.
   RootAdmin only as its own AI-agent user with member-level scopes shown before install.
   Pairing uses a one-time setup code; the token and signing secret go straight to the plugin.
   A changed manifest waits for an admin, and more scopes need a fresh install. See ADR 0039.
+- Terraform provider (module M18): a separate binary; the panel gains only read views that
+  never return env values, git tokens, webhook secrets or add-on passwords. Every change is
+  an operation, so roles, policies and approvals apply. The provider refuses plain http
+  except to loopback. Terraform state holds the secrets you configure: encrypt it, or use
+  `${secret:NAME}` references. See ADR 0040.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
