@@ -131,6 +131,11 @@ reports within 3 working days.
   only from public addresses (checked at connect time, again on every redirect, at most 3),
   with a size cap; no cookies or auth are sent, errors never repeat the link, and the link is
   kept encrypted in the stored input.
+- Plugins (module M18): no plugin code runs in the panel. A plugin is an outside service
+  called with HMAC-signed requests (timestamp, path and body; replays refused) and acts on
+  RootAdmin only as its own AI-agent user with member-level scopes shown before install.
+  Pairing uses a one-time setup code; the token and signing secret go straight to the plugin.
+  A changed manifest waits for an admin, and more scopes need a fresh install. See ADR 0039.
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and
