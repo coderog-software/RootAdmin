@@ -59,6 +59,11 @@ type Manager struct {
 	SbinDir string
 	// PHPConfDir holds PHP-FPM pool files (default /etc/rootadmin/php).
 	PHPConfDir string
+	// BinDir is where workers' and cron jobs' programs are looked up
+	// (default /usr/bin).
+	BinDir string
+	// WorkerGrace is how long a worker must stay up. Default 5s.
+	WorkerGrace time.Duration
 	// NodeBase overrides where Node.js is downloaded from (a mirror).
 	NodeBase string
 	// Download fetches a URL and returns its sha256. Replaceable in tests.
@@ -537,12 +542,14 @@ func (m *Manager) Run(ctx context.Context, a container.RunArgs, rec *Record, log
 	switch {
 	case !nameRe.MatchString(a.Name):
 		return nil, fmt.Errorf("invalid name %q", a.Name)
-	case a.Worker || len(a.Command) > 0:
-		return nil, fmt.Errorf("workers and commands are %w; set the project's runtime to Docker", ErrUnsupported)
+	case len(a.Command) > 0 && !a.Worker:
+		return nil, fmt.Errorf("commands for app copies are %w", ErrUnsupported)
 	case a.App != "" || len(a.Volumes) > 0:
 		return nil, fmt.Errorf("catalogue apps need Docker on this server")
 	case a.BindIP != "":
 		return nil, fmt.Errorf("copies on other servers are %w", ErrUnsupported)
+	case a.Worker:
+		return m.runWorker(ctx, a, rec, log)
 	case a.Port < container.MinPort || a.Port > container.MaxPort:
 		return nil, fmt.Errorf("port %d is outside %d-%d", a.Port, container.MinPort, container.MaxPort)
 	}
@@ -595,8 +602,13 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 	w("Group=" + rec.User)
 	w("WorkingDirectory=" + rec.Release)
 	w("EnvironmentFile=" + envFile)
-	w("ExecStart=" + strings.Join(start, " "))
-	w("Restart=on-failure")
+	w("ExecStart=" + execLine(start))
+	if a.Worker {
+		// Queue workers exit on purpose (max jobs, max time) and restart.
+		w("Restart=always")
+	} else {
+		w("Restart=on-failure")
+	}
 	w("RestartSec=2")
 	if a.Limits.MemoryMB > 0 {
 		w(fmt.Sprintf("MemoryMax=%dM", a.Limits.MemoryMB))
@@ -605,25 +617,10 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 		w(fmt.Sprintf("CPUQuota=%d%%", int(a.Limits.CPUs*100)))
 	}
 	w("TasksMax=512")
-	w("NoNewPrivileges=yes")
-	w("CapabilityBoundingSet=")
-	w("ProtectSystem=strict")
-	w("ProtectHome=yes")
-	w("PrivateTmp=yes")
-	w("PrivateDevices=yes")
-	w("ProtectKernelTunables=yes")
-	w("ProtectKernelModules=yes")
-	w("ProtectKernelLogs=yes")
-	w("ProtectControlGroups=yes")
-	w("ProtectClock=yes")
-	w("ProtectHostname=yes")
-	w("RestrictSUIDSGID=yes")
-	w("RestrictNamespaces=yes")
-	w("RestrictRealtime=yes")
-	w("LockPersonality=yes")
-	w("RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX")
+	for _, h := range hardening {
+		w(h)
+	}
 	w("ReadWritePaths=" + strings.Join(svc.writable, " "))
-	w("UMask=0077")
 	w("")
 	w("[Install]")
 	w("WantedBy=multi-user.target")
@@ -689,7 +686,11 @@ func (m *Manager) startService(ctx context.Context, a container.RunArgs, rec *Re
 	if err := m.run(ctx, "systemctl", "daemon-reload"); err != nil {
 		return fail(err)
 	}
-	fmt.Fprintf(log, "==> Starting %s as %s on 127.0.0.1:%d\n", a.Name, rec.User, a.Port)
+	if a.Worker {
+		fmt.Fprintf(log, "==> Starting worker %s as %s\n", a.Name, rec.User)
+	} else {
+		fmt.Fprintf(log, "==> Starting %s as %s on 127.0.0.1:%d\n", a.Name, rec.User, a.Port)
+	}
 	if err := m.run(ctx, "systemctl", "enable", "--now", a.Name+".service"); err != nil {
 		return fail(err)
 	}
@@ -719,6 +720,17 @@ func writeEnv(path string, env map[string]string) error {
 }
 
 func (m *Manager) waitHealthy(ctx context.Context, a container.RunArgs) error {
+	if a.Worker {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(m.workerGrace()):
+		}
+		if _, code, _ := m.Exec(ctx, "systemctl", "is-active", "--quiet", a.Name+".service"); code != 0 {
+			return errors.New("the worker exited during start-up")
+		}
+		return nil
+	}
 	secs := a.HealthSeconds
 	if secs == 0 {
 		secs = 60

@@ -52,7 +52,7 @@ defineOperation({
   version: 1,
   title: 'Add or change a worker',
   description:
-    'A long-running process started from the same image as the web app (a queue worker, for example). Production only; takes effect on the next deploy.',
+    'A long-running process started from the same build as the web app (a queue worker, for example). Production only; takes effect on the next deploy.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
@@ -119,7 +119,7 @@ defineOperation({
   version: 1,
   title: 'Add or change a cron job',
   description:
-    'Runs a command on a schedule (UTC) in a fresh container from the live production image.',
+    'Runs a command on a schedule (UTC) from the live production build: in a fresh container, or as a sandboxed process for native projects.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
@@ -200,7 +200,7 @@ defineOperation({
   version: 1,
   title: 'Run a cron job',
   description:
-    'Runs a cron job now, in a fresh container from the live production image, and records the result.',
+    'Runs a cron job now from the live production build (a fresh container, or a sandboxed process for native projects) and records the result.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',

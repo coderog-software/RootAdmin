@@ -309,8 +309,17 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
-		if _, ok := r.Native.Lookup(a.Image); ok {
-			return nil, fmt.Errorf("scheduled jobs are %w; set the project's runtime to Docker", native.ErrUnsupported)
+		if rec, ok := r.Native.Lookup(a.Image); ok {
+			if !r.Config.NativeEnabled() {
+				return nil, errNativeOff
+			}
+			log := r.openLog(j.ID)
+			defer log.Close()
+			res, err := r.Native.RunOnce(ctx, a, rec, log)
+			if err != nil {
+				fmt.Fprintf(log, "==> Failed: %v\n", err)
+			}
+			return res, err
 		}
 		if !r.Config.BuildsEnabled() {
 			return nil, errBuildsOff

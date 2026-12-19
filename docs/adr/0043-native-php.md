@@ -46,4 +46,4 @@ puts every site's code in one process tree and one set of PHP settings.
   project needs another package source and is left for later.
 - Files served by Caddy are the build's copy of the web root: files a running app writes
   (for example `php artisan storage:link` uploads) are not served from disk yet.
-- Still not native: Python, workers, cron jobs, copies on other servers.
+- Still not native: Python, workers, cron jobs (added in ADR 0044), copies on other servers.
