@@ -13,6 +13,7 @@ const (
 	KindStatic = "static" // files served by Caddy, no process
 	KindNode   = "node"   // a Node.js process behind Caddy
 	KindPHP    = "php"    // a PHP-FPM pool behind Caddy (M19)
+	KindPython = "python" // a WSGI/ASGI server in a virtual environment (M19)
 )
 
 // Plan is how a project builds and runs without Docker.
@@ -33,6 +34,10 @@ type Plan struct {
 	Composer bool
 	Assets   bool
 	Laravel  bool
+	// Python plans: PipInstall is what pip installs ("-r requirements.txt"
+	// or "."), PipExtra the app server when the project names none.
+	PipInstall []string
+	PipExtra   []string
 }
 
 type pkgJSON struct {
@@ -52,6 +57,13 @@ func Detect(dir string) (*Plan, error) {
 	}
 	if has("composer.json") || has("index.php") || has("public/index.php") {
 		return phpPlan(dir, has), nil
+	}
+	if has("requirements.txt") || has("pyproject.toml") {
+		p, err := pythonPlan(dir, has)
+		// A Node app with Python tooling next to it is still a Node app.
+		if err == nil || !has("package.json") {
+			return p, err
+		}
 	}
 	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
 		return nodePlan(dir, raw)

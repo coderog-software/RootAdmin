@@ -156,6 +156,11 @@ With `native.enabled`, projects build and run without Docker:
   common extensions and Composer come from the distribution (`apt-get`) on the first PHP
   build; the distribution's shared `php-fpm` service is turned off. Laravel's `storage/`
   lives in `<sites_dir>/<project>/data/storage` and survives deploys.
+- **Python apps** (`requirements.txt` or `pyproject.toml`) get a virtual environment in
+  the release and run their `Procfile` `web:` command, Django under Gunicorn, or a
+  FastAPI/Starlette (Uvicorn) or Flask (Gunicorn) app found in `main.py` or `app.py`, on a
+  loopback port. Python comes from the distribution; a pinned Gunicorn or Uvicorn is added
+  when the requirements name no server.
 - **Workers** run as services like apps, without a port, and restart always. **Cron
   jobs** run in a transient systemd unit with the same sandbox and the job's timeout;
   their environment goes through a root-only file, never the command line. `node`, `npm`
@@ -166,7 +171,7 @@ With `native.enabled`, projects build and run without Docker:
   writable.
 
 Projects choose Automatic (native when possible, Docker when the project needs it and
-Docker is on), Native or Docker. Python projects still need Docker.
+Docker is on), Native or Docker.
 
 ```json
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}

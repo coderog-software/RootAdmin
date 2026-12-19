@@ -79,6 +79,9 @@ func (m *Manager) runtimeFor(ctx context.Context, rec *Record, log io.Writer) (s
 	case KindPHP:
 		_, _, err := m.EnsurePHP(ctx, log)
 		return "", err
+	case KindPython:
+		_, err := m.EnsurePython(ctx, log)
+		return "", err
 	}
 	return m.EnsureNode(ctx, log)
 }
@@ -112,6 +115,9 @@ func (m *Manager) resolve(argv []string, rec *Record, nodeDir string) ([]string,
 		return out, nil
 	}
 	dirs := []string{m.binDir(), "/bin"}
+	if rec.Kind == KindPython {
+		dirs = append([]string{venvBin(rec.Release)}, dirs...)
+	}
 	if nodeDir != "" {
 		dirs = append([]string{filepath.Join(nodeDir, "bin")}, dirs...)
 	}
@@ -128,7 +134,16 @@ func (m *Manager) resolve(argv []string, rec *Record, nodeDir string) ([]string,
 // processEnv is what the agent adds to a worker's or command's environment.
 func processEnv(rec *Record, base, nodeDir string) map[string]string {
 	env := map[string]string{"HOME": filepath.Join(base, "data"), "PATH": pathFor(nodeDir)}
-	if rec.Kind != KindPHP {
+	switch rec.Kind {
+	case KindPython:
+		env["PATH"] = venvBin(rec.Release) + ":/usr/bin:/bin"
+		env["VIRTUAL_ENV"] = filepath.Dir(venvBin(rec.Release))
+		// The release is read-only to the app: no .pyc files, and logs
+		// reach the journal as they are written.
+		env["PYTHONDONTWRITEBYTECODE"] = "1"
+		env["PYTHONUNBUFFERED"] = "1"
+	case KindPHP:
+	default:
 		env["NODE_ENV"] = "production"
 	}
 	return env
