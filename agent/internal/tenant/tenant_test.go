@@ -64,3 +64,13 @@ func TestEnsureWritesOnceAndReloads(t *testing.T) {
 		t.Fatal("nil tenant")
 	}
 }
+
+func TestNetworkName(t *testing.T) {
+	var none *Tenant
+	if none.NetworkName() != "" || (&Tenant{ID: "0123456789abcdef"}).NetworkName() != "" {
+		t.Fatal("only customers isolated in containers get their own network")
+	}
+	if n := (&Tenant{ID: "0123456789abcdef", Network: true}).NetworkName(); n != "ra-net-0123456789abcdef" {
+		t.Fatal(n)
+	}
+}

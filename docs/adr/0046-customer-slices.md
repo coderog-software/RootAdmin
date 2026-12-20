@@ -34,4 +34,4 @@ per customer only where Docker is on (a later change).
   all of their sites, builds, jobs and databases, even when each project's own limits
   are unset.
 - Disk quotas are not covered (they depend on the file system) and stay for later.
-- Coming next: a container per customer when Docker is on, and Docker Compose apps.
+- Customers in containers came next (ADR 0047); Docker Compose apps after that.

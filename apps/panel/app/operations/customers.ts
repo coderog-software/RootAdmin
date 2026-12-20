@@ -4,12 +4,15 @@ import Customer from '#models/customer'
 import Package from '#models/package'
 import Project from '#models/project'
 import Reseller from '#models/reseller'
+import Server from '#models/server'
 import { defineOperation, type FieldSpec } from '#app/operations/registry'
 import {
   LIMITS,
   assertCustomerActive,
   assertPoolRoom,
   assertRoom,
+  CUSTOMER_ISOLATIONS,
+  type CustomerIsolation,
   overLimits,
   projectUsage,
   usageOf,
@@ -459,6 +462,7 @@ export async function listCustomers(scope: { resellerId?: string } = {}) {
       status: c.status,
       suspendedAt: c.suspendedAt?.toISO() ?? null,
       suspendReason: c.suspendReason,
+      isolation: c.isolation,
       packageId: pkg.id,
       package: pkg.name,
       resellerId: c.resellerId ?? null,
@@ -484,5 +488,71 @@ defineOperation({
   idempotent: true,
   async run() {
     return listCustomers()
+  },
+})
+
+defineOperation({
+  name: 'customer.isolation.set',
+  version: 1,
+  title: "Change how a customer's projects are kept apart",
+  description:
+    "native: each project runs as its own Linux user, all in the customer's resource slice (no Docker needed). container: every project builds and runs in Docker, on a private network only the customer's containers and add-ons share, in the same slice; the servers need Docker. Takes effect on each project's next build and deploy. Not while the customer has add-ons: they would be left on the other network.",
+  scope: 'customers:write',
+  minRole: 'admin',
+  risk: 'medium',
+  input: vine.create({
+    customerId: vine.string().uuid(),
+    isolation: vine.enum(CUSTOMER_ISOLATIONS),
+  }),
+  fields: [
+    { name: 'customerId', label: 'Customer id', type: 'text' },
+    {
+      name: 'isolation',
+      label: 'Isolation',
+      type: 'select',
+      options: [...CUSTOMER_ISOLATIONS],
+      help: 'native: Linux users and limits, no Docker. container: Docker with a private network.',
+    },
+  ],
+  idempotent: true,
+  maxAttempts: 1,
+  async run(input: { customerId: string; isolation: CustomerIsolation }) {
+    const customer = await Customer.find(input.customerId)
+    if (!customer) throw new Error('Customer not found')
+    if (customer.isolation === input.isolation) {
+      return { customerId: customer.id, isolation: customer.isolation, changed: false }
+    }
+    const addons = await db.from('addons').where('customer_id', customer.id).count('* as n').first()
+    if (Number(addons?.n ?? 0) > 0) {
+      throw new Error(
+        `${customer.name} has add-ons. Remove them first, or keep this setting: an add-on cannot move to the other network.`
+      )
+    }
+    customer.isolation = input.isolation
+    await customer.save()
+    // Servers that would need Docker for the customer's projects.
+    const projects = await Project.query().where('customer_id', customer.id)
+    const serverIds = [...new Set(projects.map((p) => p.serverId))]
+    const servers = serverIds.length ? await Server.query().whereIn('id', serverIds) : []
+    const withoutDocker =
+      input.isolation === 'container'
+        ? servers
+            .filter((x) => {
+              try {
+                return JSON.parse(x.facts ?? '{}').docker !== true
+              } catch {
+                return true
+              }
+            })
+            .map((x) => x.name)
+        : []
+    return {
+      customerId: customer.id,
+      isolation: customer.isolation,
+      changed: true,
+      projects: projects.length,
+      ...(withoutDocker.length ? { serversWithoutDocker: withoutDocker } : {}),
+      next: 'Build and deploy each project to apply it.',
+    }
   },
 })

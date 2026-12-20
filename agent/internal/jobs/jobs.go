@@ -288,6 +288,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, err
 		}
 		a.Slice = slice
+		if n := a.Tenant.NetworkName(); n != "" && a.Network != "" {
+			a.Network = n
+		}
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
 				return nil, errNativeOff
@@ -328,6 +331,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, err
 		}
 		a.Slice = slice
+		if n := a.Tenant.NetworkName(); n != "" && a.Network != "" {
+			a.Network = n
+		}
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
 				return nil, errNativeOff
@@ -407,6 +413,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, err
 		}
 		a.Slice = slice
+		a.Network = a.Tenant.NetworkName()
 		log := r.openLog(j.ID)
 		defer log.Close()
 		// The first run may pull a large image.

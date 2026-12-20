@@ -492,7 +492,7 @@ export class CronJobSchema extends BaseModel {
 }
 
 export class CustomerSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'name', 'notes', 'packageId', 'resellerId', 'status', 'suspendReason', 'suspendedAt', 'suspendedWithReseller', 'updatedAt'] as const
+  static $columns = ['createdAt', 'email', 'externalRef', 'id', 'isolation', 'name', 'notes', 'packageId', 'resellerId', 'status', 'suspendReason', 'suspendedAt', 'suspendedWithReseller', 'updatedAt'] as const
   $columns = CustomerSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -502,6 +502,8 @@ export class CustomerSchema extends BaseModel {
   declare externalRef: string | null
   @column({ isPrimary: true })
   declare id: string
+  @column()
+  declare isolation: string
   @column()
   declare name: string
   @column()

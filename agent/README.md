@@ -163,7 +163,9 @@ With `native.enabled`, projects build and run without Docker:
   when the requirements name no server.
 - **Hosting customers**: jobs that carry a `tenant` run in the customer's slice
   `ra-tenant-<id>.slice` (memory, CPU and process caps from the package), for native
-  units (`Slice=`), `systemd-run --slice` and Docker (`--cgroup-parent`).
+  units (`Slice=`), `systemd-run --slice` and Docker (`--cgroup-parent`). With
+  `tenant.network`, the customer's containers and add-ons join `ra-net-<id>` instead of
+  the shared `rootadmin` network.
 - **Workers** run as services like apps, without a port, and restart always. **Cron
   jobs** run in a transient systemd unit with the same sandbox and the job's timeout;
   their environment goes through a root-only file, never the command line. `node`, `npm`

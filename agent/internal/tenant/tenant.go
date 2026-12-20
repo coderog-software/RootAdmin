@@ -22,6 +22,19 @@ type Tenant struct {
 	ID       string  `json:"id"`
 	MemoryMB int     `json:"memoryMb"`
 	CPUs     float64 `json:"cpus"`
+	// Network puts the customer's containers and add-ons on a private
+	// Docker network of their own instead of the shared one (customers
+	// isolated in containers, M19).
+	Network bool `json:"network,omitempty"`
+}
+
+// NetworkName is the customer's own Docker network, or "" when the
+// customer uses the shared one.
+func (t *Tenant) NetworkName() string {
+	if t == nil || !t.Network {
+		return ""
+	}
+	return "ra-net-" + t.ID
 }
 
 var idRe = regexp.MustCompile(`^[a-f0-9]{16}$`)

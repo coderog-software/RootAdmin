@@ -360,4 +360,56 @@ test.group('Hosting customers (M17)', (group) => {
     assert.equal(list.result.customers[0].usage.projects, 1)
     assert.equal(list.result.packages[0].maxProjects, 2)
   })
+
+  test('a customer in containers builds with Docker on a network of its own', async ({
+    assert,
+  }) => {
+    const { server, token, actor, memberActor } = await setup()
+    const { customerId } = await starter(actor)
+    const created = await run('project.create', { ...project(server.id, customerId) }, actor)
+    const p = await Project.findOrFail(created.result.projectId)
+    p.runtime = 'native'
+    await p.save()
+
+    await assert.rejects(
+      () => run('customer.isolation.set', { customerId, isolation: 'container' }, memberActor),
+      /admin/
+    )
+    const set = await run('customer.isolation.set', { customerId, isolation: 'container' }, actor)
+    assert.equal(set.operation.status, 'succeeded', set.operation.error ?? '')
+    assert.deepEqual(set.result.serversWithoutDocker, ['web-1'])
+
+    await engine.request('project.build', { projectId: p.id }, actor)
+    const building = engine.drain()
+    const job = await nextJob(token)
+    await agentApi(`/jobs/${job.id}`, token, {
+      method: 'POST',
+      body: JSON.stringify({ ok: false, error: 'stop here' }),
+    })
+    await building
+    const args = job.args
+    assert.equal(args.engine, 'docker', 'containers win over the native runtime')
+    assert.deepEqual(args.tenant, {
+      id: customerId.replaceAll('-', '').slice(0, 16),
+      memoryMb: 1024,
+      cpus: 0,
+      network: true,
+    })
+
+    await Addon.create({
+      serverId: server.id,
+      customerId,
+      name: 'Acme DB',
+      slug: 'acme-db',
+      kind: 'postgres',
+      version: '18',
+      container: 'ra-addon-acme-db',
+      port: 5432,
+      status: 'running',
+      secrets: '{}',
+    } as any)
+    const back = await run('customer.isolation.set', { customerId, isolation: 'native' }, actor)
+    assert.equal(back.operation.status, 'failed')
+    assert.include(back.operation.error!, 'has add-ons')
+  })
 })

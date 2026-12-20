@@ -280,3 +280,25 @@ func TestRemove(t *testing.T) {
 		t.Error("only add-on containers may be removed")
 	}
 }
+
+func TestRunOnCustomerNetworkAndSlice(t *testing.T) {
+	f := &fake{ip: "172.19.0.5"}
+	m := manager(t, f)
+	a := pg()
+	a.Network, a.Slice = "ra-net-0123456789abcdef", "ra-tenant-0123456789abcdef.slice"
+	if _, err := m.Run(context.Background(), a, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range [][]string{
+		{"network", "create", "--driver", "bridge", "--label", "rootadmin.managed=true", "--", "ra-net-0123456789abcdef"},
+		{"--network", "ra-net-0123456789abcdef", "--network-alias", "ra-addon-shop-db"},
+		{"--cgroup-parent", "ra-tenant-0123456789abcdef.slice"},
+	} {
+		if !f.has(want...) {
+			t.Errorf("missing %v in %v", want, f.calls)
+		}
+	}
+	if f.has("--network", "rootadmin") {
+		t.Error("a customer's own add-on must not join the shared network")
+	}
+}

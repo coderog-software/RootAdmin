@@ -250,3 +250,17 @@ func TestMeshBindAndRegistryImages(t *testing.T) {
 		t.Fatal("without a mesh address nothing may publish beyond loopback")
 	}
 }
+
+func TestCustomerNetworks(t *testing.T) {
+	a := good()
+	a.Network = "ra-net-0123456789abcdef"
+	if err := a.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"ra-net-xyz", "host", "bridge", "ra-net-0123456789ABCDEF"} {
+		a.Network = bad
+		if a.Validate() == nil {
+			t.Errorf("network %q must be refused", bad)
+		}
+	}
+}

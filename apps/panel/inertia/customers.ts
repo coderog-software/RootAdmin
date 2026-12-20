@@ -25,6 +25,8 @@ export type CustomerView = {
   status: string
   suspendedAt: string | null
   suspendReason: string | null
+  /** 'native' or 'container' (M19). */
+  isolation: string
   packageId: string
   package: string
   resellerId: string | null
