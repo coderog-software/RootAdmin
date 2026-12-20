@@ -86,7 +86,8 @@ if [ ! -d "$NEW" ]; then
   tar -xzf "$TMP/$PANEL_FILE" -C "$NEW.new" --no-same-owner
   rm -rf "$NEW.new/app/apps/panel/tmp"
   ln -s "$DATA/panel" "$NEW.new/app/apps/panel/tmp"
-  chmod -R go-w "$NEW.new"
+  # Readable by the services, writable by root only, whatever modes the archive had.
+  chmod -R u=rwX,go=rX "$NEW.new"
   mv "$NEW.new" "$NEW"
 fi
 OLD=$(readlink -f "$OPT/current")
