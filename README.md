@@ -21,6 +21,7 @@ operate it all through MCP under the same permissions and audit trail as people.
 | Path | What it is |
 | --- | --- |
 | `apps/panel` | Control plane: AdonisJS (TypeScript) + Inertia + Vue 3 |
+| `apps/website` | The rootadmin.io site and docs: static, no dependencies, deployed on each release |
 | `packages/ui` | `@rootadmin/ui`: Vue components over the CodeROG Admin Framework |
 | `agent` | `rootadmin-agent`: Go, standard library only, outbound connections only |
 | `plugins` | Plugin contract and first-party plugins (later modules) |

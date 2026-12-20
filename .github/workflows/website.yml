@@ -1,0 +1,110 @@
+name: Website
+
+# Builds rootadmin.io (apps/website) and deploys it to GitHub Pages.
+# - After every successful Release run for a tag, so the version, install command,
+#   downloads, changelog and docs follow each release without anyone touching the site.
+# - On pushes to main that change the site itself, and by hand.
+# - On pull requests that touch the site or the docs: build and check links only.
+#
+# Docs, SECURITY.md, the agent/SDK/Terraform READMEs and install.sh are taken from the
+# newest release tag (stable if there is one, else beta), so the site documents what
+# people actually install. The site's own pages and guides come from main.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - apps/website/**
+      - packages/ui/vendor/**
+      - .github/workflows/website.yml
+  pull_request:
+    paths:
+      - apps/website/**
+      - docs/**
+      - SECURITY.md
+      - agent/README.md
+      - packages/plugin-sdk/README.md
+      - terraform-provider/README.md
+      - plugins/whmcs/README.md
+      - packages/ui/vendor/**
+      - .github/workflows/website.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # A Release run triggers us only when it succeeded for a tag push (not its PR dry runs).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.event.repository.default_branch }}
+
+      - name: Newest release
+        id: rel
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh api "repos/$REPO/releases?per_page=100" \
+            --jq '[.[] | select(.draft | not)] | (map(select(.prerelease | not))[0] // .[0]) | .tag_name // ""')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Newest release: ${tag:-none}"
+
+      - name: Docs from that release
+        if: steps.rel.outputs.tag != ''
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ steps.rel.outputs.tag }}
+          path: release-src
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          if [ -n "$TAG" ]; then
+            node apps/website/build.mjs --source release-src --ref "$TAG"
+          else
+            node apps/website/build.mjs
+          fi
+
+      - name: Check links
+        run: node apps/website/check.mjs
+
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: apps/website/dist
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
