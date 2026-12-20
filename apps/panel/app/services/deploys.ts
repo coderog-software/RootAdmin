@@ -9,6 +9,7 @@ import Secret from '#models/secret'
 import { fillReferences, referencesIn } from '#services/vault'
 import Process from '#models/process'
 import Project from '#models/project'
+import Server from '#models/server'
 import { linkedEnv } from '#services/addons'
 import { emit } from '#services/alerts'
 import { applyEdge } from '#services/edge'
@@ -519,6 +520,49 @@ export async function undeploy(
     await d.save()
   }
   return { stopped: live.length }
+}
+
+/**
+ * Stop everything of a project that is about to be deleted: every live
+ * copy and worker on every server, and its routes. With deleteData, its
+ * named volumes (compose stacks, catalogue apps) go too.
+ */
+export async function teardown(project: Project, operationId: string, deleteData: boolean) {
+  const live = await Deployment.query()
+    .where('project_id', project.id)
+    .whereIn('status', ['active', 'deploying'])
+  const routed = await Domain.query().where('project_id', project.id)
+  if (routed.length) {
+    await Domain.query().where('project_id', project.id).delete()
+    await applyEdge(project.serverId, operationId).catch((error) => {
+      logger.warn({ err: error, project: project.id }, 'could not update the edge')
+    })
+  }
+  // A disabled server is gone for good: nothing there to stop.
+  const gone = await Server.query().whereNotNull('disabled_at').select('id')
+  const disabled = new Set(gone.map((s) => s.id))
+  let failed = 0
+  for (const d of live) {
+    for (const c of placedOf(d)) {
+      if (disabled.has(c.serverId)) continue
+      if (!(await removeContainer(c.serverId, c.name, operationId))) failed++
+    }
+    d.merge({ status: 'stopped', finishedAt: DateTime.now() })
+    await d.save()
+  }
+  if (failed) throw new Error(`${failed} container(s) could not be stopped; try again`)
+  let volumes: string[] = []
+  if (deleteData && !disabled.has(project.serverId)) {
+    const out = (await runOnServer(
+      project.serverId,
+      'project.volumes.remove',
+      { project: project.slug },
+      operationId,
+      150_000
+    )) as { removed?: string[] } | null
+    volumes = out?.removed ?? []
+  }
+  return { stopped: live.length, volumes }
 }
 
 /**

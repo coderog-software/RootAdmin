@@ -45,6 +45,12 @@ or publish ports past Caddy. Any of those hands a customer the server.
 - Some compose files need small changes: host folders become named volumes, `env_file`
   values become project variables, and ports other than the web service are not reachable
   from outside.
-- Not covered yet: builds of compose services run in Docker's cgroup rather than the
-  customer's slice, OS package scanning of compose images, removing a project's volumes
-  when the project is deleted, and per-service health checks beyond Compose's own.
+- Each built service is a plain `docker build` with the customer's slice as its cgroup
+  parent, so build steps count against the customer's package (added after the first
+  version, which used `docker compose build`).
+- Deleting a project stops every copy and worker and removes its domains. Its volumes
+  (compose stacks and catalogue apps) are kept unless the request sets `deleteData`; the
+  agent's `project.volumes.remove` deletes only `ra-vol-<project>-` volumes it labelled
+  for that project, plus a catalogue app's `ra-vol-<project>-data`.
+- Not covered yet: OS package scanning of compose images, and per-service health checks
+  beyond Compose's own.

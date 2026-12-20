@@ -20,6 +20,7 @@ export const jobKinds = [
   'container.logs',
   'addon.run',
   'addon.remove',
+  'project.volumes.remove',
   'backup.create',
   'backup.restore',
   'backup.delete',

@@ -68,7 +68,7 @@ const RESELLER_OPERATIONS: Record<string, Rule> = {
     owns: [customer, { table: 'servers', field: 'serverId' }],
     requires: ['customerId'],
   },
-  'project.delete': { fields: ['projectId'], owns: [project] },
+  'project.delete': { fields: ['projectId', 'deleteData'], owns: [project] },
   'package.set': { fields: [...PACKAGE_FIELDS, 'resellerId'], owns: [pkg], mine: true },
   'package.remove': { fields: ['packageId'], owns: [pkg] },
   'customer.set': {

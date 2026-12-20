@@ -46,6 +46,8 @@ const props = defineProps<{
 
 const can = (name: string) => props.catalog.some((c) => c.name === name)
 const showSecret = ref(false)
+const removal = reactive({ deleteData: false })
+const toDelete = () => document.getElementById('delete')?.scrollIntoView({ behavior: 'smooth' })
 const copied = ref('')
 async function copy(what: string, text: string) {
   await navigator.clipboard.writeText(text)
@@ -166,9 +168,7 @@ function addVar() {
           @click="op('project.build')"
           >Build and deploy</CrButton
         >
-        <CrButton v-if="can('project.delete')" variant="plain" @click="op('project.delete')"
-          >Delete</CrButton
-        >
+        <CrButton v-if="can('project.delete')" variant="plain" @click="toDelete">Delete</CrButton>
       </div>
     </div>
 
@@ -830,6 +830,23 @@ function addVar() {
               }}</a>
             </div>
           </div>
+        </CrCard>
+
+        <CrCard v-if="can('project.delete')" id="delete" title="Delete">
+          <form
+            class="cr-card__section cr-stack"
+            @submit.prevent="op('project.delete', { deleteData: removal.deleteData })"
+          >
+            <p class="cr-text-secondary" style="margin: 0">
+              Stops every copy and worker, removes its domains and deletes the project with its
+              builds.
+            </p>
+            <label class="cr-check">
+              <input v-model="removal.deleteData" type="checkbox" />
+              <span>Also delete its data volumes (cannot be undone)</span>
+            </label>
+            <div><CrButton type="submit" variant="critical">Delete project</CrButton></div>
+          </form>
         </CrCard>
       </div>
     </div>

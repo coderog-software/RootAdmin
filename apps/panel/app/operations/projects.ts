@@ -20,6 +20,7 @@ import {
   ENV_KEY,
   deploy,
   undeploy,
+  teardown,
   type Environment,
 } from '#services/deploys'
 import {
@@ -199,18 +200,32 @@ defineOperation({
   version: 1,
   title: 'Delete a project',
   description:
-    'Deletes the project and its build history. Images already built stay on the server.',
+    'Stops the project everywhere and deletes it with its build history. Images already built stay on the server, and so do its data volumes unless you also delete the data, which cannot be undone.',
   scope: 'projects:write',
   minRole: 'member',
   risk: 'high',
-  input: vine.create({ projectId: vine.string().uuid() }),
-  fields: [{ name: 'projectId', label: 'Project id', type: 'text' }],
+  input: vine.create({
+    projectId: vine.string().uuid(),
+    deleteData: vine.boolean().optional(),
+  }),
+  fields: [
+    { name: 'projectId', label: 'Project id', type: 'text' },
+    {
+      name: 'deleteData',
+      label: 'Also delete its data volumes',
+      type: 'boolean',
+      optional: true,
+      help: 'Compose stacks and catalogue apps. Permanent. Leave off to keep them.',
+    },
+  ],
   idempotent: true,
-  async run(input: { projectId: string }) {
+  maxAttempts: 1,
+  async run(input: { projectId: string; deleteData?: boolean }, ctx) {
     const project = await Project.find(input.projectId)
     if (!project) return { removed: false }
+    const { stopped, volumes } = await teardown(project, ctx.operationId, !!input.deleteData)
     await project.delete()
-    return { removed: true, slug: project.slug }
+    return { removed: true, slug: project.slug, stopped, volumesDeleted: volumes }
   },
 })
 

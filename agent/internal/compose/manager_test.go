@@ -83,7 +83,7 @@ func stackConfig(dir string) string {
 		"volumes":{"data":{"name":"ra-shop-build_data"}}}`
 }
 
-func buildArgs() build.Args {
+func goodArgs() build.Args {
 	return build.Args{BuildID: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", RepoURL: "https://example.com/shop.git",
 		Branch: "main", Image: "rootadmin/shop:7", Engine: "compose", Token: "tok-secret"}
 }
@@ -91,7 +91,9 @@ func buildArgs() build.Args {
 func TestBuildAndRun(t *testing.T) {
 	f := &fake{file: "services:\n  web:\n    build: ./app\n", config: stackConfig}
 	m := manager(t, f)
-	res, err := m.Build(context.Background(), buildArgs(), io.Discard)
+	ba := goodArgs()
+	ba.Slice = "ra-tenant-0123456789abcdef.slice"
+	res, err := m.Build(context.Background(), ba, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +103,8 @@ func TestBuildAndRun(t *testing.T) {
 	all := strings.Join(f.calls, "\n")
 	for _, want := range []string{
 		"docker compose --env-file " + os.DevNull + " --project-name ra-shop-build --file ",
-		" build", " pull --ignore-buildable", "docker image inspect --format {{index .RepoDigests 0}} -- postgres:18",
+		"docker build --progress plain --tag rootadmin/shop-web:7", "--cgroup-parent ra-tenant-0123456789abcdef.slice -- ",
+		"/app/Dockerfile", " pull --ignore-buildable", "docker image inspect --format {{index .RepoDigests 0}} -- postgres:18",
 	} {
 		if !strings.Contains(all, want) {
 			t.Fatalf("missing %q in\n%s", want, all)
@@ -162,22 +165,22 @@ func TestBuildAndRun(t *testing.T) {
 
 func TestBuildRefusesBadFiles(t *testing.T) {
 	f := &fake{file: "services:\n  web:\n    image: a\n    env_file: /etc/shadow\n", config: stackConfig}
-	if _, err := manager(t, f).Build(context.Background(), buildArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "env_file") {
+	if _, err := manager(t, f).Build(context.Background(), goodArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "env_file") {
 		t.Fatalf("env_file: %v", err)
 	}
 	f = &fake{file: "x", config: func(string) string {
 		return `{"services":{"web":{"image":"a","privileged":true}}}`
 	}}
-	if _, err := manager(t, f).Build(context.Background(), buildArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "privileged") {
+	if _, err := manager(t, f).Build(context.Background(), goodArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "privileged") {
 		t.Fatalf("privileged: %v", err)
 	}
 	f = &fake{file: "x", config: func(string) string {
 		return `{"services":{"api":{"image":"a"},"worker":{"image":"b"}}}`
 	}}
-	if _, err := manager(t, f).Build(context.Background(), buildArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "name the one") {
+	if _, err := manager(t, f).Build(context.Background(), goodArgs(), io.Discard); err == nil || !strings.Contains(err.Error(), "name the one") {
 		t.Fatalf("no web: %v", err)
 	}
-	a := buildArgs()
+	a := goodArgs()
 	a.ComposeFile = "../x.yml"
 	if _, err := manager(t, f).Build(context.Background(), a, io.Discard); err == nil {
 		t.Fatal("accepted ../ compose file")
@@ -195,7 +198,7 @@ func TestComposeFileLinkOut(t *testing.T) {
 func TestRunFailureTakesTheStackDown(t *testing.T) {
 	f := &fake{file: "x", config: stackConfig, dialErr: errors.New("refused")}
 	m := manager(t, f)
-	if _, err := m.Build(context.Background(), buildArgs(), io.Discard); err != nil {
+	if _, err := m.Build(context.Background(), goodArgs(), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	rec, _ := m.Lookup("rootadmin/shop:7")
@@ -209,5 +212,32 @@ func TestRunFailureTakesTheStackDown(t *testing.T) {
 	a.Worker, a.Port, a.ContainerPort = true, 0, 0
 	if _, err := m.Run(context.Background(), a, rec, io.Discard); err == nil {
 		t.Fatal("ran a compose stack as a worker")
+	}
+}
+
+func TestRemoveVolumes(t *testing.T) {
+	var calls []string
+	m := &Manager{Exec: func(_ context.Context, name string, args ...string) (string, int, error) {
+		line := name + " " + strings.Join(args, " ")
+		calls = append(calls, line)
+		switch {
+		case strings.Contains(line, "volume ls"):
+			// Only names of this project are removed, whatever the label says.
+			return "ra-vol-shop-db-data\nother\n", 0, nil
+		case strings.Contains(line, "volume inspect"):
+			return "ra-vol-shop-data\n", 0, nil
+		}
+		return "", 0, nil
+	}}
+	out, err := m.RemoveVolumes(context.Background(), "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(out["removed"].([]string), ",")
+	if !strings.Contains(got, "ra-vol-shop-db-data") || !strings.Contains(got, "ra-vol-shop-data") || strings.Contains(got, "other") {
+		t.Fatalf("removed %s", got)
+	}
+	if _, err := m.RemoveVolumes(context.Background(), "../x"); err == nil {
+		t.Fatal("bad slug accepted")
 	}
 }
