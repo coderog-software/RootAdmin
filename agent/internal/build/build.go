@@ -33,8 +33,14 @@ type Args struct {
 	Token   string `json:"token"`
 	RootDir string `json:"rootDir"`
 	Image   string `json:"image"`
-	// Engine is "native", "docker" or "" (native when this server can, M19).
+	// Engine is "native", "docker", "compose" or "" (native when this
+	// server can, M19).
 	Engine string `json:"engine,omitempty"`
+	// ComposeFile and ComposeService are for the compose engine: the file
+	// in the root directory ("" for compose.yaml and the usual names) and
+	// the service that gets web traffic ("" for the only one, or "web").
+	ComposeFile    string `json:"composeFile,omitempty"`
+	ComposeService string `json:"composeService,omitempty"`
 	// Tenant is the hosting customer, if any (M19): its slice caps what
 	// all of the customer's processes use together. Slice is set by the agent.
 	Tenant *tenant.Tenant `json:"tenant,omitempty"`
@@ -119,11 +125,12 @@ func orNone(s string) string {
 }
 
 var (
-	uuid    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	branch  = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}$`)
-	commit  = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-	rootDir = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
-	image   = regexp.MustCompile(`^rootadmin/[a-z0-9][a-z0-9-]{0,39}:[A-Za-z0-9_.-]{1,64}$`)
+	uuid           = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+	branch         = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,200}$`)
+	commit         = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
+	rootDir        = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+	composeService = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+	image          = regexp.MustCompile(`^rootadmin/[a-z0-9][a-z0-9-]{0,39}:[A-Za-z0-9_.-]{1,64}$`)
 )
 
 // Validate re-checks everything from the panel before running anything.
@@ -153,8 +160,24 @@ func (a *Args) Validate() error {
 			}
 		}
 	}
-	if a.Engine != "" && a.Engine != "native" && a.Engine != "docker" {
+	if a.Engine != "" && a.Engine != "native" && a.Engine != "docker" && a.Engine != "compose" {
 		return fmt.Errorf("invalid engine %q", a.Engine)
+	}
+	if a.Engine != "compose" && (a.ComposeFile != "" || a.ComposeService != "") {
+		return errors.New("a compose file or service needs the compose engine")
+	}
+	if f := a.ComposeFile; f != "" {
+		if len(f) > 200 || !rootDir.MatchString(f) {
+			return fmt.Errorf("invalid compose file %q", f)
+		}
+		for _, seg := range strings.Split(f, "/") {
+			if seg == "." || seg == ".." {
+				return fmt.Errorf("invalid compose file %q", f)
+			}
+		}
+	}
+	if a.ComposeService != "" && !composeService.MatchString(a.ComposeService) {
+		return fmt.Errorf("invalid compose service %q", a.ComposeService)
 	}
 	if !image.MatchString(a.Image) {
 		return fmt.Errorf("invalid image name %q", a.Image)
@@ -295,6 +318,13 @@ func Checkout(ctx context.Context, run Stream, workDir, dir string, a Args, log 
 		ctxDir = filepath.Join(dir, filepath.FromSlash(a.RootDir))
 		if !isDir(ctxDir) {
 			return "", "", "", fmt.Errorf("root directory %q does not exist in the repo", a.RootDir)
+		}
+		// A link in the repository must not point the build at the
+		// server's own files.
+		real, err1 := filepath.EvalSymlinks(ctxDir)
+		top, err2 := filepath.EvalSymlinks(dir)
+		if rel, err := filepath.Rel(top, real); err1 != nil || err2 != nil || err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+			return "", "", "", fmt.Errorf("root directory %q points outside the repo", a.RootDir)
 		}
 	}
 	return sha, strings.TrimSpace(msg.String()), ctxDir, nil

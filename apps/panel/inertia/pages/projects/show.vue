@@ -72,6 +72,8 @@ const settings = reactive({
   autoDeploy: props.project.autoDeploy,
   healthPath: props.project.healthPath ?? '',
   runtime: props.project.runtime,
+  composeFile: props.project.composeFile ?? '',
+  composeService: props.project.composeService ?? '',
   memoryMb: props.project.memoryMb ? String(props.project.memoryMb) : '',
   cpus: props.project.cpus ? String(props.project.cpus) : '',
 })
@@ -83,10 +85,19 @@ function saveSettings() {
     autoDeploy: settings.autoDeploy,
     healthPath: settings.healthPath.trim() || null,
     runtime: settings.runtime,
+    ...(settings.runtime === 'compose'
+      ? {
+          composeFile: settings.composeFile.trim() || null,
+          composeService: settings.composeService.trim() || null,
+        }
+      : {}),
     memoryMb: settings.memoryMb ? Number(settings.memoryMb) : null,
     cpus: settings.cpus ? Number(settings.cpus) : null,
   })
 }
+
+// Catalogue apps and compose stacks run one copy in production only.
+const oneCopy = computed(() => !!props.project.app || props.project.runtime === 'compose')
 
 const scale = ref(String(props.project.replicas))
 function applyScale() {
@@ -329,7 +340,7 @@ function addVar() {
               />
               <div class="cr-field__help">Point its DNS at the server. HTTPS is automatic.</div>
             </div>
-            <div v-if="!project.app" class="cr-field">
+            <div v-if="!oneCopy && settings.runtime !== 'compose'" class="cr-field">
               <label class="cr-field__label" for="set-preview">Preview domain</label>
               <input
                 id="set-preview"
@@ -354,12 +365,42 @@ function addVar() {
                 <option value="auto">Automatic: native when the server can</option>
                 <option value="native">Native (no Docker)</option>
                 <option value="docker">Docker container</option>
+                <option value="compose">Docker Compose file from the repository</option>
               </select>
               <div class="cr-field__help">
                 Native: static sites are served by Caddy and Node apps run as their own system user.
-                Takes effect on the next build.
+                Compose: the repository's own compose file runs as one stack, one copy, production
+                only. Takes effect on the next build.
               </div>
             </div>
+            <template v-if="!project.app && settings.runtime === 'compose'">
+              <div class="cr-grid cr-grid--2">
+                <div class="cr-field">
+                  <label class="cr-field__label" for="set-compose-file">Compose file</label>
+                  <input
+                    id="set-compose-file"
+                    v-model="settings.composeFile"
+                    class="cr-input cr-mono"
+                    placeholder="compose.yaml"
+                    :disabled="!can('project.configure')"
+                  />
+                </div>
+                <div class="cr-field">
+                  <label class="cr-field__label" for="set-compose-web">Web service</label>
+                  <input
+                    id="set-compose-web"
+                    v-model="settings.composeService"
+                    class="cr-input cr-mono"
+                    placeholder="The only one, or web"
+                    :disabled="!can('project.configure')"
+                  />
+                </div>
+              </div>
+              <div class="cr-field__help">
+                Not allowed: privileged services, host folders, host networking, devices, extra
+                capabilities and env_file. Named volumes keep their data between deploys.
+              </div>
+            </template>
             <div class="cr-field">
               <label class="cr-field__label" for="set-port">Container port</label>
               <input
@@ -422,7 +463,7 @@ function addVar() {
           </form>
         </CrCard>
 
-        <CrCard v-if="!project.app" title="Scaling">
+        <CrCard v-if="!oneCopy" title="Scaling">
           <form class="cr-card__section cr-stack" @submit.prevent="applyScale">
             <p class="cr-text-secondary cr-text-sm" style="margin: 0">
               Production runs this many copies of the web container, on the project's server and any
@@ -529,7 +570,7 @@ function addVar() {
           </form>
         </CrCard>
 
-        <CrCard v-if="!project.app" title="Workers">
+        <CrCard v-if="!oneCopy" title="Workers">
           <div class="cr-card__section cr-stack">
             <p v-if="!processes.length" class="cr-text-secondary" style="margin: 0">
               Long-running processes from the same image, such as a queue worker. They deploy and
@@ -570,7 +611,7 @@ function addVar() {
           </div>
         </CrCard>
 
-        <CrCard v-if="!project.app" title="Cron jobs">
+        <CrCard v-if="!oneCopy" title="Cron jobs">
           <div class="cr-card__section cr-stack">
             <p v-if="!cronJobs.length" class="cr-text-secondary" style="margin: 0">
               Commands on a schedule (UTC), each run fresh from the live production build.

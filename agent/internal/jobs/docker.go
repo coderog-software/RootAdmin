@@ -36,6 +36,7 @@ func (r *Runner) installDocker(ctx context.Context, jobID string) (any, error) {
 		}
 		version = strings.TrimSpace(out)
 	}
+	compose := r.installCompose(ctx, log)
 	restart := false
 	if !r.Config.BuildsEnabled() {
 		if r.Config.Builds == nil {
@@ -53,7 +54,30 @@ func (r *Runner) installDocker(ctx context.Context, jobID string) (any, error) {
 		fmt.Fprintln(log, "Container work is on. The agent restarts to pick it up.")
 		r.Restart()
 	}
-	return map[string]any{"installed": true, "version": version, "restarting": restart}, nil
+	return map[string]any{"installed": true, "version": version, "compose": compose, "restarting": restart}, nil
+}
+
+// composePackages hold the Docker Compose plugin: Ubuntu names it
+// docker-compose-v2, Debian docker-compose. The first that installs wins.
+var composePackages = []string{"docker-compose-v2", "docker-compose"}
+
+// installCompose adds the Compose plugin for compose projects. Docker
+// works without it, so a failure is only logged.
+func (r *Runner) installCompose(ctx context.Context, log io.Writer) string {
+	for _, pkg := range composePackages {
+		fmt.Fprintf(log, "$ apt-get install -y -q %s\n", pkg)
+		out, code, err := r.Exec(ctx, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-q", pkg)
+		io.WriteString(log, tail(out, 2048))
+		if err != nil || code != 0 {
+			continue
+		}
+		v, code, err := r.Exec(ctx, "docker", "compose", "version", "--short")
+		if err == nil && code == 0 {
+			return strings.TrimSpace(v)
+		}
+	}
+	fmt.Fprintln(log, "The Docker Compose plugin could not be installed; compose projects will not build on this server.")
+	return ""
 }
 
 func tail(s string, n int) string {

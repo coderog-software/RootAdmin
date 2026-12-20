@@ -104,6 +104,10 @@ apt-get install -y -qq ca-certificates curl >/dev/null
 if [ "$WITH_DOCKER" = 1 ] && ! command -v docker >/dev/null 2>&1; then
   say "Installing Docker from $OS_NAME"
   apt-get install -y -qq docker.io >/dev/null
+  # The Compose plugin, for compose projects (Ubuntu and Debian name it differently).
+  apt-get install -y -qq docker-compose-v2 >/dev/null 2>&1 ||
+    apt-get install -y -qq docker-compose >/dev/null 2>&1 ||
+    say "Docker Compose plugin not installed; compose projects will not build"
 fi
 if command -v docker >/dev/null 2>&1; then
   systemctl enable --now docker >/dev/null

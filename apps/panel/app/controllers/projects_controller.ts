@@ -63,6 +63,8 @@ function presentProject(p: Project, serverName: string) {
     autoDeploy: !!p.autoDeploy,
     healthPath: p.healthPath,
     runtime: p.runtime as ProjectRuntime,
+    composeFile: p.composeFile,
+    composeService: p.composeService,
     memoryMb: p.memoryMb,
     replicas: p.replicas,
     nodes: nodesOf(p),

@@ -95,6 +95,13 @@ reports within 3 working days.
   and set only domains they proved with a DNS TXT record. Brand logos are PNG, JPEG or WebP
   (no SVG), at most 64 KB, checked by content, and served with `nosniff` and a `default-src
   'none'` policy. See ADR 0032.
+- Docker Compose projects (module M19): a repository's compose file is normalized by
+  `docker compose config` with an empty environment, then checked against an allow-list
+  before anything runs (no privileged services, capabilities, devices, host namespaces,
+  host folders or the Docker socket, no files read from outside the repository, build
+  contexts inside the repository after following links). The agent rewrites the stack:
+  `no-new-privileges`, a process limit, the customer's slice, the project's limits, and
+  only the web service published on loopback.
 - Billing systems (module M17, WHMCS): billing operations need an admin token with
   `customers:write` and reach only the provider's own accounts by reference. An email that
   already signs in anywhere is refused, so billing can't take over a staff account.

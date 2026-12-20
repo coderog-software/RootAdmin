@@ -33,7 +33,15 @@ import {
 import { assertActive, assertProjectChange } from '#services/customer_limits'
 import { denyCustomer } from '#app/operations/policy'
 import { createProject } from '#services/project_setup'
-import { PROJECT_RUNTIMES, type ProjectRuntime } from '#services/builds'
+import {
+  COMPOSE_FILE,
+  COMPOSE_SERVICE,
+  PROJECT_RUNTIMES,
+  oneCopy,
+  oneCopyKind,
+  type ProjectRuntime,
+} from '#services/builds'
+import { nodesOf } from '#services/fleet'
 
 /** Project and build operations (M7). */
 
@@ -318,7 +326,7 @@ defineOperation({
   version: 1,
   title: 'Change project settings',
   description:
-    'Sets the production domain, preview domain, container port, auto-deploy and runtime (automatic, native without Docker, or Docker). Takes effect on the next build or deploy.',
+    "Sets the production domain, preview domain, container port, auto-deploy and runtime (automatic, native without Docker, Docker, or the repository's own Docker Compose file). Takes effect on the next build or deploy.",
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
@@ -337,6 +345,8 @@ defineOperation({
     memoryMb: vine.number().withoutDecimals().min(32).max(1048576).nullable().optional(),
     cpus: vine.number().min(0.05).max(256).nullable().optional(),
     runtime: vine.enum(PROJECT_RUNTIMES).optional(),
+    composeFile: vine.string().trim().maxLength(200).regex(COMPOSE_FILE).nullable().optional(),
+    composeService: vine.string().trim().toLowerCase().regex(COMPOSE_SERVICE).nullable().optional(),
   }),
   fields: [
     { name: 'projectId', label: 'Project id', type: 'text' },
@@ -346,7 +356,21 @@ defineOperation({
       type: 'select',
       options: [...PROJECT_RUNTIMES],
       optional: true,
-      help: 'auto: native (no Docker) when the server can; docker: always a container',
+      help: "auto: native (no Docker) when the server can; docker: always a container; compose: the repo's own compose file",
+    },
+    {
+      name: 'composeFile',
+      label: 'Compose file',
+      type: 'text',
+      optional: true,
+      help: 'compose runtime: path in the root directory; empty for compose.yaml or docker-compose.yml',
+    },
+    {
+      name: 'composeService',
+      label: 'Web service',
+      type: 'text',
+      optional: true,
+      help: 'compose runtime: the service that gets web traffic; empty for the only one, or "web"',
     },
     { name: 'productionDomain', label: 'Production domain', type: 'text', optional: true },
     { name: 'previewDomain', label: 'Preview domain', type: 'text', optional: true },
@@ -369,25 +393,38 @@ defineOperation({
       memoryMb?: number | null
       cpus?: number | null
       runtime?: ProjectRuntime
+      composeFile?: string | null
+      composeService?: string | null
     },
     _ctx
   ) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
     if (input.productionDomain !== undefined) project.productionDomain = input.productionDomain
-    if (input.previewDomain && project.app) {
-      throw new Error(`${project.name} runs a catalogue app, which has no previews`)
+    if (input.runtime !== undefined) {
+      if (project.app && input.runtime !== 'docker' && input.runtime !== 'auto') {
+        throw new Error(`${project.name} runs a catalogue app, which needs Docker`)
+      }
+      if (input.runtime === 'compose' && !project.app) {
+        // A stack keeps its data in volumes on one server: one copy, no previews.
+        if (project.replicas > 1 || nodesOf(project).length) {
+          throw new Error('A compose project runs one copy on one server: scale it to 1 copy first')
+        }
+        if (input.previewDomain ?? project.previewDomain) {
+          throw new Error('A compose project has no previews: remove the preview domain first')
+        }
+      }
+      project.runtime = input.runtime
     }
+    if (input.previewDomain && oneCopy(project)) {
+      throw new Error(`${project.name} runs ${oneCopyKind(project)}, which has no previews`)
+    }
+    if (input.composeFile !== undefined) project.composeFile = input.composeFile || null
+    if (input.composeService !== undefined) project.composeService = input.composeService || null
     if (input.previewDomain !== undefined) project.previewDomain = input.previewDomain
     if (input.containerPort !== undefined) project.containerPort = input.containerPort
     if (input.autoDeploy !== undefined) project.autoDeploy = input.autoDeploy
     if (input.healthPath !== undefined) project.healthPath = input.healthPath
-    if (input.runtime !== undefined) {
-      if (project.app && input.runtime === 'native') {
-        throw new Error(`${project.name} runs a catalogue app, which needs Docker`)
-      }
-      project.runtime = input.runtime
-    }
     await assertProjectChange(project, () => {
       if (input.memoryMb !== undefined) project.memoryMb = input.memoryMb
       if (input.cpus !== undefined) project.cpus = input.cpus
@@ -402,6 +439,8 @@ defineOperation({
       containerPort: project.containerPort,
       autoDeploy: project.autoDeploy,
       runtime: project.runtime,
+      composeFile: project.composeFile,
+      composeService: project.composeService,
     }
   },
 })

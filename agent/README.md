@@ -182,11 +182,41 @@ Docker is on), Native or Docker.
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
 ```
 
+### Compose projects (Docker)
+
+A `build.run` job with engine `compose` runs the repository's own compose file
+(`composeFile`, or `compose.yaml` and the usual names; `composeService` is the web
+service). The agent never runs the file as written:
+
+1. The raw file may not use `env_file`, `include`, `extends`, `secrets`, `configs` or
+   `label_file` (they read other files on the server), and may not be a link out of the
+   repository.
+2. `docker compose config` normalizes it with an empty environment and `--env-file
+   /dev/null`, and the result is checked against an allow-list: no `privileged`, `cap_add`,
+   `devices`, `network_mode`, `pid`, `ipc`, `security_opt`, `sysctls` or `volumes_from`;
+   only named volumes and tmpfs (no host folders); build contexts and Dockerfiles inside the
+   repository after following links (no remote Git contexts, `additional_contexts` or build
+   secrets); volumes without drivers or external names.
+3. Services with `build:` are built as `rootadmin/<project>-<service>:<build>`; the others
+   are pulled and pinned by digest. The checkout is then deleted: the record under
+   `<data_dir>/compose/records` is all a deploy needs.
+
+`container.run` with such a build writes the stack to `<data_dir>/compose/run/<name>.json`
+(root only, it holds the environment) and starts it with `docker compose up --no-build`.
+Every service gets the project's environment, memory and CPU limits, `pids_limit` 512,
+`no-new-privileges` and the customer's slice as `cgroup_parent`; published ports are
+dropped and only the web service is published, on `127.0.0.1:<port>`. The web service
+also joins the add-on network (`rootadmin` or the customer's `ra-net-<id>`). Volumes are
+`ra-vol-<project>-<volume>`, created by the agent and kept when a stack is removed.
+`container.remove` and `container.logs` run `docker compose down` and `logs`. Builds of
+compose stacks run in Docker's own cgroup, not the customer's slice.
+
 ### Docker on demand (optional)
 
 Docker is not needed for the agent itself. With `docker.manage`, an admin can install it
 from the panel (operation `server.docker.install`): the agent installs the distribution's
-`docker.io`, starts it, sets `builds.enabled` in this file and restarts (systemd brings it
+`docker.io` and its Compose plugin (`docker-compose-v2` on Ubuntu, `docker-compose` on
+Debian), starts it, sets `builds.enabled` in this file and restarts (systemd brings it
 back). The installer sets it; leave it out to manage Docker yourself.
 
 ```json

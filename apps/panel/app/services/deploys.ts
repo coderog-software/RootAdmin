@@ -16,6 +16,7 @@ import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
 import { assertActive, assertRoom, previewDelta, tenantArg } from '#services/customer_limits'
 import { appSpecOf } from '#app/catalogue/templates'
+import { oneCopy, oneCopyKind } from '#services/builds'
 
 /**
  * Deployments (M8). A deployment runs one build's image as a container on
@@ -208,9 +209,13 @@ export function appVolumes(project: Project) {
   return [{ name: `ra-vol-${project.slug}-data`.slice(0, 70), path: app.volumePath }]
 }
 
-/** Apps run one copy on their own server: their data volume is not shared. */
+/**
+ * Apps and compose stacks run one copy on their own server: their data
+ * volumes are not shared.
+ */
 export function assertNotApp(project: Project, what: string) {
-  if (project.app) throw new Error(`${project.name} runs a catalogue app, which ${what}`)
+  if (oneCopy(project))
+    throw new Error(`${project.name} runs ${oneCopyKind(project)}, which ${what}`)
 }
 
 async function removeContainer(serverId: string, name: string, operationId: string) {
@@ -304,7 +309,7 @@ export async function deploy(
     throw new Error(`Build #${build.number} did not succeed, so it cannot be deployed`)
   }
   const { environment, operationId } = opts
-  if (project.app && environment !== 'production') {
+  if (oneCopy(project) && environment !== 'production') {
     assertNotApp(project, 'runs in production only')
   }
   const branch = environment === 'production' ? project.branch : build.branch
@@ -335,11 +340,11 @@ export async function deploy(
   const number = Number(last?.n ?? 0) + 1
   const containerPort = containerPortFor(project, build)
   const tag = environment === 'production' ? 'prod' : `pv-${branchSlug(branch).slice(0, 20)}`
-  const count = project.app ? 1 : replicaCount(project, environment)
+  const count = oneCopy(project) ? 1 : replicaCount(project, environment)
   const container = `ra-${project.slug}-${tag}-${number}`.replace(/-+/g, '-')
   // Production copies go round-robin over the project's servers (M16), the primary first.
   const servers =
-    environment === 'production' && !project.app ? serversOf(project) : [project.serverId]
+    environment === 'production' && !oneCopy(project) ? serversOf(project) : [project.serverId]
   const addrs = await meshIps(servers.slice(1))
   const portsBy = new Map<string, number[]>()
   for (const id of servers) {
@@ -415,10 +420,11 @@ export async function deploy(
     }
   }
 
-  // A catalogue app's data volume is not safe to share between two copies,
-  // so the old copy stops first (a short outage instead of blue/green).
+  // A catalogue app's or compose stack's volumes are not safe to share
+  // between two copies, so the old copy stops first (a short outage
+  // instead of blue/green).
   const stopped: Deployment[] = []
-  if (project.app) {
+  if (oneCopy(project)) {
     const running = await Deployment.query()
       .where('project_id', project.id)
       .where('environment', environment)
@@ -447,7 +453,7 @@ export async function deploy(
 
   // Workers (production only) start before traffic moves, so a broken
   // worker fails the deploy and the live version keeps running.
-  if (environment === 'production' && !project.app) {
+  if (environment === 'production' && !oneCopy(project)) {
     try {
       deployment.workers = JSON.stringify(
         await startWorkers(project, build, deployment, env, labels, operationId)
