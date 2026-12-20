@@ -198,7 +198,7 @@ service). The agent never runs the file as written:
    repository after following links (no remote Git contexts, `additional_contexts` or build
    secrets); volumes without drivers or external names.
 3. Services with `build:` are built as `rootadmin/<project>-<service>:<build>`; the others
-   are pulled and pinned by digest. The checkout is then deleted: the record under
+   are pulled and pinned by digest. Builds run in the customer's slice. The checkout is then deleted: the record under
    `<data_dir>/compose/records` is all a deploy needs.
 
 `container.run` with such a build writes the stack to `<data_dir>/compose/run/<name>.json`
@@ -208,8 +208,10 @@ Every service gets the project's environment, memory and CPU limits, `pids_limit
 dropped and only the web service is published, on `127.0.0.1:<port>`. The web service
 also joins the add-on network (`rootadmin` or the customer's `ra-net-<id>`). Volumes are
 `ra-vol-<project>-<volume>`, created by the agent and kept when a stack is removed.
-`container.remove` and `container.logs` run `docker compose down` and `logs`. Builds of
-compose stacks run in Docker's own cgroup, not the customer's slice.
+`container.remove` and `container.logs` run `docker compose down` and `logs`. Each built
+service is a `docker build` with the customer's slice as `--cgroup-parent`.
+`project.volumes.remove` (sent when a project is deleted with its data) removes the
+project's `ra-vol-<project>-` volumes.
 
 ### Docker on demand (optional)
 

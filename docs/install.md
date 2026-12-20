@@ -89,7 +89,9 @@ host networking, devices, extra capabilities, `env_file` and `include`. Services
 gets the project's environment variables, its memory and CPU limits and the customer's
 slice; only the web service is published, on a loopback port behind Caddy. Named volumes
 keep their data across deploys (`ra-vol-<project>-<volume>`), so a stack runs one copy, in
-production only, and a deploy stops the old stack before starting the new one.
+production only, and a deploy stops the old stack before starting the new one. Deleting
+a project stops it everywhere; its volumes stay unless you tick **Also delete its data
+volumes**.
 
 ### Docker, later
 

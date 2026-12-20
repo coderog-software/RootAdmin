@@ -262,4 +262,43 @@ test.group('Docker Compose projects (M19)', (group) => {
       assert.match(op.error ?? '', why, name)
     }
   })
+
+  test('deleting a project stops it and, when asked, deletes its volumes', async ({ assert }) => {
+    const { token, actor, project, server } = await world()
+    const build = await Build.create({
+      projectId: project.id,
+      number: 1,
+      status: 'succeeded',
+      trigger: 'manual',
+      branch: 'main',
+      image: `rootadmin/${project.slug}:1`,
+    })
+    await Deployment.create({
+      projectId: project.id,
+      buildId: build.id,
+      serverId: server.id,
+      number: 1,
+      environment: 'production',
+      branch: 'main',
+      status: 'active',
+      container: 'ra-shop-prod-1',
+      port: 20000,
+    })
+    const { operation } = await engine.request(
+      'project.delete',
+      { projectId: project.id, deleteData: true },
+      actor
+    )
+    const seen = await finish(token, engine.drain())
+    await operation.refresh()
+    assert.equal(operation.status, 'succeeded', operation.error ?? '')
+    assert.deepEqual(
+      seen.map((j) => [j.kind, j.args.name ?? j.args.project]),
+      [
+        ['container.remove', 'ra-shop-prod-1'],
+        ['project.volumes.remove', project.slug],
+      ]
+    )
+    assert.isNull(await Project.find(project.id))
+  }).timeout(120_000)
 })

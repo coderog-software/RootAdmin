@@ -462,6 +462,21 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		}
 		return res, nil
 
+	case "project.volumes.remove":
+		var a struct {
+			Project string `json:"project"`
+		}
+		if err := strictJSON(j.Args, &a); err != nil {
+			return nil, err
+		}
+		if !r.Config.BuildsEnabled() {
+			// No Docker here, so there are no volumes.
+			return map[string]any{"removed": []string{}}, nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		return r.Compose.RemoveVolumes(ctx, a.Project)
+
 	case "addon.remove":
 		if !r.Config.BuildsEnabled() {
 			return nil, errBuildsOff

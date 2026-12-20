@@ -250,11 +250,18 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 	if err := writePrivate(plan, spec); err != nil {
 		return nil, err
 	}
-	if built > 0 {
-		fmt.Fprintf(log, "==> Building %d service(s)\n", built)
-		if err := m.Stream(ctx, ctxDir, []string{"DOCKER_BUILDKIT=1"}, log, "docker",
-			composeArgs(project, plan, ctxDir, "build")...); err != nil {
-			return nil, fmt.Errorf("docker compose build failed: %w", err)
+	// Each built service is a plain docker build, so a customer's build
+	// steps run in the customer's slice like any other build.
+	for _, name := range sortedKeys(services) {
+		svc := asMap(services[name])
+		if svc["pull_policy"] != "build" {
+			continue
+		}
+		img, _ := svc["image"].(string)
+		fmt.Fprintf(log, "==> Building service %s as %s\n", name, img)
+		args := buildArgs(asMap(svc["build"]), img, a.BuildID, sha, a.Slice)
+		if err := m.Stream(ctx, ctxDir, []string{"DOCKER_BUILDKIT=1"}, log, "docker", args...); err != nil {
+			return nil, fmt.Errorf("docker build of service %s failed: %w", name, err)
 		}
 	}
 	if built < len(services) {
@@ -291,6 +298,38 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 		Note: "Images of a compose stack are not scanned for OS packages yet."}
 	fmt.Fprintf(log, "==> Stack ready: %d service(s), web traffic to %s\n", len(services), web)
 	return &build.Result{Commit: sha, Message: msg, Framework: Framework, Image: a.Image, Inventory: inv}, nil
+}
+
+// buildArgs is the docker build command for a checked build section.
+func buildArgs(b map[string]any, img, buildID, sha, slice string) []string {
+	ctxDir, _ := b["context"].(string)
+	args := []string{"build", "--progress", "plain", "--tag", img,
+		"--label", "rootadmin.build=" + buildID,
+		"--label", "org.opencontainers.image.revision=" + sha}
+	if f, _ := b["dockerfile"].(string); f != "" {
+		if !filepath.IsAbs(f) {
+			f = filepath.Join(ctxDir, f)
+		}
+		args = append(args, "--file", f)
+	}
+	if t, _ := b["target"].(string); t != "" {
+		args = append(args, "--target", t)
+	}
+	for _, k := range sortedKeys(asMap(b["args"])) {
+		// A null value means "from the environment", which is empty here.
+		if v, ok := asMap(b["args"])[k].(string); ok {
+			args = append(args, "--build-arg", k+"="+v)
+		}
+	}
+	for _, k := range sortedKeys(asMap(b["labels"])) {
+		if v, ok := asMap(b["labels"])[k].(string); ok && !strings.HasPrefix(k, "rootadmin.") {
+			args = append(args, "--label", k+"="+v)
+		}
+	}
+	if slice != "" {
+		args = append(args, "--cgroup-parent", slice)
+	}
+	return append(args, "--", ctxDir)
 }
 
 func compactPkgs(list []inventory.Package) [][3]string {
@@ -437,6 +476,41 @@ func (m *Manager) Remove(ctx context.Context, name string) (map[string]any, erro
 	}
 	_ = os.Remove(m.runPath(name))
 	return map[string]any{"name": name, "removed": true}, nil
+}
+
+var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+
+// RemoveVolumes deletes a deleted project's data: its stack volumes
+// (labelled with the project) and a catalogue app's data volume. A volume
+// still in use by a container is not removed and fails the job.
+func (m *Manager) RemoveVolumes(ctx context.Context, slug string) (map[string]any, error) {
+	if !slugRe.MatchString(slug) {
+		return nil, fmt.Errorf("invalid project %q", slug)
+	}
+	out, code, err := m.Exec(ctx, "docker", "volume", "ls", "--quiet", "--filter", "label=rootadmin.project="+slug)
+	if err != nil || code != 0 {
+		return nil, fmt.Errorf("docker volume ls failed (exit %d): %s", code, clip(out))
+	}
+	names := strings.Fields(out)
+	app := "ra-vol-" + slug + "-data"
+	if _, code, err := m.Exec(ctx, "docker", "volume", "inspect", "--format", "{{.Name}}", "--", app); err == nil && code == 0 {
+		names = append(names, app)
+	}
+	removed := []string{}
+	seen := map[string]bool{}
+	for _, n := range names {
+		// Only RootAdmin's own volumes for this project, whatever the label says.
+		if seen[n] || !strings.HasPrefix(n, "ra-vol-"+slug+"-") {
+			continue
+		}
+		seen[n] = true
+		out, code, err := m.Exec(ctx, "docker", "volume", "rm", "--", n)
+		if err != nil || code != 0 {
+			return nil, fmt.Errorf("could not remove volume %s (exit %d): %s", n, code, clip(out))
+		}
+		removed = append(removed, n)
+	}
+	return map[string]any{"removed": removed}, nil
 }
 
 // Logs writes the last lines of every service of a stack.
