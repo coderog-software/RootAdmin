@@ -7,7 +7,7 @@ name: Release
 # - build provenance attestations for all of them (gh attestation verify)
 #
 # A pull request that changes what goes into a release builds everything as
-# a dry run (version 0.0.0-check): nothing is pushed, attested or published.
+# a dry run (version 0.0.0-beta.0): nothing is pushed, attested or published.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
@@ -34,7 +34,7 @@ jobs:
     steps:
       - id: v
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-check' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-beta.0' }}
         run: |
           case "$TAG" in
             *-beta.*) channel=beta ;;
