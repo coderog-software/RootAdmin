@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
-
-	"github.com/coderog-software/rootadmin/agent/internal/container"
 )
 
 // Storage add-ons (Garage) are backed up as a tar stream of every object in
@@ -170,7 +168,8 @@ func (m *Manager) sourceS3(ctx context.Context, a Args) (*S3, error) {
 	if a.Source.Endpoint != "" {
 		return nil, errors.New("the storage endpoint is set by the agent")
 	}
-	format := `{{with index .NetworkSettings.Networks "` + container.Network + `"}}{{.IPAddress}}{{end}}`
+	// The add-on's one network: the shared one or its customer's own.
+	format := `{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}`
 	if stderr, err := m.Pipe(ctx, nil, &out, "docker", "inspect", "--format", format, "--", a.Addon); err != nil {
 		return nil, fmt.Errorf("could not find %s: %s", a.Addon, clipText(stderr, 200))
 	}

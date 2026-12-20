@@ -221,7 +221,22 @@ export async function startingLimits(customerId: string) {
  * (M19): the customer's id (16 hex characters) and the package's totals.
  * Undefined for projects and add-ons that belong to no customer.
  */
-export type Tenant = { id: string; memoryMb: number; cpus: number }
+export type Tenant = { id: string; memoryMb: number; cpus: number; network?: true }
+
+/**
+ * How a customer is kept apart (M19). 'native': each project as its own
+ * Linux user, all in the customer's slice. 'container': every project in
+ * Docker, on a private network of the customer's own, in the same slice.
+ */
+export const CUSTOMER_ISOLATIONS = ['native', 'container'] as const
+export type CustomerIsolation = (typeof CUSTOMER_ISOLATIONS)[number]
+
+/** Whether a customer's projects must build and run in containers. */
+export async function inContainers(customerId: string | null) {
+  if (!customerId) return false
+  const customer = await Customer.find(customerId)
+  return customer?.isolation === 'container'
+}
 
 export async function tenantFor(customerId: string | null): Promise<Tenant | undefined> {
   if (!customerId) return undefined
@@ -232,6 +247,7 @@ export async function tenantFor(customerId: string | null): Promise<Tenant | und
     id: customer.id.replaceAll('-', '').toLowerCase().slice(0, 16),
     memoryMb: num(pkg?.maxMemoryMb) ?? 0,
     cpus: num(pkg?.maxCpus) ?? 0,
+    ...(customer.isolation === 'container' ? { network: true as const } : {}),
   }
 }
 

@@ -71,7 +71,9 @@ cron jobs run as sandboxed one-off commands. Deploys are blue/green with a healt
 with containers. Project files live in `/var/lib/rootadmin/sites/<project>`.
 
 Each hosting customer's processes share one systemd slice capped at their package's memory,
-CPU and process totals, whether they run natively or in containers.
+CPU and process totals, whether they run natively or in containers. An admin can also put a
+customer **in containers** (on the customer's page): its projects then build and run in
+Docker, on a private network only that customer's containers and add-ons share.
 
 Databases and catalogue apps need Docker for now. A project's **Runtime** setting picks Automatic (native when possible), Native or Docker.
 

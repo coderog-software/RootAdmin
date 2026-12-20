@@ -165,7 +165,8 @@ reports within 3 working days.
   virtual environment; app servers added by RootAdmin are pinned versions (ADR 0045).
   Each hosting customer's processes (native apps, workers, builds, cron jobs, and Docker
   containers and add-ons) share one systemd slice capped at the package's memory, CPU
-  and process totals (ADR 0046).
+  and process totals (ADR 0046). Customers put in containers also get a Docker network of
+  their own, so other customers' containers cannot reach their add-ons (ADR 0047).
 - Several panels (module M16): with Postgres, set `DB_SSL=true` unless the database is on a
   private network; it checks the server certificate. Every panel needs the same APP_KEY, so
   treat each panel host as holding all secrets. Agents fail over only on network errors and

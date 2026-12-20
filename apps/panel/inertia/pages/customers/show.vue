@@ -196,6 +196,41 @@ const suspended = computed(() => props.customer.status !== 'active')
           </div>
         </CrCard>
 
+        <CrCard v-if="!mine" title="Isolation">
+          <div class="cr-card__section cr-stack">
+            <p class="cr-text-secondary" style="margin: 0">
+              <template v-if="customer.isolation === 'container'">
+                In containers: every project builds and runs in Docker, on a private network only
+                this customer's containers and add-ons share.
+              </template>
+              <template v-else>
+                Native: each project runs as its own Linux user. No Docker needed.
+              </template>
+              Either way, everything of this customer shares one cap on memory, CPU and processes
+              from its package.
+            </p>
+            <div class="cr-inline">
+              <CrButton
+                v-if="customer.isolation !== 'container'"
+                size="sm"
+                @click="
+                  op('customer.isolation.set', { customerId: customer.id, isolation: 'container' })
+                "
+                >Use containers</CrButton
+              >
+              <CrButton
+                v-else
+                size="sm"
+                @click="
+                  op('customer.isolation.set', { customerId: customer.id, isolation: 'native' })
+                "
+                >Use native</CrButton
+              >
+              <span class="cr-text-sm cr-text-muted">Applies on each project's next deploy.</span>
+            </div>
+          </div>
+        </CrCard>
+
         <CrCard title="Projects">
           <div v-if="!projects.length" class="cr-card__section">
             <CrEmptyState title="No projects" icon="folder" center>{{

@@ -106,6 +106,16 @@ type Args struct {
 	// all of the customer's processes use together. Slice is set by the agent.
 	Tenant *tenant.Tenant `json:"tenant,omitempty"`
 	Slice  string         `json:"-"`
+	// Network is the customer's own network, set by the agent; "" means
+	// the shared one.
+	Network string `json:"-"`
+}
+
+func (a *Args) network() string {
+	if a.Network != "" {
+		return a.Network
+	}
+	return container.Network
 }
 
 func need(ok bool, msg string) error {
@@ -244,7 +254,7 @@ func (m *Manager) Run(ctx context.Context, a Args, log io.Writer) (map[string]an
 	if err := a.Validate(); err != nil {
 		return nil, err
 	}
-	if err := container.EnsureNetwork(ctx, m.Exec); err != nil {
+	if err := container.EnsureNetwork(ctx, m.Exec, a.network()); err != nil {
 		return nil, err
 	}
 	state, _, _ := m.Exec(ctx, "docker", "inspect", "--format", "{{.Config.Image}} {{.State.Running}}", "--", a.Name)
@@ -269,7 +279,7 @@ func (m *Manager) Run(ctx context.Context, a Args, log io.Writer) (map[string]an
 			return nil, fmt.Errorf("storage setup failed: %w", err)
 		}
 	}
-	fmt.Fprintf(log, "==> %s is ready at %s:%d on the %s network\n", a.Name, a.Name, spec.port, container.Network)
+	fmt.Fprintf(log, "==> %s is ready at %s:%d on the %s network\n", a.Name, a.Name, spec.port, a.network())
 	return map[string]any{"name": a.Name, "host": a.Name, "port": spec.port, "image": a.image(), "ready": true}, nil
 }
 
@@ -293,7 +303,7 @@ func (m *Manager) start(ctx context.Context, a Args, log io.Writer) error {
 
 	spec := specs[a.Kind]
 	args := []string{"run", "--detach", "--name", a.Name,
-		"--network", container.Network, "--network-alias", a.Name,
+		"--network", a.network(), "--network-alias", a.Name,
 		"--restart", "unless-stopped",
 		"--env-file", envFile,
 		"--security-opt", "no-new-privileges",
@@ -331,7 +341,8 @@ func (m *Manager) start(ctx context.Context, a Args, log io.Writer) error {
 // first-run setup is done, so this is a real readiness check.
 func (m *Manager) waitReady(ctx context.Context, name string, port int) (string, error) {
 	deadline := time.Now().Add(readyTimeout)
-	format := `{{.State.Running}} {{with index .NetworkSettings.Networks "` + container.Network + `"}}{{.IPAddress}}{{end}}`
+	// Add-ons join one network: the shared one or their customer's own.
+	format := `{{.State.Running}} {{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}`
 	for {
 		out, _, _ := m.Exec(ctx, "docker", "inspect", "--format", format, "--", name)
 		f := strings.Fields(out)

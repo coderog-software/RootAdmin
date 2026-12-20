@@ -87,19 +87,27 @@ func privateRegistry(img string) bool {
 // it is published to the host.
 const Network = "rootadmin"
 
+// tenantNetwork is a hosting customer's own network (M19).
+var tenantNetwork = regexp.MustCompile(`^ra-net-[a-f0-9]{16}$`)
+
 func validNetwork(n string) error {
-	if n != "" && n != Network {
+	if n != "" && n != Network && !tenantNetwork.MatchString(n) {
 		return fmt.Errorf("invalid network %q", n)
 	}
 	return nil
 }
 
-// EnsureNetwork creates the shared network when it does not exist yet.
-func EnsureNetwork(ctx context.Context, exec Exec) error {
-	if _, code, err := exec(ctx, "docker", "network", "inspect", "--format", "{{.Name}}", "--", Network); err == nil && code == 0 {
+// EnsureNetwork creates a network (the shared one, or a customer's own)
+// when it does not exist yet. Docker keeps separate bridge networks from
+// reaching each other.
+func EnsureNetwork(ctx context.Context, exec Exec, name string) error {
+	if err := validNetwork(name); err != nil || name == "" {
+		return fmt.Errorf("invalid network %q", name)
+	}
+	if _, code, err := exec(ctx, "docker", "network", "inspect", "--format", "{{.Name}}", "--", name); err == nil && code == 0 {
 		return nil
 	}
-	out, code, err := exec(ctx, "docker", "network", "create", "--driver", "bridge", "--label", "rootadmin.managed=true", "--", Network)
+	out, code, err := exec(ctx, "docker", "network", "create", "--driver", "bridge", "--label", "rootadmin.managed=true", "--", name)
 	if (err != nil || code != 0) && !strings.Contains(out, "already exists") {
 		return fmt.Errorf("docker network create failed (exit %d): %s", code, clip(out))
 	}
@@ -111,7 +119,7 @@ func (m *Manager) networkArgs(ctx context.Context, n string) ([]string, error) {
 	if n == "" {
 		return nil, nil
 	}
-	if err := EnsureNetwork(ctx, m.Exec); err != nil {
+	if err := EnsureNetwork(ctx, m.Exec, n); err != nil {
 		return nil, err
 	}
 	return []string{"--network", n}, nil
