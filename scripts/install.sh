@@ -174,7 +174,8 @@ if [ ! -d "$REL" ]; then
   tar -xzf "$TMP/$PANEL_FILE" -C "$REL.new" --no-same-owner
   rm -rf "$REL.new/app/apps/panel/tmp"
   ln -s "$DATA/panel" "$REL.new/app/apps/panel/tmp"
-  chmod -R go-w "$REL.new"
+  # Readable by the services, writable by root only, whatever modes the archive had.
+  chmod -R u=rwX,go=rX "$REL.new"
   mv "$REL.new" "$REL"
 fi
 ln -sfn "$REL" "$OPT/current"

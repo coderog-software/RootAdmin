@@ -113,7 +113,7 @@ jobs:
           for arch in amd64 arm64; do
             docker buildx build -f apps/panel/Dockerfile --target bundle \
               --platform "linux/$arch" --output "type=local,dest=bundle-$arch" .
-            tar -C "bundle-$arch" -czf "dist/rootadmin-panel_${VERSION}_linux_${arch}.tar.gz" .
+            tar -C "bundle-$arch" --owner=0 --group=0 --mode=u+rwX,go+rX,go-w -czf "dist/rootadmin-panel_${VERSION}_linux_${arch}.tar.gz" .
           done
       - name: Agent (Linux servers)
         working-directory: agent
