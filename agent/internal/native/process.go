@@ -243,6 +243,9 @@ func (m *Manager) RunOnce(ctx context.Context, a container.OnceArgs, rec *Record
 		"-p", "RuntimeMaxSec=" + strconv.Itoa(a.TimeoutSeconds),
 		"-p", "TasksMax=512",
 	}
+	if a.Slice != "" {
+		args = append(args, "--slice="+a.Slice)
+	}
 	for _, h := range hardening {
 		args = append(args, "-p", h)
 	}
