@@ -33,7 +33,10 @@ export type ProjectView = {
   containerPort: number | null
   autoDeploy: boolean
   healthPath: string | null
-  runtime: 'auto' | 'native' | 'docker'
+  runtime: 'auto' | 'native' | 'docker' | 'compose'
+  /** compose runtime: the file ('' for compose.yaml) and the web service. */
+  composeFile: string | null
+  composeService: string | null
   memoryMb: number | null
   cpus: number | null
   replicas: number

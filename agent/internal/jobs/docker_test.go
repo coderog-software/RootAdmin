@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -40,7 +41,7 @@ func TestDockerInstallTurnsOnContainers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(*calls) != len(dockerSteps) || (*calls)[1].name != "env" || !strings.Contains(strings.Join((*calls)[1].args, " "), "apt-get install -y -q docker.io") {
+	if len(*calls) != len(dockerSteps)+2 || !strings.Contains(fmt.Sprint((*calls)[len(dockerSteps)]), "docker-compose-v2") || (*calls)[1].name != "env" || !strings.Contains(strings.Join((*calls)[1].args, " "), "apt-get install -y -q docker.io") {
 		t.Fatalf("calls = %v", *calls)
 	}
 	if !r.Config.BuildsEnabled() || !restarted || out.(map[string]any)["restarting"] != true {

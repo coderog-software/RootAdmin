@@ -75,13 +75,27 @@ CPU and process totals, whether they run natively or in containers. An admin can
 customer **in containers** (on the customer's page): its projects then build and run in
 Docker, on a private network only that customer's containers and add-ons share.
 
-Databases and catalogue apps need Docker for now. A project's **Runtime** setting picks Automatic (native when possible), Native or Docker.
+Databases and catalogue apps need Docker for now. A project's **Runtime** setting picks Automatic (native when possible), Native, Docker, or **Docker Compose**.
+
+### Docker Compose projects
+
+With Docker on, a project can run its repository's own compose file (`compose.yaml` or
+`docker-compose.yml` in its root directory, or a path you set). Pick **Docker Compose
+file from the repository** as the runtime and name the service that gets web traffic
+(not needed when there is one service, or one called `web`). RootAdmin checks the file
+before anything runs and refuses privileged services, host folders, the Docker socket,
+host networking, devices, extra capabilities, `env_file` and `include`. Services with a
+`build:` section are built, others are pulled and pinned to what was pulled. Every service
+gets the project's environment variables, its memory and CPU limits and the customer's
+slice; only the web service is published, on a loopback port behind Caddy. Named volumes
+keep their data across deploys (`ra-vol-<project>-<volume>`), so a stack runs one copy, in
+production only, and a deploy stops the old stack before starting the new one.
 
 ### Docker, later
 
 On the server's page the panel shows whether Docker is on. When it is off, an admin can run
 **Install Docker** (operation `server.docker.install`, high risk). The agent installs the
-distribution's `docker.io`, starts it, turns on container work in its config and restarts.
+distribution's `docker.io` and its Compose plugin, starts it, turns on container work in its config and restarts.
 Agents only do this when `agent.json` has `"docker": {"manage": true}`, which the installer
 sets. Running the installer again with `--with-docker` does the same.
 

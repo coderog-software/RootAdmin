@@ -14,17 +14,41 @@ import { assertActive, inContainers, tenantArg } from '#services/customer_limits
  * Source code never passes through the panel.
  */
 
-/** How a project builds and runs (M19). 'auto': native when the server can. */
-export const PROJECT_RUNTIMES = ['auto', 'native', 'docker'] as const
+/**
+ * How a project builds and runs (M19). 'auto': native when the server can;
+ * 'compose': the repository's own Docker Compose file, as one stack.
+ */
+export const PROJECT_RUNTIMES = ['auto', 'native', 'docker', 'compose'] as const
 export type ProjectRuntime = (typeof PROJECT_RUNTIMES)[number]
+
+/** A compose project runs its repository's own compose file. */
+export const isCompose = (project: Project) => !project.app && project.runtime === 'compose'
+
+/**
+ * Catalogue apps and compose stacks run one copy in production only: their
+ * data volumes are not shared between copies, servers or previews.
+ */
+export const oneCopy = (project: Project) => !!project.app || isCompose(project)
+
+/** What a one-copy project is, for error messages. */
+export const oneCopyKind = (project: Project) =>
+  project.app ? 'a catalogue app' : 'a Docker Compose stack'
 
 /** The agent's build engine for a project: '' lets the server choose. */
 export const engineFor = (project: Project) =>
-  project.app || project.runtime === 'docker'
-    ? 'docker'
-    : project.runtime === 'native'
-      ? 'native'
-      : ''
+  isCompose(project)
+    ? 'compose'
+    : project.app || project.runtime === 'docker'
+      ? 'docker'
+      : project.runtime === 'native'
+        ? 'native'
+        : ''
+
+/** The compose file of a compose project: a relative path, no "..". */
+export const COMPOSE_FILE = /^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/
+
+/** A compose service name, as Docker Compose allows it (lower case). */
+export const COMPOSE_SERVICE = /^[a-z0-9][a-z0-9_-]{0,62}$/
 
 export const BUILD_TIMEOUT_MS = 30 * 60_000
 
@@ -111,7 +135,16 @@ export async function runBuild(
         rootDir: project.rootDir,
         image,
         // A customer isolated in containers always builds with Docker.
-        engine: (await inContainers(project.customerId)) ? 'docker' : engineFor(project),
+        engine:
+          !isCompose(project) && (await inContainers(project.customerId))
+            ? 'docker'
+            : engineFor(project),
+        ...(isCompose(project)
+          ? {
+              composeFile: project.composeFile ?? '',
+              composeService: project.composeService ?? '',
+            }
+          : {}),
         ...(await tenantArg(project.customerId)),
       },
       opts.operationId,

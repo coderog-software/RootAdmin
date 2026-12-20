@@ -21,6 +21,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/addon"
 	"github.com/coderog-software/rootadmin/agent/internal/backup"
 	"github.com/coderog-software/rootadmin/agent/internal/build"
+	"github.com/coderog-software/rootadmin/agent/internal/compose"
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
 	"github.com/coderog-software/rootadmin/agent/internal/cpanel"
@@ -71,6 +72,8 @@ type Runner struct {
 	Fleet *fleet.Manager
 	// Native builds and runs projects without Docker (M19).
 	Native *native.Manager
+	// Compose builds and runs projects' own Docker Compose stacks (M19).
+	Compose *compose.Manager
 	// ConfigPath is where Config was loaded from (docker.install saves it).
 	ConfigPath string
 	// Restart asks the agent to restart itself (systemd brings it back),
@@ -159,6 +162,13 @@ func NewRunner(cfg *config.Config) *Runner {
 		StateDir:    filepath.Join(cfg.DataDir, "native"),
 		WorkDir:     filepath.Join(cfg.DataDir, "native-builds"),
 		RuntimesDir: "/opt/rootadmin/runtimes",
+	}
+	r.Compose = &compose.Manager{
+		Exec:    container.Exec(systemExec),
+		Stream:  build.SystemStream,
+		Dir:     filepath.Join(cfg.DataDir, "compose"),
+		WorkDir: filepath.Join(cfg.DataDir, "compose-builds"),
+		Dial:    container.TCPDial,
 	}
 	r.CPanel = &cpanel.Manager{
 		Pipe:       backup.SystemPipe,
@@ -253,6 +263,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			return nil, err
 		}
 		a.Slice = slice
+		if a.Engine == "compose" {
+			return r.buildCompose(ctx, j.ID, a)
+		}
 		useNative, err := r.buildEngine(a.Engine)
 		if err != nil {
 			return nil, err
@@ -290,6 +303,20 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		a.Slice = slice
 		if n := a.Tenant.NetworkName(); n != "" && a.Network != "" {
 			a.Network = n
+		}
+		if rec, ok := r.Compose.Lookup(a.Image); ok {
+			if !r.Config.BuildsEnabled() {
+				return nil, errBuildsOff
+			}
+			log := r.openLog(j.ID)
+			defer log.Close()
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+			defer cancel()
+			res, err := r.Compose.Run(ctx, a, rec, log)
+			if err != nil {
+				fmt.Fprintf(log, "==> Failed: %v\n", err)
+			}
+			return res, err
 		}
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
@@ -334,6 +361,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if n := a.Tenant.NetworkName(); n != "" && a.Network != "" {
 			a.Network = n
 		}
+		if _, ok := r.Compose.Lookup(a.Image); ok {
+			return nil, errors.New("one-off commands and cron jobs are not available for compose stacks")
+		}
 		if rec, ok := r.Native.Lookup(a.Image); ok {
 			if !r.Config.NativeEnabled() {
 				return nil, errNativeOff
@@ -370,6 +400,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Native.Has(a.Name) {
 			return r.Native.Remove(ctx, a.Name)
 		}
+		if r.Compose.Has(a.Name) {
+			return r.Compose.Remove(ctx, a.Name)
+		}
 		if !r.Config.BuildsEnabled() && !r.Config.FleetEnabled() {
 			if r.Config.NativeEnabled() {
 				// No Docker here, so there is no container by that name.
@@ -397,6 +430,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		if native {
 			return r.Native.Logs(ctx, a.Name, a.Tail, log)
+		}
+		if r.Compose.Has(a.Name) {
+			return r.Compose.Logs(ctx, a.Name, a.Tail, log)
 		}
 		return r.Containers.Logs(ctx, a.Name, a.Tail, log)
 
@@ -650,6 +686,23 @@ func (r *Runner) buildEngine(engine string) (useNative bool, err error) {
 		return false, nil
 	}
 	return false, errors.New("builds are not enabled on this agent; set native.enabled in agent.json, or install Docker")
+}
+
+// buildCompose builds a project's own compose stack; it needs Docker.
+func (r *Runner) buildCompose(ctx context.Context, jobID string, a build.Args) (any, error) {
+	if !r.Config.BuildsEnabled() {
+		return nil, errors.New("compose projects need Docker on this server: install it from the server's page first")
+	}
+	log := r.openLog(jobID)
+	defer log.Close()
+	ctx, cancel := context.WithTimeout(ctx, BuildTimeout)
+	defer cancel()
+	res, err := r.Compose.Build(ctx, a, log)
+	if err != nil {
+		fmt.Fprintf(log, "==> Failed: %v\n", err)
+		return nil, err
+	}
+	return res, nil
 }
 
 // withStatic serves native static and PHP sites (M19): a route whose

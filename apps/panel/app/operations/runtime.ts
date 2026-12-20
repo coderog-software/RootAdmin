@@ -70,7 +70,12 @@ defineOperation({
   async run(input: { projectId: string; name: string; command: string }) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
-    assertNotApp(project, 'runs its image as it is, without extra processes')
+    assertNotApp(
+      project,
+      project.app
+        ? 'runs its image as it is, without extra processes'
+        : 'defines its workers as services in its compose file'
+    )
     const existing = await Process.query()
       .where('project_id', project.id)
       .where('name', input.name)
@@ -150,7 +155,12 @@ defineOperation({
   }) {
     const project = await Project.find(input.projectId)
     if (!project) throw new Error('Project not found')
-    assertNotApp(project, 'runs its image as it is, without cron jobs')
+    assertNotApp(
+      project,
+      project.app
+        ? 'runs its image as it is, without cron jobs'
+        : 'has no cron jobs; add a scheduler service to its compose file'
+    )
     const existing = await CronJob.query()
       .where('project_id', project.id)
       .where('name', input.name)
