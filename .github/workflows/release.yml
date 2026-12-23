@@ -250,6 +250,8 @@ jobs:
         if: failure()
         run: |
           cat /etc/rootadmin/update-status || true
+          sudo journalctl -u rootadmin-caddy --no-pager | tail -60
+          sudo ss -ltnp
           sudo journalctl -u rootadmin-update -u rootadmin-panel -u rootadmin-agent -u ra-remote --no-pager | tail -200
 
   publish:
