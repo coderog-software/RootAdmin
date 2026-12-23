@@ -193,10 +193,10 @@ step(`The other server's agent follows to ${NEXT}`)
 await waitFor('the second agent to update', 240, async () => agentOf('remote-1') === `v${NEXT}`)
 assert.equal((await settled('server.agent.update', 60)).status, 'succeeded')
 assert.ok(!existsSync('/opt/ra-remote/rootadmin-agent.previous'), 'the trial is over')
-before = snapshot()
 
 step(`${NEXT} -> ${BROKEN}, which cannot start, goes back`)
 web = await login()
+before = snapshot() // after signing in, which changes the user's row
 await web('POST', '/settings/updates', { name: 'panel.update', input: { version: BROKEN } })
 await waitFor('the rollback', 300, async () => {
   const s = readFileSync('/etc/rootadmin/update-status', 'utf8')
