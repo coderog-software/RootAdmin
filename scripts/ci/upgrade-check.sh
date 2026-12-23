@@ -47,6 +47,7 @@ export ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000
 channel=stable
 case "$OLD" in *-beta.*) channel=beta ;; esac
 sh "$WWW/v$OLD/install.sh" --domain panel.localhost --version "$OLD" --channel "$channel"
+sh scripts/ci/free-443.sh
 
 export NEW NEXT BROKEN
 exec node scripts/ci/upgrade-check.mjs
