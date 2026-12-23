@@ -18,6 +18,18 @@ export const authThrottle = limiter.define('auth', (ctx) => {
     .usingKey(`auth:${ctx.request.ip()}:${email}`)
 })
 
+/**
+ * Single sign-on round trips (start + callback) per IP. No password is
+ * checked here, so the ceiling is looser than authThrottle.
+ */
+export const ssoThrottle = limiter.define('sso', (ctx) => {
+  return limiter
+    .allowRequests(30)
+    .every('1 minute')
+    .blockFor('15 mins')
+    .usingKey(`sso:${ctx.request.ip()}`)
+})
+
 /** General ceiling for authenticated app traffic. */
 export const appThrottle = limiter.define('app', (ctx) => {
   return limiter
@@ -49,4 +61,12 @@ export const enrollThrottle = limiter.define('enroll', (ctx) => {
     .every('1 minute')
     .blockFor('15 mins')
     .usingKey(`enroll:${ctx.request.ip()}`)
+})
+
+/** Git webhooks: 60 per minute per project and IP. */
+export const hookThrottle = limiter.define('hooks', (ctx) => {
+  return limiter
+    .allowRequests(60)
+    .every('1 minute')
+    .usingKey(`hooks:${ctx.params.id}:${ctx.request.ip()}`)
 })

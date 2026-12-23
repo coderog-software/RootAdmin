@@ -44,7 +44,7 @@ const shieldConfig = defineConfig({
      * Useful for external webhooks or API endpoints.
      */
     // Token-authenticated APIs (people, AI agents and server agents) carry no cookies.
-    exceptRoutes: (ctx) => /^\/(api|agent)\//.test(ctx.request.url()),
+    exceptRoutes: (ctx) => /^\/(api|agent|mcp|hooks)(\/|$)/.test(ctx.request.url()),
 
     /**
      * Expose an encrypted XSRF-TOKEN cookie for frontend HTTP clients.

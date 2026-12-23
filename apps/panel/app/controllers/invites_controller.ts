@@ -9,15 +9,18 @@ import { actorFromUser } from '#services/actor'
 
 /** Accepting a team invite: the only way new people join after setup. */
 export default class InvitesController {
-  async show({ params, inertia, response, session }: HttpContext) {
+  async show(ctx: HttpContext) {
+    const { params, inertia, response, session } = ctx
     const invite = await Invite.findUsable(params.token)
     if (!invite) {
       session.flash('error', 'This invite link is invalid or has expired')
       return response.redirect().toRoute('session.create')
     }
+    // A reseller's invite shows the reseller's brand, not the provider's.
+    ctx.brandOwner = { customerId: invite.customerId, resellerId: invite.resellerId }
     return inertia.render('auth/invite', {
       email: invite.email,
-      role: invite.role,
+      role: invite.customerId ? 'customer' : invite.role,
       token: params.token,
     })
   }
@@ -34,7 +37,16 @@ export default class InvitesController {
       await invite.save()
       if (await User.query({ client: trx }).where('email', invite.email).first()) return null
       return User.create(
-        { fullName, email: invite.email, password, role: invite.role },
+        {
+          fullName,
+          email: invite.email,
+          password,
+          role: invite.role,
+          // A customer's person (M17): the portal only.
+          customerId: invite.customerId,
+          // A reseller's person (M17 part 3): the reseller's area only.
+          resellerId: invite.resellerId,
+        },
         { client: trx }
       )
     })
@@ -49,6 +61,6 @@ export default class InvitesController {
       target: `user:${user.id}`,
       meta: { role: user.role },
     })
-    return response.redirect().toRoute('overview')
+    return response.redirect().toRoute(user.homeRoute)
   }
 }

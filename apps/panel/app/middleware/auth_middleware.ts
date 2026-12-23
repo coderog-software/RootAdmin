@@ -19,7 +19,9 @@ export default class AuthMiddleware {
     const user = ctx.auth.user!
     const viaSession = ctx.auth.authenticatedViaGuard === 'web'
 
-    if (user.disabledAt !== null || (viaSession && user.kind !== 'human')) {
+    // Customers' and resellers' people (M17) use the web UI only: no API tokens.
+    const customerToken = !viaSession && user.isTenant
+    if (user.disabledAt !== null || (viaSession && user.kind !== 'human') || customerToken) {
       if (viaSession) await ctx.auth.use('web').logout()
       throw new errors.E_UNAUTHORIZED_ACCESS('Account is disabled', {
         guardDriverName: viaSession ? 'session' : 'access_tokens',

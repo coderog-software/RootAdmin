@@ -8,6 +8,32 @@ import type { routes } from './index.ts'
 export type ParamValue = string | number | bigint | boolean
 
 export interface Registry {
+  'brand.logo': {
+    methods: ["GET","HEAD"]
+    pattern: '/brand/logo'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['panelLogo']>>>
+    }
+  }
+  'brand.reseller_logo': {
+    methods: ["GET","HEAD"]
+    pattern: '/brand/logo/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['resellerLogo']>>>
+    }
+  }
   'session.create': {
     methods: ["GET","HEAD"]
     pattern: '/login'
@@ -32,6 +58,32 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/session_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/session_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/session_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'sso.start': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/sso'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
+    }
+  }
+  'sso.callback': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/sso/callback'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
     }
   }
   'mfa.challenge': {
@@ -112,6 +164,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/invites_controller').default['accept']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'login_link.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/login/link/:token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['show']>>>
+    }
+  }
+  'login_link.store': {
+    methods: ["POST"]
+    pattern: '/login/link/:token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/login_links_controller').default['store']>>>
+    }
+  }
   'overview': {
     methods: ["GET","HEAD"]
     pattern: '/overview'
@@ -120,61 +198,9 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
-  'section.projects': {
-    methods: ["GET","HEAD"]
-    pattern: '/projects'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
-  'section.deployments': {
-    methods: ["GET","HEAD"]
-    pattern: '/deployments'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
-  'section.domains': {
-    methods: ["GET","HEAD"]
-    pattern: '/domains'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
-    }
-  }
-  'section.databases': {
-    methods: ["GET","HEAD"]
-    pattern: '/databases'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: unknown
-      errorResponse: unknown
-      rawResponse: ExtractRawResponse<unknown>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/overview_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/overview_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/overview_controller').default['index']>>>
     }
   }
   'operations.index': {
@@ -253,6 +279,279 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['show']>>>
+    }
+  }
+  'domains.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/domains'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/domains_controller').default['index']>>>
+    }
+  }
+  'databases.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/databases'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['index']>>>
+    }
+  }
+  'backups.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/backups'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['index']>>>
+    }
+  }
+  'secrets.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/secrets'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/secrets_controller').default['index']>>>
+    }
+  }
+  'security.build': {
+    methods: ["GET","HEAD"]
+    pattern: '/security/builds/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/security_controller').default['build']>>>
+    }
+  }
+  'databases.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/databases/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['show']>>>
+    }
+  }
+  'monitoring.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/monitoring'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['index']>>>
+    }
+  }
+  'logs.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/logs/:kind/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue, ParamValue]
+      params: { kind: ParamValue; id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/monitoring_controller').default['logs']>>>
+    }
+  }
+  'projects.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['index']>>>
+    }
+  }
+  'catalogue.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/catalogue'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/catalogue_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/catalogue_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/catalogue_controller').default['index']>>>
+    }
+  }
+  'imports.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/imports'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['index']>>>
+    }
+  }
+  'imports.preview': {
+    methods: ["POST"]
+    pattern: '/imports/preview'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['preview']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['preview']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['preview']>>>
+    }
+  }
+  'imports.cpanel': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUpload']>>>
+    }
+  }
+  'imports.cpanel.fetch': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel/fetch'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetch']>>>
+    }
+  }
+  'imports.cpanel.url': {
+    methods: ["POST"]
+    pattern: '/imports/cpanel/url'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelUrl']>>>
+    }
+  }
+  'imports.cpanel.fetch.status': {
+    methods: ["GET","HEAD"]
+    pattern: '/imports/cpanel/fetch/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['cpanelFetchStatus']>>>
+    }
+  }
+  'deployments.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/deployments'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['deployments']>>>
+    }
+  }
+  'projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['show']>>>
+    }
+  }
+  'projects.traffic': {
+    methods: ["GET","HEAD"]
+    pattern: '/projects/:id/traffic'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['traffic']>>>
+    }
+  }
+  'builds.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/builds/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['build']>>>
+    }
+  }
+  'builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/projects_controller').default['buildLog']>>>
     }
   }
   'settings.profile': {
@@ -398,6 +697,84 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/tokens_controller').default['destroy']>>>
     }
   }
+  'copilot.state': {
+    methods: ["GET","HEAD"]
+    pattern: '/copilot/state'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['state']>>>
+    }
+  }
+  'copilot.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/copilot/conversations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['show']>>>
+    }
+  }
+  'copilot.destroy': {
+    methods: ["DELETE"]
+    pattern: '/copilot/conversations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['destroy']>>>
+    }
+  }
+  'copilot.chat': {
+    methods: ["POST"]
+    pattern: '/copilot/chat'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['chat']>>>
+    }
+  }
+  'copilot.approve': {
+    methods: ["POST"]
+    pattern: '/copilot/plans/:id/approve'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['approve']>>>
+    }
+  }
+  'copilot.reject': {
+    methods: ["POST"]
+    pattern: '/copilot/plans/:id/reject'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['reject']>>>
+    }
+  }
   'settings.team': {
     methods: ["GET","HEAD"]
     pattern: '/settings/team'
@@ -515,6 +892,97 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/servers_controller').default['destroy']>>>
     }
   }
+  'databases.reveal': {
+    methods: ["POST"]
+    pattern: '/databases/:id/reveal'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/addons_controller').default['reveal']>>>
+    }
+  }
+  'backups.key': {
+    methods: ["POST"]
+    pattern: '/backups/targets/:id/key'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/backups_controller').default['revealKey']>>>
+    }
+  }
+  'settings.ai': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/ai'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
+    }
+  }
+  'settings.updates': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/updates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+    }
+  }
+  'settings.updates.store': {
+    methods: ["POST"]
+    pattern: '/settings/updates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+    }
+  }
+  'settings.updates.status': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/updates/status'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+    }
+  }
+  'settings.sso': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/sso'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/sso_controller').default['show']>>>
+    }
+  }
   'audit.index': {
     methods: ["GET","HEAD"]
     pattern: '/audit'
@@ -580,6 +1048,175 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['index']>>>
     }
   }
+  'agents.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/agents/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['show']>>>
+    }
+  }
+  'approvals.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/approvals'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/approvals_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/approvals_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/approvals_controller').default['index']>>>
+    }
+  }
+  'runbooks.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/runbooks'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/runbooks_controller').default['index']>>>
+    }
+  }
+  'mcp_servers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/mcp-tools'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_servers_controller').default['index']>>>
+    }
+  }
+  'plugins.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/plugins'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/plugins_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/plugins_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/plugins_controller').default['index']>>>
+    }
+  }
+  'security.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/security'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
+    }
+  }
+  'customers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/customers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['index']>>>
+    }
+  }
+  'customers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/customers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['show']>>>
+    }
+  }
+  'customers.invite': {
+    methods: ["POST"]
+    pattern: '/customers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/customers_controller').default['invite']>>>
+    }
+  }
+  'resellers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/resellers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['index']>>>
+    }
+  }
+  'resellers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/resellers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['show']>>>
+    }
+  }
+  'resellers.invite': {
+    methods: ["POST"]
+    pattern: '/resellers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/resellers_controller').default['invite']>>>
+    }
+  }
+  'settings.branding': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/branding'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/brand_controller').default['settings']>>>
+    }
+  }
   'agents.store': {
     methods: ["POST"]
     pattern: '/agents'
@@ -630,6 +1267,201 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agents_controller').default['toggleDisabled']>>>
+    }
+  }
+  'portal.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['index']>>>
+    }
+  }
+  'portal.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+    }
+  }
+  'portal.builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+    }
+  }
+  'portal.logs': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/deployments/:id/logs'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+    }
+  }
+  'portal.operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/portal/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['operation']>>>
+    }
+  }
+  'reseller.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['index']>>>
+    }
+  }
+  'reseller.customers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/customers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['customer']>>>
+    }
+  }
+  'reseller.customers.invite': {
+    methods: ["POST"]
+    pattern: '/reseller/customers/:id/invites'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['inviteCustomer']>>>
+    }
+  }
+  'reseller.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['project']>>>
+    }
+  }
+  'reseller.builds.log': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/builds/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['buildLog']>>>
+    }
+  }
+  'reseller.logs': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/deployments/:id/logs'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/portal_controller').default['logs']>>>
+    }
+  }
+  'reseller.account': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/account'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['account']>>>
+    }
+  }
+  'reseller.invite': {
+    methods: ["POST"]
+    pattern: '/reseller/invites'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['invite']>>>
+    }
+  }
+  'reseller.people.toggle': {
+    methods: ["POST"]
+    pattern: '/reseller/people/:id/toggle'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['togglePerson']>>>
+    }
+  }
+  'reseller.operations.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/reseller/operations/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/reseller_area_controller').default['operation']>>>
     }
   }
   'session.destroy': {
@@ -697,6 +1529,97 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'api.servers.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/servers'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['index']>>>
+    }
+  }
+  'api.servers.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/servers/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/servers_controller').default['show']>>>
+    }
+  }
+  'api.projects.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/projects'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['projects']>>>
+    }
+  }
+  'api.projects.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/projects/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['project']>>>
+    }
+  }
+  'api.addons.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/addons'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addons']>>>
+    }
+  }
+  'api.addons.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/addons/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['addon']>>>
+    }
+  }
+  'api.domains.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/domains/:hostname'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { hostname: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/resources_controller').default['domain']>>>
+    }
+  }
   'api.operations.show': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/operations/:id'
@@ -721,6 +1644,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/operations_controller').default['cancel']>>>
+    }
+  }
+  'api.billing.login_links': {
+    methods: ["POST"]
+    pattern: '/api/v1/billing/login-links'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/api/billing_controller').default['loginLink']>>>
     }
   }
   'agent.enroll': {
@@ -749,6 +1685,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['heartbeat']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
+  'agent.mtls': {
+    methods: ["POST"]
+    pattern: '/agent/v1/mtls'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').mtlsValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').mtlsValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mtls']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'agent.jobs': {
     methods: ["GET","HEAD"]
     pattern: '/agent/v1/jobs'
@@ -762,6 +1711,45 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['jobs']>>>
     }
   }
+  'agent.traffic': {
+    methods: ["POST"]
+    pattern: '/agent/v1/traffic'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').trafficValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').trafficValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['traffic']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.wake': {
+    methods: ["POST"]
+    pattern: '/agent/v1/wake'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').wakeValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').wakeValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.imports.archive': {
+    methods: ["GET","HEAD"]
+    pattern: '/agent/v1/imports/:id/archive'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/imports_controller').default['archive']>>>
+    }
+  }
   'agent.jobs.result': {
     methods: ["POST"]
     pattern: '/agent/v1/jobs/:id'
@@ -773,6 +1761,71 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['result']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.jobs.log': {
+    methods: ["POST"]
+    pattern: '/agent/v1/jobs/:id/log'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['log']>>>
+    }
+  }
+  'hooks.git': {
+    methods: ["POST"]
+    pattern: '/hooks/git/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+    }
+  }
+  'mcp': {
+    methods: ["POST"]
+    pattern: '/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['handle']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['handle']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['handle']>>>
+    }
+  }
+  'mcp.get': {
+    methods: ["GET","HEAD"]
+    pattern: '/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
+    }
+  }
+  'mcp.delete': {
+    methods: ["DELETE"]
+    pattern: '/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mcp_controller').default['notAllowed']>>>
     }
   }
 }

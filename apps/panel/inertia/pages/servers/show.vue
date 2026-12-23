@@ -6,6 +6,7 @@ import { CrBadge, CrBanner, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import OneTimeSecret from '~/components/one_time_secret.vue'
 import RunOperation from '~/components/run_operation.vue'
+import MetricChart from '~/components/metric_chart.vue'
 import { type CatalogEntry, when } from '~/operations'
 import { type ServerView, ago, duration, statusTone, usage } from '~/servers'
 
@@ -23,9 +24,29 @@ const props = defineProps<{
   catalog: CatalogEntry[]
   canManage: boolean
   appUrl: string
+  panelVersion: string | null
+  range: number
+  history: {
+    at: string
+    cpu: number | null
+    load1: number | null
+    memPct: number | null
+    diskPct: number | null
+  }[]
+  containers: { name: string; cpuPercent: number; memMb: number; memPercent: number }[]
 }>()
 
+const series = (field: 'cpu' | 'memPct' | 'diskPct') =>
+  props.history.map((h) => ({ at: h.at, value: h[field] }))
+const ranges = [
+  { hours: 1, label: '1 hour' },
+  { hours: 24, label: '24 hours' },
+  { hours: 168, label: '7 days' },
+]
+
 const page = usePage()
+const dockerOp = computed(() => props.catalog.find((o) => o.name === 'server.docker.install'))
+const agentUpdateOp = computed(() => props.catalog.find((o) => o.name === 'server.agent.update'))
 const s = computed(() => props.server)
 const u = computed(() => usage(s.value.metrics))
 const enrollCommand = computed(() =>
@@ -43,7 +64,10 @@ const jobTone = {
 // Keep status and metrics fresh while the page is open.
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
-  timer = setInterval(() => router.reload({ only: ['server', 'jobs'] }), 10_000)
+  timer = setInterval(
+    () => router.reload({ only: ['server', 'jobs', 'history', 'containers'] }),
+    10_000
+  )
 })
 onBeforeUnmount(() => clearInterval(timer))
 </script>
@@ -135,6 +159,54 @@ onBeforeUnmount(() => clearInterval(timer))
             >
           </div>
 
+          <CrCard title="History">
+            <template #actions>
+              <span class="cr-inline" role="group" aria-label="Time range">
+                <Link
+                  v-for="r in ranges"
+                  :key="r.hours"
+                  route="servers.show"
+                  :params="{ id: s.id }"
+                  :qs="{ hours: r.hours }"
+                  preserve-scroll
+                  :class="[
+                    'cr-btn',
+                    'cr-btn--sm',
+                    r.hours === range ? 'cr-btn--primary' : 'cr-btn--plain',
+                  ]"
+                  v-bind="r.hours === range ? { 'aria-current': 'true' } : {}"
+                  >{{ r.label }}</Link
+                >
+              </span>
+            </template>
+            <div class="cr-card__section ra-charts">
+              <MetricChart title="CPU" :points="series('cpu')" :max="100" />
+              <MetricChart title="Memory" :points="series('memPct')" :max="100" />
+              <MetricChart title="Disk" :points="series('diskPct')" :max="100" />
+            </div>
+          </CrCard>
+
+          <CrCard v-if="containers.length" title="Containers">
+            <div class="cr-table-wrap">
+              <table class="cr-table">
+                <thead>
+                  <tr>
+                    <th>Container</th>
+                    <th class="is-num">CPU</th>
+                    <th class="is-num">Memory</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="c in containers" :key="c.name">
+                    <td class="cr-mono">{{ c.name }}</td>
+                    <td class="is-num">{{ c.cpuPercent }}%</td>
+                    <td class="is-num">{{ c.memMb }} MB ({{ c.memPercent }}%)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </CrCard>
+
           <CrCard title="Recent jobs">
             <div v-if="jobs.length" class="cr-table-wrap">
               <table class="cr-table">
@@ -180,6 +252,50 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
 
         <div class="cr-stack cr-stack--loose">
+          <CrCard v-if="!s.docker && s.status === 'online' && canManage && dockerOp" title="Docker">
+            <div class="cr-card__section cr-stack">
+              <p class="cr-text-secondary">
+                Docker is off on this server, which keeps it light.
+                <template v-if="s.native"
+                  >Static sites and Node apps build and run natively; container apps, databases and
+                  Dockerfile projects need Docker.</template
+                ><template v-else>Builds, container apps and databases need it.</template>
+                <template v-if="!s.dockerInstall"
+                  >To install it from here, set <code>"docker": {"manage": true}</code> in the
+                  agent's config.</template
+                >
+              </p>
+              <RunOperation
+                v-if="s.dockerInstall"
+                :catalog="[dockerOp]"
+                :servers="[{ id: s.id, name: s.name }]"
+                :initial="{ name: 'server.docker.install', input: { serverId: s.id } }"
+              />
+            </div>
+          </CrCard>
+          <CrCard v-if="s.agentBehind && canManage" title="Agent update">
+            <div class="cr-card__section cr-stack">
+              <p class="cr-text-secondary" style="margin: 0">
+                This agent runs {{ s.agentVersion }} and the panel runs {{ panelVersion }}.
+                <template v-if="s.panelHost"
+                  >It is updated together with the panel, in Settings, Updates.</template
+                ><template v-else-if="s.agentUpdate"
+                  >It moves to the panel's version on its own when automatic agent updates are on,
+                  or now if you ask.</template
+                ><template v-else
+                  >It cannot update itself yet: replace
+                  <code>/usr/local/bin/rootadmin-agent</code> once by hand and run it as a systemd
+                  service. After that it keeps up on its own.</template
+                >
+              </p>
+              <RunOperation
+                v-if="agentUpdateOp && s.agentUpdate && !s.panelHost && s.status === 'online'"
+                :catalog="[agentUpdateOp]"
+                :servers="[{ id: s.id, name: s.name }]"
+                :initial="{ name: 'server.agent.update', input: { serverId: s.id } }"
+              />
+            </div>
+          </CrCard>
           <CrCard v-if="catalog.length && s.status === 'online'" title="Actions">
             <div class="cr-card__section">
               <RunOperation
@@ -201,7 +317,35 @@ onBeforeUnmount(() => clearInterval(timer))
                 <span class="cr-kv__key">Architecture</span><span>{{ s.arch ?? '—' }}</span>
               </div>
               <div class="cr-kv">
-                <span class="cr-kv__key">Agent</span><span>{{ s.agentVersion ?? '—' }}</span>
+                <span class="cr-kv__key">Agent</span
+                ><span class="cr-inline"
+                  >{{ s.agentVersion ?? '—' }}
+                  <CrBadge v-if="s.agentBehind" tone="warning">Behind the panel</CrBadge></span
+                >
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Connection</span
+                ><span
+                  ><CrBadge :tone="s.mtls ? 'success' : 'warning'">{{
+                    s.mtls ? 'Mutual TLS' : 'Token only'
+                  }}</CrBadge></span
+                >
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Docker</span
+                ><span
+                  ><CrBadge :tone="s.docker ? 'success' : undefined">{{
+                    s.docker ? 'On' : 'Off'
+                  }}</CrBadge></span
+                >
+              </div>
+              <div class="cr-kv">
+                <span class="cr-kv__key">Native projects</span
+                ><span
+                  ><CrBadge :tone="s.native ? 'success' : undefined">{{
+                    s.native ? 'On' : 'Off'
+                  }}</CrBadge></span
+                >
               </div>
               <div class="cr-kv">
                 <span class="cr-kv__key">Connects from</span

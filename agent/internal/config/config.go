@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Config is the agent's on-disk configuration (default /etc/rootadmin/agent.json).
@@ -18,11 +20,163 @@ type Config struct {
 	// ControlPlaneURL is where the agent dials out to. The agent never
 	// listens on a network port; all traffic is outbound.
 	ControlPlaneURL string `json:"control_plane_url"`
+	// FallbackURLs are other panels sharing the same database (M16). When the
+	// current panel cannot be reached, the agent tries the next one.
+	FallbackURLs []string `json:"fallback_urls,omitempty"`
 	// DataDir holds the agent credential. Mode 0700.
 	DataDir string `json:"data_dir"`
 	// AllowedServices are the systemd units the control plane may restart.
 	// Anything not listed is refused by the agent, whatever the panel asks.
 	AllowedServices []string `json:"allowed_services,omitempty"`
+	// Edge turns on domain routing through a local Caddy. Off when absent.
+	Edge *Edge `json:"edge,omitempty"`
+	// Builds lets the panel clone repos and run docker build here. Off when absent.
+	Builds *Builds `json:"builds,omitempty"`
+	// Firewall lets the panel manage ufw rules here (module M15). Off when absent.
+	// SSH stays open whatever the panel asks.
+	Firewall *Firewall `json:"firewall,omitempty"`
+	// Fleet lets the panel join this server to the WireGuard mesh and the
+	// private image registry (module M16). Off when absent.
+	Fleet *Fleet `json:"fleet,omitempty"`
+	// Docker lets the panel install Docker here on demand (module M19).
+	// Off when absent; the native installer turns it on.
+	Docker *Docker `json:"docker,omitempty"`
+	// Native lets the panel build and run projects without Docker (M19):
+	// static sites through Caddy, Node apps as systemd services. Off when absent.
+	Native *Native `json:"native,omitempty"`
+	// Updates controls updates from the panel. On when absent: the panel can
+	// only name a newer official release, which the agent fetches itself.
+	Updates *Updates `json:"updates,omitempty"`
+}
+
+// Updates configures updates of this agent (and of the panel on its own server).
+type Updates struct {
+	// Disabled turns updates from the panel off.
+	Disabled bool `json:"disabled,omitempty"`
+	// DownloadBase is a mirror laid out as <base>/v<version>/<file>.
+	DownloadBase string `json:"download_base,omitempty"`
+}
+
+// UpdatesEnabled reports whether the panel may start updates here.
+func (c *Config) UpdatesEnabled() bool { return c.Updates == nil || !c.Updates.Disabled }
+
+// UpdateBase is the release mirror, or "" for the official one.
+func (c *Config) UpdateBase() string {
+	if c.Updates == nil {
+		return ""
+	}
+	return c.Updates.DownloadBase
+}
+
+// Native configures native (Docker-free) projects.
+type Native struct {
+	Enabled bool `json:"enabled"`
+	// SitesDir holds project releases and data. Default /var/lib/rootadmin/sites.
+	SitesDir string `json:"sites_dir,omitempty"`
+}
+
+// NativeEnabled reports whether projects may build and run natively here.
+func (c *Config) NativeEnabled() bool { return c.Native != nil && c.Native.Enabled }
+
+// SitesDir is where native projects live.
+func (c *Config) SitesDir() string {
+	if c.Native != nil && c.Native.SitesDir != "" {
+		return c.Native.SitesDir
+	}
+	return "/var/lib/rootadmin/sites"
+}
+
+// Docker configures Docker management.
+type Docker struct {
+	// Manage allows the docker.install job (the distribution's docker.io).
+	Manage bool `json:"manage"`
+}
+
+// DockerManaged reports whether the panel may install Docker here.
+func (c *Config) DockerManaged() bool { return c.Docker != nil && c.Docker.Manage }
+
+// Fleet configures multi-server projects.
+type Fleet struct {
+	Enabled bool `json:"enabled"`
+}
+
+// FleetEnabled reports whether this server may join the mesh.
+func (c *Config) FleetEnabled() bool { return c.Fleet != nil && c.Fleet.Enabled }
+
+// Firewall configures panel-managed ufw rules.
+type Firewall struct {
+	Enabled bool `json:"enabled"`
+}
+
+// FirewallEnabled reports whether the panel may change firewall rules here.
+func (c *Config) FirewallEnabled() bool { return c.Firewall != nil && c.Firewall.Enabled }
+
+// Builds configures Git and Docker builds on this server (module M7).
+type Builds struct {
+	Enabled bool `json:"enabled"`
+	// WorkDir holds temporary checkouts. Default <data_dir>/builds.
+	WorkDir string `json:"work_dir,omitempty"`
+}
+
+// BuildsEnabled reports whether this server accepts build jobs.
+func (c *Config) BuildsEnabled() bool { return c.Builds != nil && c.Builds.Enabled }
+
+// BuildDir is where checkouts go.
+func (c *Config) BuildDir() string {
+	if c.Builds != nil && c.Builds.WorkDir != "" {
+		return c.Builds.WorkDir
+	}
+	return filepath.Join(c.DataDir, "builds")
+}
+
+// Edge configures the local Caddy that serves the server's domains.
+type Edge struct {
+	// CaddyAdminURL is Caddy's admin API. It must be on loopback, so the
+	// agent never sends configuration over the network.
+	CaddyAdminURL string `json:"caddy_admin_url"`
+	// TLSAddr is where the agent dials to inspect the certificate Caddy
+	// serves for a domain. Default 127.0.0.1:443.
+	TLSAddr string `json:"tls_addr,omitempty"`
+	// AccessLogAddr is the loopback TCP address where the agent receives
+	// Caddy's access log, for request stats and analytics (M11). Default
+	// 127.0.0.1:2021; "off" disables request logging.
+	AccessLogAddr string `json:"access_log_addr,omitempty"`
+	// WakeAddr is the loopback address of the agent's wake page: requests to
+	// a sleeping project land there and wake it (M16). Default
+	// 127.0.0.1:2022; "off" disables scale to zero on this server.
+	WakeAddr string `json:"wake_addr,omitempty"`
+	// LocalRoutes are domains this server always serves, whatever the panel
+	// sends, such as the panel's own address on the server it is installed
+	// on (M19). Upstreams must be on loopback.
+	LocalRoutes []LocalRoute `json:"local_routes,omitempty"`
+}
+
+// LocalRoute sends one domain to a loopback port.
+type LocalRoute struct {
+	Host     string `json:"host"`
+	Upstream string `json:"upstream"`
+}
+
+// Wake returns where the wake page listens, or "" when off.
+func (e *Edge) Wake() string {
+	switch e.WakeAddr {
+	case "off":
+		return ""
+	case "":
+		return "127.0.0.1:2022"
+	}
+	return e.WakeAddr
+}
+
+// AccessLog returns where Caddy should send access logs, or "" when off.
+func (e *Edge) AccessLog() string {
+	switch e.AccessLogAddr {
+	case "off":
+		return ""
+	case "":
+		return "127.0.0.1:2021"
+	}
+	return e.AccessLogAddr
 }
 
 // ServiceName matches systemd unit names: no paths, spaces or leading dashes.
@@ -54,21 +208,53 @@ func Load(path string) (*Config, error) {
 	return &c, c.Validate()
 }
 
+// PanelIsLocal reports whether the agent's panel runs on this server.
+func (c *Config) PanelIsLocal() bool {
+	u, err := url.Parse(c.ControlPlaneURL)
+	return err == nil && isLoopback(u.Hostname())
+}
+
 // Validate checks the config. HTTPS is required except for local development.
 func (c *Config) Validate() error {
 	if c.ControlPlaneURL == "" {
 		return errors.New("control_plane_url is required")
 	}
-	u, err := url.Parse(c.ControlPlaneURL)
-	if err != nil || u.Host == "" {
-		return fmt.Errorf("control_plane_url %q is not a valid URL", c.ControlPlaneURL)
+	if len(c.FallbackURLs) > 9 {
+		return errors.New("fallback_urls: at most 9")
 	}
-	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
-	if u.Scheme != "https" && !(u.Scheme == "http" && local) {
-		return fmt.Errorf("control_plane_url must use https (got %q)", u.Scheme)
+	for i, raw := range append([]string{c.ControlPlaneURL}, c.FallbackURLs...) {
+		name := "control_plane_url"
+		if i > 0 {
+			name = "fallback_urls"
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("%s %q is not a valid URL", name, raw)
+		}
+		local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1"
+		if u.Scheme != "https" && !(u.Scheme == "http" && local) {
+			return fmt.Errorf("%s must use https (got %q)", name, u.Scheme)
+		}
+		if u.User != nil {
+			return fmt.Errorf("%s must not contain credentials", name)
+		}
 	}
-	if u.User != nil {
-		return errors.New("control_plane_url must not contain credentials")
+	if c.Edge != nil {
+		if err := c.Edge.validate(); err != nil {
+			return err
+		}
+	}
+	if c.Native != nil && c.Native.SitesDir != "" && !filepath.IsAbs(c.Native.SitesDir) {
+		return errors.New("native.sites_dir must be an absolute path")
+	}
+	if c.Builds != nil && c.Builds.WorkDir != "" && !filepath.IsAbs(c.Builds.WorkDir) {
+		return errors.New("builds.work_dir must be an absolute path")
+	}
+	if base := c.UpdateBase(); base != "" {
+		u, err := url.Parse(base)
+		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) {
+			return fmt.Errorf("updates.download_base %q must be an https URL", base)
+		}
 	}
 	for _, s := range c.AllowedServices {
 		if !ServiceName.MatchString(s) {
@@ -76,6 +262,52 @@ func (c *Config) Validate() error {
 		}
 	}
 	return nil
+}
+
+func (e *Edge) validate() error {
+	u, err := url.Parse(e.CaddyAdminURL)
+	if err != nil || u.Scheme != "http" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+		return fmt.Errorf("edge.caddy_admin_url %q must look like http://127.0.0.1:2019", e.CaddyAdminURL)
+	}
+	if !isLoopback(u.Hostname()) {
+		return errors.New("edge.caddy_admin_url must be on loopback (127.0.0.1, ::1 or localhost)")
+	}
+	if a := e.AccessLog(); a != "" {
+		host, _, err := net.SplitHostPort(a)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.access_log_addr %q must be a loopback host:port or \"off\"", a)
+		}
+	}
+	if a := e.Wake(); a != "" {
+		host, _, err := net.SplitHostPort(a)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.wake_addr %q must be a loopback host:port or \"off\"", a)
+		}
+	}
+	for _, r := range e.LocalRoutes {
+		if !validHost(r.Host) {
+			return fmt.Errorf("edge.local_routes: %q is not a domain name", r.Host)
+		}
+		host, port, err := net.SplitHostPort(r.Upstream)
+		if err != nil || port == "" || !isLoopback(host) {
+			return fmt.Errorf("edge.local_routes: upstream %q must be a loopback host:port", r.Upstream)
+		}
+	}
+	if e.TLSAddr != "" {
+		host, _, err := net.SplitHostPort(e.TLSAddr)
+		if err != nil || !isLoopback(host) {
+			return fmt.Errorf("edge.tls_addr %q must be a loopback host:port", e.TLSAddr)
+		}
+	}
+	return nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // AllowsService reports whether the control plane may restart a unit.
@@ -95,6 +327,11 @@ func (c *Config) Save(path string) error {
 type Credentials struct {
 	ServerID string `json:"server_id"`
 	Token    string `json:"token"`
+	// MTLSURL and PanelPin are set once the panel pinned this agent's client
+	// certificate (M15). Then every request goes over mutual TLS to MTLSURL,
+	// and only a panel presenting the key with this pin (sha256 of SPKI) is trusted.
+	MTLSURL  string `json:"mtls_url,omitempty"`
+	PanelPin string `json:"panel_pin,omitempty"`
 }
 
 // CredentialsPath is where the credential lives inside DataDir.
@@ -169,4 +406,22 @@ func writePrivateJSON(path string, v any) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// validHost accepts lower-case DNS names such as panel.example.com.
+func validHost(h string) bool {
+	if len(h) == 0 || len(h) > 253 || !strings.Contains(h, ".") {
+		return false
+	}
+	for _, label := range strings.Split(h, ".") {
+		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, c := range label {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
 }

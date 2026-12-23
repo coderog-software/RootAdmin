@@ -1,0 +1,299 @@
+name: Release
+
+# Push a tag such as v0.2.0 (stable) or v0.2.0-beta.1 (beta) to publish:
+# - the native panel bundle (Node included) that install.sh and rootadmin-update use
+# - agent and Terraform provider binaries, the scripts and SHA256SUMS
+# - the optional panel image on ghcr.io, tagged with the version and its channel
+# - build provenance attestations for all of them (gh attestation verify)
+#
+# A pull request that changes what goes into a release builds everything as
+# a dry run (version 999.0.0-beta.0, so it counts as newer than every release):
+# nothing is pushed, attested or published.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - apps/panel/Dockerfile
+      - apps/panel/database/migrations/**
+      - apps/panel/app/services/updates.ts
+      - apps/panel/app/operations/updates.ts
+      - agent/internal/update/**
+      - agent/cmd/**
+      - scripts/**
+      - package-lock.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      channel: ${{ steps.v.outputs.channel }}
+      from: ${{ steps.from.outputs.from }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v999.0.0-beta.0' }}
+        run: |
+          case "$TAG" in
+            *-beta.*) channel=beta ;;
+            *) channel=stable ;;
+          esac
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+      # Every release has to be reachable from the one before it: the newest
+      # published release, and the newest stable one when that is another.
+      - id: from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | sed 's/^v//' | tr '-' '~' | sort -V > all
+          # Only what is older than the release being built.
+          { cat all; printf '%s\n' "$VERSION" | tr '-' '~'; } | sort -Vu \
+            | sed "/^$(printf '%s' "$VERSION" | tr '-' '~' | sed 's/\./\\./g')\$/,\$d" | tr '~' '-' > older
+          { tail -n 1 older; grep -v -- -beta older | tail -n 1; } | sort -u | grep . \
+            | jq -Rnc '[inputs]' | sed 's/^/from=/' | tee -a "$GITHUB_OUTPUT"
+
+  panel-image:
+    needs: meta
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/rootadmin-panel
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.ref_type == 'tag'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/panel/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.ref_type == 'tag' }}
+          build-args: VERSION=${{ needs.meta.outputs.version }}
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.meta.outputs.version }}
+            ${{ env.IMAGE }}:${{ needs.meta.outputs.channel }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.meta.outputs.version }}
+            org.opencontainers.image.licenses=Apache-2.0
+      - uses: actions/attest-build-provenance@v3
+        if: github.ref_type == 'tag'
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  binaries:
+    needs: meta
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Panel bundles (native install)
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            docker buildx build -f apps/panel/Dockerfile --target bundle --build-arg "VERSION=$VERSION" \
+              --platform "linux/$arch" --output "type=local,dest=bundle-$arch" .
+            tar -C "bundle-$arch" --owner=0 --group=0 --mode=u+rwX,go+rX,go-w -czf "dist/rootadmin-panel_${VERSION}_linux_${arch}.tar.gz" .
+          done
+      - name: Agent (Linux servers)
+        working-directory: agent
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags="-s -w -X main.version=v$VERSION" \
+              -o "../dist/rootadmin-agent_${VERSION}_linux_${arch}" ./cmd/rootadmin-agent
+          done
+      - name: Terraform provider (registry layout)
+        working-directory: terraform-provider
+        run: |
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            os=${target%/*}; arch=${target#*/}
+            name="terraform-provider-rootadmin_v${VERSION}"
+            [ "$os" = windows ] && name="$name.exe"
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
+              -ldflags="-s -w -X main.version=$VERSION" -o "build/$name" .
+            (cd build && zip -q "../../dist/terraform-provider-rootadmin_${VERSION}_${os}_${arch}.zip" "$name" && rm "$name")
+          done
+          printf '{"version":1,"metadata":{"protocol_versions":["6.0"]}}\n' \
+            > "../dist/terraform-provider-rootadmin_${VERSION}_manifest.json"
+      - name: Installer and checksums
+        run: |
+          cp scripts/install.sh scripts/rootadmin-update dist/
+          cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Installer runs against these files
+        run: sh -n dist/install.sh && sh -n dist/rootadmin-update && (cd dist && sha256sum -c --quiet SHA256SUMS)
+      - uses: actions/attest-build-provenance@v3
+        if: github.ref_type == 'tag'
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  # Install the files just built on a fresh Ubuntu runner, the way a server
+  # would, before anything is published.
+  install-check:
+    needs: [meta, binaries]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: www/v${{ needs.meta.outputs.version }}
+      - name: Serve the release files
+        run: |
+          (cd www && python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          sleep 1
+      - name: A server whose web ports are taken is left alone
+        run: |
+          sudo python3 -m http.server 80 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 1
+          if sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+            sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION" 2> refused.txt; then
+            echo "It installed anyway"; exit 1
+          fi
+          cat refused.txt
+          grep -q 'port 80 is already used by python3' refused.txt
+          [ ! -e /etc/rootadmin ] && [ ! -e /opt/rootadmin ]
+          sudo pkill -f 'http.server [8]0 --bind' # brackets: not sudo itself
+      - name: Install
+        run: |
+          sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+            ROOTADMIN_SKIP_PORT_CHECK="$(sh scripts/ci/free-443.sh held)" \
+            sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION"
+          sudo sh scripts/ci/free-443.sh
+      - name: Services are up and the panel answers through Caddy
+        run: |
+          systemctl is-active rootadmin-panel rootadmin-caddy rootadmin-agent
+          for i in $(seq 1 30); do
+            code=$(curl -sk -o /dev/null -w '%{http_code}' --resolve panel.localhost:443:127.0.0.1 \
+              "$(sudo cat /etc/rootadmin/setup-link)") && [ "$code" = 200 ] && break
+            sleep 2
+          done
+          [ "$code" = 200 ] || { sudo journalctl -u rootadmin-panel -u rootadmin-caddy --no-pager | tail -50; exit 1; }
+      - name: Logs
+        if: failure()
+        run: sudo journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
+
+  # Install a published release, make data in it, and take it to the files just
+  # built: with its own updater, from the panel, and into a release that cannot
+  # start and must roll back (scripts/ci/upgrade-check.mjs).
+  upgrade-check:
+    needs: [meta, binaries]
+    if: needs.meta.outputs.from != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.meta.outputs.from) }}
+    env:
+      OLD: ${{ matrix.from }}
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: www/v${{ needs.meta.outputs.version }}
+      - name: Download the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$OLD" --repo "$GITHUB_REPOSITORY" --dir "www/v$OLD" \
+            -p install.sh -p rootadmin-update -p SHA256SUMS -p '*linux_amd64' -p '*panel*linux_amd64.tar.gz'
+      - name: Upgrade, follow and roll back
+        run: sudo env "PATH=$PATH" sh scripts/ci/upgrade-check.sh "$OLD" "$VERSION" www
+      - name: Logs
+        if: failure()
+        run: |
+          cat /etc/rootadmin/update-status || true
+          sudo journalctl -u rootadmin-caddy --no-pager | tail -60
+          sudo ss -ltnp
+          sudo journalctl -u rootadmin-update -u rootadmin-panel -u rootadmin-agent -u ra-remote --no-pager | tail -200
+
+  publish:
+    needs: [meta, panel-image, binaries, install-check, upgrade-check]
+    if: github.ref_type == 'tag' && !failure() && !cancelled()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
+          REPO: ${{ github.repository }}
+        run: |
+          flags=""
+          [ "$CHANNEL" = beta ] && flags="--prerelease"
+          # What the panel shows: this version's section of CHANGELOG.md, then GitHub's list.
+          awk -v h="## ${TAG#v}" '$0 == h || index($0, h " ") == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --notes-file notes.md --generate-notes --verify-tag $flags
