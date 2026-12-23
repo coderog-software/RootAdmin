@@ -109,8 +109,10 @@ test.group('Updates', (group) => {
     await new Promise<void>((r) => http.listen(0, '127.0.0.1', r))
     env.set('UPDATE_API_URL', `http://127.0.0.1:${(http.address() as AddressInfo).port}/releases`)
     const original = { ...paths }
+    const database = env.get('DB_CONNECTION')
     return () => {
       Object.assign(paths, original)
+      env.set('DB_CONNECTION', database as never)
       env.set('UPDATE_API_URL', undefined as never)
       http.close()
     }
@@ -122,6 +124,8 @@ test.group('Updates', (group) => {
     paths.status = join(dir, 'update-status')
     await writeFile(paths.release, 'VERSION=0.2.0\nCHANNEL=stable\n')
     setRunningVersion('0.2.0')
+    // One-click updates depend on this setting; the suite also runs on Postgres.
+    env.set('DB_CONNECTION', 'sqlite')
     settings.clearCache()
     asked = []
     answer = {
@@ -290,6 +294,21 @@ test.group('Updates', (group) => {
     for (const name of ['panel.update', 'panel.channel.set', 'server.agent.update']) {
       await assert.rejects(() => engine.request(name, {}, member))
     }
+  })
+
+  test('a panel on Postgres is told to back up and use the command', async ({ assert }) => {
+    env.set('DB_CONNECTION', 'pg')
+    await server('v0.2.0', { panelHost: true })
+    const { operation } = await engine.request(
+      'panel.update',
+      { version: '0.3.0' },
+      actorFromUser(await user('admin'), 'ui')
+    )
+    await Operation.query().where('id', operation.id).update({ attempts: 2 })
+    await engine.drain()
+    await operation.refresh()
+    assert.equal(operation.status, 'failed')
+    assert.match(operation.error!, /Back up the database/)
   })
 
   test('the channel is changed on the server itself', async ({ assert }) => {
