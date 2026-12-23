@@ -219,7 +219,7 @@ test.group('Updates', (group) => {
     }
   })
 
-  test('a one-click update survives the restart it causes', async ({ assert }) => {
+  test('a one-click update survives the restart it causes', async ({ assert, cleanup }) => {
     await checkReleases()
     const { token } = await server('v0.2.0', { panelHost: true })
     const admin = await user('admin')
@@ -227,6 +227,7 @@ test.group('Updates', (group) => {
 
     // The old panel: hands the update to the agent, then is stopped.
     const old = new OperationEngine()
+    cleanup(() => old.stop())
     old.start(50)
     const job = await nextJob(token)
     assert.equal(job.kind, 'panel.update')

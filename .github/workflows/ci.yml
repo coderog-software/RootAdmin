@@ -30,6 +30,7 @@ jobs:
   panel-postgres:
     # Several panels share one Postgres (ADR 0029): run the whole suite on it too.
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
