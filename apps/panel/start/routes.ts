@@ -65,7 +65,7 @@ router
 // Authenticated app.
 router
   .group(() => {
-    router.on('/overview').renderInertia('overview', {}).as('overview')
+    router.get('/overview', [controllers.Overview, 'index']).as('overview')
 
     // Operations centre (M3). Approving is admin-only and checked again by the engine.
     router.get('/operations', [controllers.Operations, 'index']).as('operations.index')

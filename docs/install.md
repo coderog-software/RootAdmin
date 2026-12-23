@@ -21,7 +21,8 @@ curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/downloa
 | `--with-docker` | Also install Docker (the distribution's `docker.io`) |
 
 Supported: Debian 12 and 13, Ubuntu 22.04 and 24.04, on amd64 or arm64, with systemd.
-Open ports 80 and 443. Run it again at any time: keys, data, the agent's identity and the
+Ports 80 and 443 must be open and free: the installer stops before changing anything if
+another web server (nginx, Apache) already uses them. Run it again at any time: keys, data, the agent's identity and the
 owner are kept.
 
 What it sets up:

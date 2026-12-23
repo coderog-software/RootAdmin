@@ -30,6 +30,7 @@ export const controllers = {
   McpServers: () => import('#controllers/mcp_servers_controller'),
   Monitoring: () => import('#controllers/monitoring_controller'),
   Operations: () => import('#controllers/operations_controller'),
+  Overview: () => import('#controllers/overview_controller'),
   Plugins: () => import('#controllers/plugins_controller'),
   Portal: () => import('#controllers/portal_controller'),
   Projects: () => import('#controllers/projects_controller'),

@@ -2,6 +2,15 @@ import env from '#start/env'
 import app from '@adonisjs/core/services/app'
 import { defineConfig } from '@adonisjs/lucid'
 
+const postgres = {
+  client: 'pg' as const,
+  connection: {
+    connectionString: env.get('DATABASE_URL'),
+    ssl: env.get('DB_SSL') ? { rejectUnauthorized: true } : undefined,
+  },
+  pool: { min: 0, max: env.get('DB_POOL_MAX') ?? 10 },
+}
+
 const dbConfig = defineConfig({
   /**
    * Default connection used for all queries.
@@ -52,17 +61,15 @@ const dbConfig = defineConfig({
      * TLS with a verified certificate.
      */
     pg: {
-      client: 'pg',
-      connection: {
-        connectionString: env.get('DATABASE_URL'),
-        ssl: env.get('DB_SSL') ? { rejectUnauthorized: true } : undefined,
-      },
-      pool: { min: 0, max: env.get('DB_POOL_MAX') ?? 10 },
+      ...postgres,
       migrations: {
         naturalSort: true,
         paths: ['database/migrations'],
       },
     },
+
+    /** Only used by the tests, see config/limiter.ts. */
+    pg_limiter: postgres,
 
     /**
      * MySQL / MariaDB connection.

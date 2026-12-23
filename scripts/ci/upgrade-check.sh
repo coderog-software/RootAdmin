@@ -46,6 +46,8 @@ sleep 1
 export ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000
 channel=stable
 case "$OLD" in *-beta.*) channel=beta ;; esac
+ROOTADMIN_SKIP_PORT_CHECK=$(sh scripts/ci/free-443.sh held)
+export ROOTADMIN_SKIP_PORT_CHECK
 sh "$WWW/v$OLD/install.sh" --domain panel.localhost --version "$OLD" --channel "$channel"
 sh scripts/ci/free-443.sh
 
