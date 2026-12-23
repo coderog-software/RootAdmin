@@ -122,6 +122,10 @@ export interface ApiDefinition {
       toggle: typeof routes['settings.team.toggle']
     }
     ai: typeof routes['settings.ai']
+    updates: typeof routes['settings.updates'] & {
+      store: typeof routes['settings.updates.store']
+      status: typeof routes['settings.updates.status']
+    }
     sso: typeof routes['settings.sso']
     branding: typeof routes['settings.branding']
   }

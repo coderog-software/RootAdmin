@@ -21,6 +21,7 @@ const tabs = computed(() =>
           ...base,
           { route: 'settings.ai' as const, href: '/settings/ai', label: 'AI copilot' },
           { route: 'settings.sso' as const, href: '/settings/sso', label: 'Single sign-on' },
+          { route: 'settings.updates' as const, href: '/settings/updates', label: 'Updates' },
           { route: 'settings.branding' as const, href: '/settings/branding', label: 'Branding' },
         ]
       : base

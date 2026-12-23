@@ -24,6 +24,7 @@ const props = defineProps<{
   catalog: CatalogEntry[]
   canManage: boolean
   appUrl: string
+  panelVersion: string | null
   range: number
   history: {
     at: string
@@ -45,6 +46,7 @@ const ranges = [
 
 const page = usePage()
 const dockerOp = computed(() => props.catalog.find((o) => o.name === 'server.docker.install'))
+const agentUpdateOp = computed(() => props.catalog.find((o) => o.name === 'server.agent.update'))
 const s = computed(() => props.server)
 const u = computed(() => usage(s.value.metrics))
 const enrollCommand = computed(() =>
@@ -271,6 +273,29 @@ onBeforeUnmount(() => clearInterval(timer))
               />
             </div>
           </CrCard>
+          <CrCard v-if="s.agentBehind && canManage" title="Agent update">
+            <div class="cr-card__section cr-stack">
+              <p class="cr-text-secondary" style="margin: 0">
+                This agent runs {{ s.agentVersion }} and the panel runs {{ panelVersion }}.
+                <template v-if="s.panelHost"
+                  >It is updated together with the panel, in Settings, Updates.</template
+                ><template v-else-if="s.agentUpdate"
+                  >It moves to the panel's version on its own when automatic agent updates are on,
+                  or now if you ask.</template
+                ><template v-else
+                  >It cannot update itself yet: replace
+                  <code>/usr/local/bin/rootadmin-agent</code> once by hand and run it as a systemd
+                  service. After that it keeps up on its own.</template
+                >
+              </p>
+              <RunOperation
+                v-if="agentUpdateOp && s.agentUpdate && !s.panelHost && s.status === 'online'"
+                :catalog="[agentUpdateOp]"
+                :servers="[{ id: s.id, name: s.name }]"
+                :initial="{ name: 'server.agent.update', input: { serverId: s.id } }"
+              />
+            </div>
+          </CrCard>
           <CrCard v-if="catalog.length && s.status === 'online'" title="Actions">
             <div class="cr-card__section">
               <RunOperation
@@ -292,7 +317,11 @@ onBeforeUnmount(() => clearInterval(timer))
                 <span class="cr-kv__key">Architecture</span><span>{{ s.arch ?? '—' }}</span>
               </div>
               <div class="cr-kv">
-                <span class="cr-kv__key">Agent</span><span>{{ s.agentVersion ?? '—' }}</span>
+                <span class="cr-kv__key">Agent</span
+                ><span class="cr-inline"
+                  >{{ s.agentVersion ?? '—' }}
+                  <CrBadge v-if="s.agentBehind" tone="warning">Behind the panel</CrBadge></span
+                >
               </div>
               <div class="cr-kv">
                 <span class="cr-kv__key">Connection</span

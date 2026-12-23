@@ -1,6 +1,7 @@
 /** Loads every built-in operation into the registry. */
 import '#app/operations/system'
 import '#app/operations/servers'
+import '#app/operations/updates'
 import '#app/operations/domains'
 import '#app/operations/projects'
 import '#app/operations/runtime'

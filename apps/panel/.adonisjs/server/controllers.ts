@@ -46,6 +46,7 @@ export const controllers = {
     Sso: () => import('#controllers/settings/sso_controller'),
     Team: () => import('#controllers/settings/team_controller'),
     Tokens: () => import('#controllers/settings/tokens_controller'),
+    Updates: () => import('#controllers/settings/updates_controller'),
   },
   Setup: () => import('#controllers/setup_controller'),
   Sso: () => import('#controllers/sso_controller'),

@@ -35,6 +35,11 @@ export const ALERT_EVENTS = {
     stateful: false,
     threshold: false,
   },
+  'panel.update': {
+    label: 'A new RootAdmin version is available',
+    stateful: false,
+    threshold: false,
+  },
   'customer.suspended': {
     label: 'A hosting customer is suspended',
     stateful: false,

@@ -11,6 +11,7 @@ import { runDue } from '#services/uptime'
 import { runScheduled, sweep } from '#services/runbooks'
 import { rescanLive } from '#services/vuln_scan'
 import { sleepIdle } from '#services/sleep'
+import { checkWhenDue, updateAgents } from '#services/updates'
 import { holdLease } from '#services/lease'
 import { suspendedProjects } from '#services/customer_limits'
 
@@ -149,6 +150,8 @@ class Scheduler {
       ['uptime checks', () => runDue(at)],
       ['offline check', () => checkOffline(at)],
       ['scale to zero', () => sleepIdle(at)],
+      ['release check', () => checkWhenDue(at)],
+      ['agent updates', () => updateAgents(at)],
     ]
     if (now.getUTCMinutes() === 7) steps.push(['prune', () => prune(at)])
     if (now.getUTCHours() === 3 && now.getUTCMinutes() === 17) {

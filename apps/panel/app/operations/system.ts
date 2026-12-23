@@ -3,6 +3,7 @@ import vine from '@vinejs/vine'
 import { defineOperation } from '#app/operations/registry'
 import { maintenanceMode, settings } from '#services/settings'
 import { AuditLog } from '#services/audit_log'
+import { runningVersion } from '#services/updates'
 
 /**
  * Built-in operations. Real infrastructure operations (deploys, servers,
@@ -26,6 +27,7 @@ defineOperation({
     const mem = process.memoryUsage()
     return {
       uptimeSeconds: Math.round(process.uptime()),
+      version: runningVersion() ?? 'development',
       node: process.version,
       platform: `${os.platform()} ${os.release()}`,
       loadAverage: os.loadavg().map((n) => Math.round(n * 100) / 100),

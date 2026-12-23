@@ -29,6 +29,10 @@ type Facts struct {
 	DockerInstall bool `json:"dockerInstall,omitempty"`
 	// Native: projects can build and run here without Docker (M19).
 	Native bool `json:"native,omitempty"`
+	// AgentUpdate: the panel may update this agent. PanelHost: the panel is
+	// installed here, and rootadmin-update moves both.
+	AgentUpdate bool `json:"agentUpdate,omitempty"`
+	PanelHost   bool `json:"panelHost,omitempty"`
 }
 
 // Metrics are sampled on every heartbeat.

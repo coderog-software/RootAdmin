@@ -9,6 +9,7 @@ import { actorFrom } from '#services/actor'
 import { describe, operations } from '#app/operations/index'
 import { denyRequest } from '#app/operations/policy'
 import { serverValidator } from '#validators/server'
+import { agentBehind, runningVersion } from '#services/updates'
 import { registryState } from '#services/fleet'
 import type { Json } from '#app/operations/present'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -32,6 +33,10 @@ function present(s: Server) {
     docker: facts?.docker === true,
     dockerInstall: facts?.dockerInstall === true,
     native: facts?.native === true,
+    agentUpdate: facts?.agentUpdate === true,
+    panelHost: facts?.panelHost === true,
+    // Older than this panel: it should be updated.
+    agentBehind: agentBehind(s.agentVersion),
     meshIp: s.meshJoinedAt ? s.meshIp : null,
     meshEndpoint: s.meshJoinedAt ? s.meshEndpoint : null,
     metrics: parse(s.metrics),
@@ -91,6 +96,7 @@ export default class ServersController {
         .map(describe),
       canManage: auth.getUserOrFail().can('admin'),
       appUrl: env.get('APP_URL'),
+      panelVersion: runningVersion(),
     })
   }
 

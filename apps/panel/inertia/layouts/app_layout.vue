@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import { Link } from '@adonisjs/inertia/vue'
 import {
   CrAppShell,
   CrBanner,
+  CrButton,
   CrCommandPalette,
   CrIcon,
   CrNavItem,
@@ -138,6 +139,19 @@ const commands = computed<Command[]>(() => [
 ])
 
 const user = computed(() => page.props.user)
+
+// "Later" hides the notice for that version in this browser.
+const LATER = 'ra_update_later'
+const later = ref(typeof localStorage === 'undefined' ? null : localStorage.getItem(LATER))
+const update = computed(() =>
+  page.props.update && page.props.update !== later.value && !isActive('/settings/updates')
+    ? page.props.update
+    : null
+)
+function hideUpdate() {
+  later.value = page.props.update ?? null
+  if (later.value) localStorage.setItem(LATER, later.value)
+}
 </script>
 
 <template>
@@ -191,6 +205,19 @@ const user = computed(() => page.props.user)
       {{
         page.props.maintenance.message ?? 'Changes may be paused while maintenance is in progress.'
       }}
+    </CrBanner>
+
+    <CrBanner
+      v-if="update"
+      tone="info"
+      :title="`RootAdmin ${update} is available`"
+      style="margin-bottom: 16px"
+    >
+      See what is new and update when it suits you. Sites and apps keep running.
+      <template #actions>
+        <Link route="settings.updates" class="cr-btn cr-btn--sm">See the update</Link>
+        <CrButton size="sm" variant="plain" @click="hideUpdate">Later</CrButton>
+      </template>
     </CrBanner>
     <slot />
 

@@ -24,8 +24,11 @@ COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 RUN npm ci --no-audit --no-fund
 COPY packages packages
 COPY apps/panel apps/panel
+# The release version, which the panel shows and compares with newer releases.
+ARG VERSION=development
 RUN cd apps/panel && node ace build \
  && cp docker/entrypoint.mjs build/docker-entrypoint.mjs \
+ && printf '%s\n' "$VERSION" > build/version \
  && rm -rf build/tmp && mkdir /src/tmp
 # Production dependencies only. Some Adonis packages list build and test tools
 # (TypeScript, Vite, Japa) as dependencies; the built server never loads them.

@@ -1,12 +1,13 @@
 #!/bin/sh
 # rootadmin-update: move this server to the newest RootAdmin release of its
 # channel (stable or beta), with a database copy first and an automatic
-# rollback if the new panel does not come up.
+# rollback if anything goes wrong once the switch has begun.
 #
-#   sudo rootadmin-update                 newest release of the current channel
-#   sudo rootadmin-update --channel beta  switch channel, then update
-#   sudo rootadmin-update --version 0.3.0 a specific release (also to go back)
-#   sudo rootadmin-update --check         only say whether an update exists (exit 10 if so)
+#   sudo rootadmin-update                    newest release of the current channel
+#   sudo rootadmin-update --channel beta     switch channel, then update
+#   sudo rootadmin-update --set-channel beta only switch channel
+#   sudo rootadmin-update --version 0.3.0    a specific release (also to go back)
+#   sudo rootadmin-update --check            only say whether an update exists (exit 10 if so)
 set -eu
 
 REPO="coderog-software/RootAdmin"
@@ -16,48 +17,151 @@ ETC=/etc/rootadmin
 DATA=/var/lib/rootadmin
 OPT=/opt/rootadmin
 KEEP_RELEASES=3
+DB="$DATA/panel/db.sqlite3"
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
-die() { printf 'rootadmin-update: %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" = 0 ] || die "run as root (sudo rootadmin-update)"
-[ -r "$ETC/release" ] || die "$ETC/release is missing; was RootAdmin installed with install.sh?"
+[ "$(id -u)" = 0 ] || { echo "rootadmin-update: run as root (sudo rootadmin-update)" >&2; exit 1; }
+[ -r "$ETC/release" ] || { echo "rootadmin-update: $ETC/release is missing; was RootAdmin installed with install.sh?" >&2; exit 1; }
 CURRENT=$(sed -n 's/^VERSION=//p' "$ETC/release")
 CHANNEL=$(sed -n 's/^CHANNEL=//p' "$ETC/release")
 WANT=""
 CHECK=0
+SET_ONLY=0
+# idle -> preparing -> switching -> finished. Decides what a failure has to undo.
+PHASE=idle
+STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+ERROR=""
+TMP=""
+
+# What the panel shows about the last update. Root-owned, world-readable, no secrets.
+status() {
+  {
+    printf 'STATE=%s\nFROM=%s\nTO=%s\nSTARTED=%s\n' "$1" "$CURRENT" "$WANT" "$STARTED"
+    printf 'MESSAGE=%s\n' "$(printf '%s' "${2:-}" | tr '\n\r' '  ' | cut -c1-300)"
+  } > "$ETC/update-status.new"
+  chmod 0644 "$ETC/update-status.new"
+  mv "$ETC/update-status.new" "$ETC/update-status"
+}
+
+die() {
+  ERROR="$*"
+  printf 'rootadmin-update: %s\n' "$*" >&2
+  exit 1
+}
+
+write_release() { # version channel
+  printf 'VERSION=%s\nCHANNEL=%s\n' "$1" "$2" > "$ETC/release.new"
+  chmod 0644 "$ETC/release.new"
+  mv "$ETC/release.new" "$ETC/release"
+}
+
+# Is $1 a newer version than $2? A beta comes before its release: sort -V
+# puts "~" before the end of a string.
+newer() {
+  [ "$1" != "$2" ] || return 1
+  a=$(printf '%s' "$1" | tr '-' '~')
+  b=$(printf '%s' "$2" | tr '-' '~')
+  [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -n 1)" = "$a" ]
+}
+
+rollback() {
+  say "Going back to $CURRENT"
+  systemctl stop rootadmin-panel rootadmin-agent || true
+  if [ -f "$COPY/db.sqlite3" ]; then
+    # The new version's journal must not be replayed into the old database.
+    rm -f "$DB" "$DB-journal" "$DB-wal" "$DB-shm"
+    for s in "" -journal -wal -shm; do
+      [ ! -f "$COPY/db.sqlite3$s" ] || cp -p "$COPY/db.sqlite3$s" "$DB$s"
+    done
+  fi
+  ln -sfn "$OLD" "$OPT/current"
+  if [ -f "$COPY/rootadmin-agent" ]; then
+    install -m 0755 "$COPY/rootadmin-agent" /usr/local/bin/rootadmin-agent
+  fi
+  write_release "$CURRENT" "$OLD_CHANNEL"
+  systemctl start rootadmin-panel || true
+  systemctl start rootadmin-agent || true
+}
+
+finish() {
+  code=$?
+  trap - EXIT
+  set +e
+  if [ "$code" != 0 ]; then
+    [ -n "$ERROR" ] || ERROR="the update stopped early"
+    case "$PHASE" in
+      switching)
+        # Before the services start again: the old panel reads this as it boots.
+        status failed "$ERROR; went back to $CURRENT"
+        rollback
+        printf 'rootadmin-update: update to %s failed and was rolled back; see: journalctl -u rootadmin-panel\n' "$WANT" >&2
+        ;;
+      preparing) status failed "$ERROR; $CURRENT was not changed" ;;
+    esac
+  fi
+  [ -z "$TMP" ] || rm -rf "$TMP"
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --channel) CHANNEL="${2:-}"; shift 2 ;;
-    --version) WANT="${2#v}"; shift 2 ;;
+    --channel) CHANNEL="${2:-}"; shift; [ $# -eq 0 ] || shift ;;
+    --set-channel) CHANNEL="${2:-}"; SET_ONLY=1; shift; [ $# -eq 0 ] || shift ;;
+    --version) WANT="${2:-}"; WANT="${WANT#v}"; [ -n "$WANT" ] || die "--version needs a version"; shift 2 ;;
     --check) CHECK=1; shift ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) die "unknown option $1 (try --help)" ;;
   esac
 done
-case "$CHANNEL" in stable|beta) ;; *) die "--channel must be stable or beta" ;; esac
+case "$CHANNEL" in stable|beta) ;; *) die "the channel must be stable or beta" ;; esac
 case "$DOWNLOAD_BASE" in
   https://*|http://127.0.0.1:*|http://localhost:*) ;;
   *) die "ROOTADMIN_DOWNLOAD_BASE must use https" ;;
 esac
+VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$'
 if [ -n "$WANT" ]; then
-  printf '%s' "$WANT" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' \
-    || die "--version must look like 0.2.0 or 0.2.0-beta.1"
+  printf '%s' "$WANT" | grep -Eq "$VERSION_RE" || die "--version must look like 0.2.0 or 0.2.0-beta.1"
 fi
 
+# One update at a time. A handed-over updater (below) already holds the lock.
+if [ "$CHECK" = 0 ] && [ -z "${ROOTADMIN_UPDATE_HANDOVER:-}" ]; then
+  exec 9> /run/rootadmin-update.lock
+  flock -n 9 || die "another update is running"
+fi
+
+OLD_CHANNEL=$(sed -n 's/^CHANNEL=//p' "$ETC/release")
+if [ "$SET_ONLY" = 1 ]; then
+  write_release "$CURRENT" "$CHANNEL"
+  say "This server now follows the $CHANNEL channel."
+  exit 0
+fi
+
+ASKED=$WANT
 if [ -z "$WANT" ]; then
   if [ "$CHANNEL" = stable ]; then
     URL="https://api.github.com/repos/$REPO/releases/latest"
   else
-    URL="https://api.github.com/repos/$REPO/releases?per_page=20"
+    URL="https://api.github.com/repos/$REPO/releases?per_page=50"
   fi
-  WANT=$(curl -fsSL "$URL" | grep -o '"tag_name": *"v[^"]*"' | head -n 1 | sed 's/.*"v\([^"]*\)"/\1/')
+  # The highest version, not the most recently published one: a fix for an
+  # older line must not look like an update.
+  WANT=$(curl -fsSL "$URL" | grep -o '"tag_name": *"v[^"]*"' | sed 's/.*"v\([^"]*\)"/\1/' \
+    | grep -E "$VERSION_RE" | tr '-' '~' | sort -V | tail -n 1 | tr '~' '-') || WANT=""
 fi
 [ -n "$WANT" ] || die "could not find a $CHANNEL release"
 
-if [ "$WANT" = "$CURRENT" ]; then
-  say "RootAdmin $CURRENT is the newest $CHANNEL release."
+if [ "$WANT" = "$CURRENT" ] || { [ -z "$ASKED" ] && ! newer "$WANT" "$CURRENT"; }; then
+  if [ "$CHECK" = 0 ] && [ "$CHANNEL" != "$OLD_CHANNEL" ]; then write_release "$CURRENT" "$CHANNEL"; fi
+  if [ "$WANT" = "$CURRENT" ]; then
+    say "RootAdmin $CURRENT is up to date ($CHANNEL)."
+  else
+    say "RootAdmin $CURRENT is newer than the newest $CHANNEL release ($WANT); nothing to do."
+  fi
   exit 0
 fi
 if [ "$CHECK" = 1 ]; then
@@ -65,18 +169,39 @@ if [ "$CHECK" = 1 ]; then
   exit 10
 fi
 
+PHASE=preparing
+status running "Downloading"
 say "Updating RootAdmin $CURRENT -> $WANT ($CHANNEL)"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
 case "$(uname -m)" in x86_64|amd64) ARCH=amd64 ;; aarch64|arm64) ARCH=arm64 ;; *) die "unsupported CPU" ;; esac
 BASE="$DOWNLOAD_BASE/v$WANT"
 AGENT_FILE="rootadmin-agent_${WANT}_linux_${ARCH}"
 PANEL_FILE="rootadmin-panel_${WANT}_linux_${ARCH}.tar.gz"
-curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS"
-for f in "$AGENT_FILE" "$PANEL_FILE" rootadmin-update; do
-  curl -fsSL -o "$TMP/$f" "$BASE/$f"
-  (cd "$TMP" && grep " $f\$" SHA256SUMS | sha256sum -c --quiet -) || die "$f does not match SHA256SUMS"
-done
+fetch() {
+  curl -fsSL --retry 3 -o "$TMP/$1" "$BASE/$1" || die "could not download $1"
+}
+verified() {
+  fetch "$1"
+  (cd "$TMP" && grep " $1\$" SHA256SUMS | sha256sum -c --quiet -) || die "$1 does not match SHA256SUMS"
+}
+fetch SHA256SUMS
+verified rootadmin-update
+
+# Going forward, the new release's own updater does the work, so a release can
+# bring the upgrade steps it needs. Going back, this one knows more.
+if [ -z "${ROOTADMIN_UPDATE_HANDOVER:-}" ] && newer "$WANT" "$CURRENT" \
+  && ! cmp -s "$TMP/rootadmin-update" "$0"; then
+  say "Continuing with the updater of $WANT"
+  # It writes its own status and undoes its own work.
+  PHASE=finished
+  code=0
+  ROOTADMIN_UPDATE_HANDOVER=1 ROOTADMIN_DOWNLOAD_BASE="$DOWNLOAD_BASE" \
+    sh "$TMP/rootadmin-update" --version "$WANT" --channel "$CHANNEL" || code=$?
+  exit "$code"
+fi
+
+verified "$AGENT_FILE"
+verified "$PANEL_FILE"
 
 # Unpack next to the running release; nothing changes until the switch.
 NEW="$OPT/releases/$WANT"
@@ -91,46 +216,54 @@ if [ ! -d "$NEW" ]; then
   mv "$NEW.new" "$NEW"
 fi
 OLD=$(readlink -f "$OPT/current")
+if grep -Eq '^DB_CONNECTION=["'\'']?pg' "$ETC/panel.env"; then
+  say "This panel uses Postgres: its database is not copied, so make sure you have a backup."
+fi
 
-# The panel stops while its database is copied, so the copy is consistent.
+# From here on, a closed terminal must not stop the update halfway, and any
+# failure puts everything back.
+trap '' HUP INT TERM
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 COPY="$DATA/backups/panel-$CURRENT-$STAMP"
+install -d -m 0700 "$COPY"
+cp -p /usr/local/bin/rootadmin-agent "$COPY/rootadmin-agent"
+status running "Switching"
+PHASE=switching
+
+# The panel stops while its database is copied, so the copy is consistent.
 say "Copying the panel database to $COPY"
 systemctl stop rootadmin-agent rootadmin-panel
-install -d -m 0700 "$COPY"
-if [ -f "$DATA/panel/db.sqlite3" ]; then
-  cp -p "$DATA/panel/db.sqlite3" "$COPY/db.sqlite3"
+# The database itself last: rollback only restores a complete copy.
+for s in -journal -wal -shm; do
+  [ ! -f "$DB$s" ] || cp -p "$DB$s" "$COPY/db.sqlite3$s"
+done
+if [ -f "$DB" ]; then
+  cp -p "$DB" "$COPY/db.sqlite3.part"
+  mv "$COPY/db.sqlite3.part" "$COPY/db.sqlite3"
 fi
-cp -p /usr/local/bin/rootadmin-agent "$COPY/rootadmin-agent"
 
+# Up within three minutes, and not crashing over and over.
 healthy() {
   i=0
-  until curl -fs -o /dev/null http://127.0.0.1:3333/login; do
+  until curl -fs -m 10 -o /dev/null http://127.0.0.1:3333/login; do
     i=$((i + 1))
     [ $i -lt 90 ] || return 1
+    restarts=$(systemctl show -p NRestarts --value rootadmin-panel 2>/dev/null || echo 0)
+    [ "${restarts:-0}" -lt 5 ] || return 1
     sleep 2
   done
 }
 
 ln -sfn "$NEW" "$OPT/current"
 install -m 0755 "$TMP/$AGENT_FILE" /usr/local/bin/rootadmin-agent
-systemctl start rootadmin-panel
-if ! healthy; then
-  say "The new panel did not start: going back to $CURRENT"
-  systemctl stop rootadmin-panel
-  if [ -f "$COPY/db.sqlite3" ]; then
-    cp -p "$COPY/db.sqlite3" "$DATA/panel/db.sqlite3"
-  fi
-  ln -sfn "$OLD" "$OPT/current"
-  install -m 0755 "$COPY/rootadmin-agent" /usr/local/bin/rootadmin-agent
-  systemctl start rootadmin-panel rootadmin-agent
-  die "update to $WANT failed and was rolled back; see: journalctl -u rootadmin-panel"
-fi
-printf 'VERSION=%s\nCHANNEL=%s\n' "$WANT" "$CHANNEL" > "$ETC/release.new"
-chmod 0644 "$ETC/release.new"
-mv "$ETC/release.new" "$ETC/release"
-systemctl start rootadmin-agent
+# A failed migration makes this fail; healthy() decides.
+systemctl start rootadmin-panel || true
+healthy || die "RootAdmin $WANT did not start"
+write_release "$WANT" "$CHANNEL"
 install -m 0755 "$TMP/rootadmin-update" /usr/local/sbin/rootadmin-update
+PHASE=finished
+systemctl start rootadmin-agent || say "The agent did not start; see: journalctl -u rootadmin-agent"
+status succeeded
 
 # Keep the newest few releases (always the running one) for quick rollbacks.
 n=0
@@ -139,6 +272,6 @@ ls -1t "$OPT/releases" | while IFS= read -r r; do
   case "$r" in *.new|'') continue ;; esac
   n=$((n + 1))
   [ "$n" -le "$KEEP_RELEASES" ] && continue
-  [ "$OPT/releases/$r" = "$NEW" ] || rm -rf "${OPT:?}/releases/$r"
+  [ "$OPT/releases/$r" = "$NEW" ] || [ "$OPT/releases/$r" = "$OLD" ] || rm -rf "${OPT:?}/releases/$r"
 done
 say "RootAdmin $WANT is running. The old database copy is in $COPY."

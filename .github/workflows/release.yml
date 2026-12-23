@@ -7,7 +7,8 @@ name: Release
 # - build provenance attestations for all of them (gh attestation verify)
 #
 # A pull request that changes what goes into a release builds everything as
-# a dry run (version 0.0.0-beta.0): nothing is pushed, attested or published.
+# a dry run (version 999.0.0-beta.0, so it counts as newer than every release):
+# nothing is pushed, attested or published.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+']
@@ -15,6 +16,11 @@ on:
     paths:
       - .github/workflows/release.yml
       - apps/panel/Dockerfile
+      - apps/panel/database/migrations/**
+      - apps/panel/app/services/updates.ts
+      - apps/panel/app/operations/updates.ts
+      - agent/internal/update/**
+      - agent/cmd/**
       - scripts/**
       - package-lock.json
 
@@ -31,10 +37,11 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       channel: ${{ steps.v.outputs.channel }}
+      from: ${{ steps.from.outputs.from }}
     steps:
       - id: v
         env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-beta.0' }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v999.0.0-beta.0' }}
         run: |
           case "$TAG" in
             *-beta.*) channel=beta ;;
@@ -42,6 +49,21 @@ jobs:
           esac
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
+      # Every release has to be reachable from the one before it: the newest
+      # published release, and the newest stable one when that is another.
+      - id: from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | sed 's/^v//' | tr '-' '~' | sort -V > all
+          # Only what is older than the release being built.
+          { cat all; printf '%s\n' "$VERSION" | tr '-' '~'; } | sort -Vu \
+            | sed "/^$(printf '%s' "$VERSION" | tr '-' '~' | sed 's/\./\\./g')\$/,\$d" | tr '~' '-' > older
+          { tail -n 1 older; grep -v -- -beta older | tail -n 1; } | sort -u | grep . \
+            | jq -Rnc '[inputs]' | sed 's/^/from=/' | tee -a "$GITHUB_OUTPUT"
 
   panel-image:
     needs: meta
@@ -72,6 +94,7 @@ jobs:
           file: apps/panel/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: ${{ github.ref_type == 'tag' }}
+          build-args: VERSION=${{ needs.meta.outputs.version }}
           provenance: mode=max
           sbom: true
           tags: |
@@ -111,7 +134,7 @@ jobs:
         run: |
           mkdir -p dist
           for arch in amd64 arm64; do
-            docker buildx build -f apps/panel/Dockerfile --target bundle \
+            docker buildx build -f apps/panel/Dockerfile --target bundle --build-arg "VERSION=$VERSION" \
               --platform "linux/$arch" --output "type=local,dest=bundle-$arch" .
             tar -C "bundle-$arch" --owner=0 --group=0 --mode=u+rwX,go+rX,go-w -czf "dist/rootadmin-panel_${VERSION}_linux_${arch}.tar.gz" .
           done
@@ -160,6 +183,9 @@ jobs:
     env:
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: dist
@@ -172,6 +198,7 @@ jobs:
         run: |
           sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
             sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION"
+          sudo sh scripts/ci/free-443.sh
       - name: Services are up and the panel answers through Caddy
         run: |
           systemctl is-active rootadmin-panel rootadmin-caddy rootadmin-agent
@@ -185,13 +212,62 @@ jobs:
         if: failure()
         run: sudo journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
 
+  # Install a published release, make data in it, and take it to the files just
+  # built: with its own updater, from the panel, and into a release that cannot
+  # start and must roll back (scripts/ci/upgrade-check.mjs).
+  upgrade-check:
+    needs: [meta, binaries]
+    if: needs.meta.outputs.from != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.meta.outputs.from) }}
+    env:
+      OLD: ${{ matrix.from }}
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: www/v${{ needs.meta.outputs.version }}
+      - name: Download the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "v$OLD" --repo "$GITHUB_REPOSITORY" --dir "www/v$OLD" \
+            -p install.sh -p rootadmin-update -p SHA256SUMS -p '*linux_amd64' -p '*panel*linux_amd64.tar.gz'
+      - name: Upgrade, follow and roll back
+        run: sudo env "PATH=$PATH" sh scripts/ci/upgrade-check.sh "$OLD" "$VERSION" www
+      - name: Logs
+        if: failure()
+        run: |
+          cat /etc/rootadmin/update-status || true
+          sudo journalctl -u rootadmin-caddy --no-pager | tail -60
+          sudo ss -ltnp
+          sudo journalctl -u rootadmin-update -u rootadmin-panel -u rootadmin-agent -u ra-remote --no-pager | tail -200
+
   publish:
-    needs: [meta, panel-image, binaries, install-check]
-    if: github.ref_type == 'tag'
+    needs: [meta, panel-image, binaries, install-check, upgrade-check]
+    if: github.ref_type == 'tag' && !failure() && !cancelled()
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: dist
@@ -205,4 +281,6 @@ jobs:
         run: |
           flags=""
           [ "$CHANNEL" = beta ] && flags="--prerelease"
-          gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --generate-notes --verify-tag $flags
+          # What the panel shows: this version's section of CHANGELOG.md, then GitHub's list.
+          awk -v h="## ${TAG#v}" '$0 == h || index($0, h " ") == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --notes-file notes.md --generate-notes --verify-tag $flags
