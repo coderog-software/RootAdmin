@@ -194,9 +194,22 @@ jobs:
         run: |
           (cd www && python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &)
           sleep 1
+      - name: A server whose web ports are taken is left alone
+        run: |
+          sudo python3 -m http.server 80 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 1
+          if sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+            sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION" 2> refused.txt; then
+            echo "It installed anyway"; exit 1
+          fi
+          cat refused.txt
+          grep -q 'port 80 is already used by python3' refused.txt
+          [ ! -e /etc/rootadmin ] && [ ! -e /opt/rootadmin ]
+          sudo pkill -f 'http.server [8]0 --bind' # brackets: not sudo itself
       - name: Install
         run: |
           sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+            ROOTADMIN_SKIP_PORT_CHECK="$(sh scripts/ci/free-443.sh held)" \
             sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION"
           sudo sh scripts/ci/free-443.sh
       - name: Services are up and the panel answers through Caddy

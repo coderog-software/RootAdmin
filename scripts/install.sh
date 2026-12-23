@@ -96,6 +96,20 @@ case "$(uname -m)" in
 esac
 command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 
+# Caddy needs ports 80 and 443 on every address. Say so before anything is
+# installed, unless they are held by the Caddy of an earlier install.
+# ROOTADMIN_SKIP_PORT_CHECK=1 leaves the ports to you.
+SKIP_PORT_CHECK="${ROOTADMIN_SKIP_PORT_CHECK:-0}"
+listeners() { ss -Hltnp "sport = :$1" 2>/dev/null || true; }
+if [ "$SKIP_PORT_CHECK" != 1 ] && ! systemctl is-active --quiet rootadmin-caddy; then
+  for port in 80 443; do
+    held=$(listeners "$port")
+    [ -n "$held" ] || continue
+    by=$(printf '%s\n' "$held" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | sort -u | head -n 1)
+    die "port $port is already used by ${by:-another program}. RootAdmin's web server needs ports 80 and 443: stop and disable ${by:-that program} first, or use a fresh server. Nothing was installed."
+  done
+fi
+
 # ---- Packages -----------------------------------------------------------
 
 export DEBIAN_FRONTEND=noninteractive
@@ -337,6 +351,18 @@ i=0
 until curl -fs -o /dev/null http://127.0.0.1:3333/login; do
   i=$((i + 1))
   [ $i -lt 90 ] || die "the panel did not start; see: journalctl -u rootadmin-panel"
+  sleep 2
+done
+# The panel can only be reached through Caddy. While Caddy fails and restarts
+# it looks active for a moment, so it also has to be listening.
+caddy_up() {
+  systemctl is-active --quiet rootadmin-caddy || return 1
+  ! command -v ss >/dev/null 2>&1 || [ -n "$(listeners 443)" ]
+}
+i=0
+until [ "$SKIP_PORT_CHECK" = 1 ] || caddy_up; do
+  i=$((i + 1))
+  [ $i -lt 15 ] || die "the web server (Caddy) did not start, so the panel cannot be reached; see: journalctl -u rootadmin-caddy. Run this again once it is fixed."
   sleep 2
 done
 

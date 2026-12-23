@@ -3,6 +3,16 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
+## 0.1.0-beta.3
+
+### New
+
+- The Overview page shows your real servers, projects, deployments and uptime, what needs attention, and the first steps on a new install.
+
+### Fixed
+
+- The installer reported success when another web server already used port 80 or 443. It now stops before changing anything and names the program, and it checks that the panel's web server really started.
+
 ## 0.1.0-beta.2
 
 ### New
