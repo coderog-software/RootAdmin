@@ -4,6 +4,7 @@
 //	rootadmin-agent enroll --url https://panel.example.com --code rae_...
 //	rootadmin-agent run
 //	rootadmin-agent decrypt-backup --key-file key.txt < backup.rab > dump.gz
+//	rootadmin-agent check
 //	rootadmin-agent version
 package main
 
@@ -32,6 +33,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/mtls"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
+	"github.com/coderog-software/rootadmin/agent/internal/update"
 	"github.com/coderog-software/rootadmin/agent/internal/wake"
 )
 
@@ -54,10 +56,12 @@ func main() {
 		err = enroll(log, args)
 	case "decrypt-backup":
 		err = decryptBackup(args)
+	case "check":
+		err = check(args)
 	case "version", "--version", "-version":
 		fmt.Println("rootadmin-agent", version)
 	default:
-		err = fmt.Errorf("unknown command %q (use run, enroll, decrypt-backup or version)", cmd)
+		err = fmt.Errorf("unknown command %q (use run, enroll, check, decrypt-backup or version)", cmd)
 	}
 	if err != nil {
 		log.Error(err.Error())
@@ -70,6 +74,11 @@ func run(log *slog.Logger, args []string) error {
 	cfgPath := fs.String("config", defaultConfig, "path to the agent config file")
 	_ = fs.Parse(args)
 
+	// Before anything that can fail: a new binary that keeps failing goes back.
+	up, trial, err := bootUpdate(log, *cfgPath)
+	if err != nil {
+		return err
+	}
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
@@ -85,6 +94,7 @@ func run(log *slog.Logger, args []string) error {
 		"server", creds.ServerID, "allowed_services", cfg.AllowedServices)
 	runner := jobs.NewRunner(cfg)
 	runner.ConfigPath = *cfgPath
+	runner.Version = version
 	// After docker.install: let the job result reach the panel, then exit;
 	// systemd (Restart=always) starts the agent again with the new config.
 	runner.Restart = func() { time.AfterFunc(3*time.Second, stop) }
@@ -100,6 +110,19 @@ func run(log *slog.Logger, args []string) error {
 		Log:            log,
 		Version:        version,
 		AfterHeartbeat: tlsm.AfterHeartbeat,
+	}
+	if up != nil && cfg.UpdatesEnabled() {
+		if update.PanelHost("/") {
+			// Only for its own panel, not when another one manages this server.
+			runner.PanelHost = cfg.PanelIsLocal()
+		} else if restartsAlways(ctx) {
+			up.Base = cfg.UpdateBase()
+			runner.Updater = up
+		}
+	}
+	a.PanelHost, a.AgentUpdate = runner.PanelHost, runner.Updater != nil
+	if trial {
+		a.AfterHeartbeat = onTrial(log, up, stop, a.AfterHeartbeat)
 	}
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats

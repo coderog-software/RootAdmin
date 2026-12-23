@@ -39,7 +39,7 @@ curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/downloa
 It installs the panel, Caddy (automatic HTTPS) and the agent as systemd services, then prints a
 one-time setup link for the owner account. Docker is optional: add `--with-docker`, or install
 it later from the server's page. Update with `sudo rootadmin-update`
-(add `--channel beta` for beta releases). See [docs/install.md](docs/install.md).
+(add `--channel beta` for beta releases) or in the panel under Settings, Updates. See [docs/install.md](docs/install.md).
 
 ## Run it locally
 

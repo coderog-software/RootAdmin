@@ -434,6 +434,24 @@ const routes = {
     tokens: [[0,"settings"],[0,"ai"]],
     types: placeholder as Registry['settings.ai']['types'],
   },
+  'settings.updates': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/updates',
+    tokens: [[0,"settings"],[0,"updates"]],
+    types: placeholder as Registry['settings.updates']['types'],
+  },
+  'settings.updates.store': {
+    methods: ["POST"],
+    pattern: '/settings/updates',
+    tokens: [[0,"settings"],[0,"updates"]],
+    types: placeholder as Registry['settings.updates.store']['types'],
+  },
+  'settings.updates.status': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/updates/status',
+    tokens: [[0,"settings"],[0,"updates"],[0,"status"]],
+    types: placeholder as Registry['settings.updates.status']['types'],
+  },
   'settings.sso': {
     methods: ["GET","HEAD"],
     pattern: '/settings/sso',

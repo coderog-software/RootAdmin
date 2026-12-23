@@ -1,0 +1,23 @@
+# Changelog
+
+What people who run RootAdmin notice, newest first. A release takes the section named
+after its version as its notes, and panels show them under **Settings, Updates**.
+
+## 0.1.0-beta.2
+
+### New
+
+- Update RootAdmin from the panel: a notice when a new version is out, its release notes, and one button under Settings, Updates. If the new version does not start, everything goes back by itself.
+- Server agents move to the panel's version on their own, and return to the version they had if the new one cannot reach the panel.
+- Choose the stable or beta channel in Settings, Updates, or with `rootadmin-update --set-channel`.
+- An alert, "A new RootAdmin version is available", for your channels.
+
+### Fixed
+
+- An update whose database changes failed could leave the panel stopped. It now rolls back.
+- A fix release for an older version is no longer offered as an update to a newer one.
+
+### Before you update
+
+- From 0.1.0-beta.1, run `sudo rootadmin-update` once on the panel's server. Later updates can start from the panel.
+- Agents of 0.1.0-beta.1 on other servers have to be replaced by hand once: see "Updates" in the agent's README.

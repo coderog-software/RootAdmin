@@ -22,6 +22,8 @@ export interface RunContext {
   operationId: string
   attempt: number
   actor: Actor
+  /** Aborted when this panel process shuts down. */
+  signal: AbortSignal
 }
 
 export interface OperationDefinition<Input = any, Result = any> {

@@ -931,6 +931,45 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/copilot_controller').default['settings']>>>
     }
   }
+  'settings.updates': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/updates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['show']>>>
+    }
+  }
+  'settings.updates.store': {
+    methods: ["POST"]
+    pattern: '/settings/updates'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['store']>>>
+    }
+  }
+  'settings.updates.status': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/updates/status'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/updates_controller').default['status']>>>
+    }
+  }
   'settings.sso': {
     methods: ["GET","HEAD"]
     pattern: '/settings/sso'

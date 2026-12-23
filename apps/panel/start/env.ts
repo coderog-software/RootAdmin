@@ -55,6 +55,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Vulnerability checks (M15): OSV API, or a mirror of it.
   OSV_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
 
+  // Release checks: GitHub's releases API for RootAdmin, or a mirror of it.
+  UPDATE_API_URL: Env.schema.string.optional({ format: 'url', tld: false }),
+
   // Template catalogue (M18): a fork or mirror of the RootAdmin repository, and its branch.
   CATALOGUE_REPO_URL: Env.schema.string.optional({ format: 'url', tld: false }),
   CATALOGUE_BRANCH: Env.schema.string.optional(),

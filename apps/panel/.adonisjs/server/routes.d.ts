@@ -75,6 +75,9 @@ export type ScannedRoutes = {
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.updates': { paramsTuple?: []; params?: {} }
+    'settings.updates.store': { paramsTuple?: []; params?: {} }
+    'settings.updates.status': { paramsTuple?: []; params?: {} }
     'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
@@ -181,6 +184,8 @@ export type ScannedRoutes = {
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.updates': { paramsTuple?: []; params?: {} }
+    'settings.updates.status': { paramsTuple?: []; params?: {} }
     'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
@@ -261,6 +266,8 @@ export type ScannedRoutes = {
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
     'settings.ai': { paramsTuple?: []; params?: {} }
+    'settings.updates': { paramsTuple?: []; params?: {} }
+    'settings.updates.status': { paramsTuple?: []; params?: {} }
     'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'agents.index': { paramsTuple?: []; params?: {} }
@@ -328,6 +335,7 @@ export type ScannedRoutes = {
     'servers.disable': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'databases.reveal': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.updates.store': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
     'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

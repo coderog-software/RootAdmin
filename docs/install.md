@@ -103,20 +103,45 @@ sets. Running the installer again with `--with-docker` does the same.
 
 ## Updates and channels
 
+### From the panel
+
+**Settings, Updates** (admins) shows the installed version, newer releases with their notes,
+and an **Update** button. The panel is away for about a minute; sites and apps keep running.
+Admins also see a notice when a new version is out, and the alert event `panel.update` can
+tell your alert channels.
+
+The panel asks GitHub for the list of releases twice a day and sends nothing about itself.
+Turn that off on the same page. It never updates itself without someone asking. Panels on
+Postgres show the command instead of the button.
+
+### From the command line
+
 ```sh
-sudo rootadmin-update                  # newest release of your channel
-sudo rootadmin-update --check          # only tell me (exit code 10 when there is one)
-sudo rootadmin-update --channel beta   # switch to beta and update
-sudo rootadmin-update --version 0.2.0  # a specific release, also to go back
+sudo rootadmin-update                    # newest release of your channel
+sudo rootadmin-update --check            # only tell me (exit code 10 when there is one)
+sudo rootadmin-update --channel beta     # switch to beta and update
+sudo rootadmin-update --set-channel beta # only switch
+sudo rootadmin-update --version 0.2.0    # a specific release, also to go back
 ```
 
-`stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. An update
-downloads the new panel bundle and agent and checks them against `SHA256SUMS`, unpacks the
-panel next to the running one, stops the panel to copy its SQLite database to
-`/var/lib/rootadmin/backups`, switches `current` and starts the new version. If the panel
-does not answer within three minutes, it puts back the database, the old release and the
-old agent. The three newest releases are kept. With Postgres (`DB_CONNECTION=pg`), back the
-database up yourself before updating.
+`stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. Without `--version`
+it never moves to an older release: after switching from beta to stable, the server waits
+until stable is newer than what it runs.
+
+An update downloads the new panel bundle and agent and checks them against `SHA256SUMS`,
+unpacks the panel next to the running one, stops the panel to copy its SQLite database to
+`/var/lib/rootadmin/backups`, switches `current` and starts the new version. If anything
+fails from there on, or the panel does not answer within three minutes, it puts back the
+database, the old release and the old agent. The three newest releases are kept. With
+Postgres (`DB_CONNECTION=pg`), back the database up yourself before updating. Progress and
+the outcome are in `/etc/rootadmin/update-status`; the log of an update started from the
+panel is in `journalctl -u rootadmin-update`.
+
+### Agents on other servers
+
+Agents follow the panel's version by themselves, a few servers at a time (switch it off in
+**Settings, Updates**, or on one server with `"updates": {"disabled": true}` in its
+`agent.json`). See the [agent's README](../agent/README.md#updates).
 
 ## Verify a release
 
@@ -138,12 +163,16 @@ use it.
 Without internet access, serve the release files yourself and set
 `ROOTADMIN_DOWNLOAD_BASE` (https, laid out as `<base>/v<version>/<file>`) and
 `ROOTADMIN_CADDY_BASE` (Caddy's release layout) before running the installer or
-`rootadmin-update` with `--version`.
+`rootadmin-update` with `--version`. For updates started from the panel, set
+`"updates": {"download_base": "https://mirror.example.com/rootadmin"}` in `agent.json` and
+`UPDATE_API_URL` in `panel.env` (a copy of GitHub's releases list).
 
 ## Publishing a release (maintainers)
 
-Push a tag `vX.Y.Z` (stable) or `vX.Y.Z-beta.N` (beta). The Release workflow builds the
+Add a `## X.Y.Z` section to `CHANGELOG.md` first: it becomes the release notes that panels
+show. Then push a tag `vX.Y.Z` (stable) or `vX.Y.Z-beta.N` (beta). The Release workflow builds the
 panel bundle (Node 24, production dependencies and the built panel) for linux amd64/arm64,
 the agent, the optional panel image (with SBOM and provenance), the Terraform provider in
-registry layout, the installer and updater, and `SHA256SUMS`, then creates the GitHub
-release. Registry signing of the Terraform provider (GPG) is not set up yet.
+registry layout, the installer and updater, and `SHA256SUMS`, then installs the
+last published release, upgrades it to the new files and rolls a broken one back
+(`scripts/ci/upgrade-check.sh`), and creates the GitHub release. Registry signing of the Terraform provider (GPG) is not set up yet.

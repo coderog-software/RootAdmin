@@ -34,6 +34,42 @@ panel may restart:
 }
 ```
 
+Run it as a service (`/etc/systemd/system/rootadmin-agent.service`), then
+`sudo systemctl enable --now rootadmin-agent`:
+
+```ini
+[Unit]
+Description=RootAdmin agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/rootadmin-agent run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### Updates
+
+The agent moves to the panel's version when the panel asks. The panel only names a version:
+the agent downloads that official release from GitHub, checks it against `SHA256SUMS`, refuses
+anything that is not newer, and tries the new binary on this server's configuration
+(`rootadmin-agent check`) before it replaces itself. If the new version does not reach the
+panel within five minutes, or keeps crashing, the previous binary comes back.
+
+This needs the service above (`Restart=always`); without it, or with a 0.1.0-beta.1 agent,
+replace the binary by hand once. On the panel's own server `rootadmin-update` does it.
+
+```json
+"updates": { "disabled": true }
+```
+
+turns it off; `"download_base": "https://mirror.example.com/rootadmin"` uses a mirror laid out
+as `<base>/v<version>/<file>`.
+
 ### Domains (optional)
 
 To let the panel route domains to apps on this server with automatic HTTPS, install

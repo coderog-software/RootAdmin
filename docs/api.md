@@ -362,3 +362,19 @@ catalog, the CLI and MCP. The protocol a plugin implements is in
 on operations: `rootadmin_project`, `rootadmin_env_var`, `rootadmin_addon`,
 `rootadmin_addon_link`, `rootadmin_domain` and the `rootadmin_server` data source. See
 [terraform-provider/README.md](../terraform-provider/README.md) and ADR 0040.
+
+## Updates
+
+Admin operations with the `servers:write` scope (`panel.update.check` needs `servers:read`):
+
+| Operation | Input | What it does |
+| --- | --- | --- |
+| `panel.update.check` | | Looks for new releases now |
+| `panel.update` | `version` (optional) | Updates the panel and its own server's agent. High risk: AI agents need approval |
+| `panel.channel.set` | `channel`: `stable` or `beta` | Which releases this installation follows |
+| `panel.update.set` | `autoCheck`, `updateAgents` | Automatic checks, and agents following the panel |
+| `server.agent.update` | `serverId` | Moves one server's agent to the panel's version |
+
+`panel.update` restarts the panel, so requests fail for about a minute. Read the operation
+again afterwards: it ends as `succeeded`, or `failed` with the reason when it was rolled back.
+The alert event `panel.update` tells when a new version is available.

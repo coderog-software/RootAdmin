@@ -14,6 +14,9 @@ export type ServerView = {
   docker: boolean
   dockerInstall: boolean
   native: boolean
+  agentUpdate: boolean
+  panelHost: boolean
+  agentBehind: boolean
   meshIp: string | null
   meshEndpoint: string | null
   metrics: Record<string, Json> | null

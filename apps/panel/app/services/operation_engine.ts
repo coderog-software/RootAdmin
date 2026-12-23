@@ -77,6 +77,7 @@ export class OperationEngine {
   #timer: NodeJS.Timeout | null = null
   #active = new Map<string, Promise<void>>()
   #ticking = false
+  #stopping = new AbortController()
   // Server jobs wait on an agent, so allow a few at once.
   concurrency = 4
 
@@ -297,6 +298,7 @@ export class OperationEngine {
 
   start(intervalMs = 1000) {
     if (this.#timer) return
+    this.#stopping = new AbortController()
     this.#timer = setInterval(() => void this.tick(), intervalMs)
     this.#timer.unref()
     void this.tick()
@@ -305,6 +307,7 @@ export class OperationEngine {
   async stop() {
     if (this.#timer) clearInterval(this.#timer)
     this.#timer = null
+    this.#stopping.abort()
     await Promise.allSettled(this.#active.values())
   }
 
@@ -382,7 +385,12 @@ export class OperationEngine {
       if (!def) throw new Error(`Operation "${op.name}" is no longer registered`)
       const input = unseal(JSON.parse(op.input))
       const result = await withTimeout(
-        def.run(input, { operationId: op.id, attempt: op.attempts, actor }),
+        def.run(input, {
+          operationId: op.id,
+          attempt: op.attempts,
+          actor,
+          signal: this.#stopping.signal,
+        }),
         def.timeoutMs ?? 60_000
       )
       let json = JSON.stringify(result ?? null)

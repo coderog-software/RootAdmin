@@ -240,6 +240,15 @@ router
           .where('id', router.matchers.uuid())
 
         router.get('/settings/ai', [controllers.Copilot, 'settings']).as('settings.ai')
+        router
+          .get('/settings/updates', [controllers.settings.Updates, 'show'])
+          .as('settings.updates')
+        router
+          .post('/settings/updates', [controllers.settings.Updates, 'store'])
+          .as('settings.updates.store')
+        router
+          .get('/settings/updates/status', [controllers.settings.Updates, 'status'])
+          .as('settings.updates.status')
         router.get('/settings/sso', [controllers.settings.Sso, 'show']).as('settings.sso')
 
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')

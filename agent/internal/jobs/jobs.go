@@ -29,6 +29,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
 	"github.com/coderog-software/rootadmin/agent/internal/native"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
+	"github.com/coderog-software/rootadmin/agent/internal/update"
 	"github.com/coderog-software/rootadmin/agent/internal/wake"
 )
 
@@ -79,6 +80,13 @@ type Runner struct {
 	// Restart asks the agent to restart itself (systemd brings it back),
 	// so new settings take effect. Nil does nothing.
 	Restart func()
+	// Version is the running agent's version.
+	Version string
+	// Updater replaces this agent with the panel's version, or nil when that
+	// is off or rootadmin-update takes care of it (the panel's own server).
+	Updater *update.Updater
+	// PanelHost: the panel runs here, so its updates and channel do too.
+	PanelHost bool
 	// Logs opens a live log for a job; nil discards output.
 	Logs func(jobID string) io.WriteCloser
 }
@@ -548,6 +556,15 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 		defer cancel()
 		return r.installDocker(ctx, j.ID)
+
+	case "agent.update":
+		return r.updateAgent(ctx, j)
+
+	case "panel.update":
+		return r.updatePanel(ctx, j.Args)
+
+	case "panel.channel":
+		return r.setChannel(ctx, j.Args)
 
 	case "firewall.apply":
 		if !r.Config.FirewallEnabled() {

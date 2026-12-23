@@ -4,6 +4,7 @@ import UserTransformer from '#transformers/user_transformer'
 import { maintenanceMode } from '#services/settings'
 import Operation from '#models/operation'
 import { brandFor } from '#services/brand'
+import { availableUpdate } from '#services/updates'
 
 async function awaitingApproval() {
   const row = await Operation.query()
@@ -11,6 +12,11 @@ async function awaitingApproval() {
     .count('* as total')
     .first()
   return Number(row?.$extras.total ?? 0)
+}
+
+async function newVersion() {
+  const update = await availableUpdate()
+  return update?.version ?? null
 }
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 
@@ -51,6 +57,10 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       // Requests waiting for an admin, for the sidebar's Approvals count.
       approvals: ctx.inertia.always(
         auth?.user && ['owner', 'admin'].includes(auth.user.role) ? await awaitingApproval() : null
+      ),
+      // The newer RootAdmin version to install, for admins' notice.
+      update: ctx.inertia.always(
+        auth?.user && ['owner', 'admin'].includes(auth.user.role) ? await newVersion() : null
       ),
     }
   }

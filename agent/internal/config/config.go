@@ -44,6 +44,28 @@ type Config struct {
 	// Native lets the panel build and run projects without Docker (M19):
 	// static sites through Caddy, Node apps as systemd services. Off when absent.
 	Native *Native `json:"native,omitempty"`
+	// Updates controls updates from the panel. On when absent: the panel can
+	// only name a newer official release, which the agent fetches itself.
+	Updates *Updates `json:"updates,omitempty"`
+}
+
+// Updates configures updates of this agent (and of the panel on its own server).
+type Updates struct {
+	// Disabled turns updates from the panel off.
+	Disabled bool `json:"disabled,omitempty"`
+	// DownloadBase is a mirror laid out as <base>/v<version>/<file>.
+	DownloadBase string `json:"download_base,omitempty"`
+}
+
+// UpdatesEnabled reports whether the panel may start updates here.
+func (c *Config) UpdatesEnabled() bool { return c.Updates == nil || !c.Updates.Disabled }
+
+// UpdateBase is the release mirror, or "" for the official one.
+func (c *Config) UpdateBase() string {
+	if c.Updates == nil {
+		return ""
+	}
+	return c.Updates.DownloadBase
 }
 
 // Native configures native (Docker-free) projects.
@@ -186,6 +208,12 @@ func Load(path string) (*Config, error) {
 	return &c, c.Validate()
 }
 
+// PanelIsLocal reports whether the agent's panel runs on this server.
+func (c *Config) PanelIsLocal() bool {
+	u, err := url.Parse(c.ControlPlaneURL)
+	return err == nil && isLoopback(u.Hostname())
+}
+
 // Validate checks the config. HTTPS is required except for local development.
 func (c *Config) Validate() error {
 	if c.ControlPlaneURL == "" {
@@ -221,6 +249,12 @@ func (c *Config) Validate() error {
 	}
 	if c.Builds != nil && c.Builds.WorkDir != "" && !filepath.IsAbs(c.Builds.WorkDir) {
 		return errors.New("builds.work_dir must be an absolute path")
+	}
+	if base := c.UpdateBase(); base != "" {
+		u, err := url.Parse(base)
+		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) {
+			return fmt.Errorf("updates.download_base %q must be an https URL", base)
+		}
 	}
 	for _, s := range c.AllowedServices {
 		if !ServiceName.MatchString(s) {

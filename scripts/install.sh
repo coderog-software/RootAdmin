@@ -121,8 +121,10 @@ latest_version() {
   if [ "$CHANNEL" = stable ]; then
     curl -fsSL "https://api.github.com/repos/$REPO/releases/latest"
   else
-    curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=20"
-  fi | grep -o '"tag_name": *"v[^"]*"' | head -n 1 | sed 's/.*"v\([^"]*\)"/\1/'
+    curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=50"
+  fi | grep -o '"tag_name": *"v[^"]*"' | sed 's/.*"v\([^"]*\)"/\1/' \
+    | grep -E '^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' \
+    | tr '-' '~' | sort -V | tail -n 1 | tr '~' '-' # the highest; a beta sorts before its release
 }
 [ -n "$VERSION" ] || VERSION=$(latest_version)
 [ -n "$VERSION" ] || die "could not find a $CHANNEL release of $REPO"
