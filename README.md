@@ -32,14 +32,16 @@ operate it all through MCP under the same permissions and audit trail as people.
 On a fresh Debian 12/13 or Ubuntu 22.04/24.04 server whose domain already points at it:
 
 ```sh
-curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
-  | sudo sh -s -- --domain panel.example.com --email you@example.com
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.3/install.sh \
+  | sudo sh -s -- --channel beta --domain panel.example.com --email you@example.com
 ```
+
+RootAdmin is in beta: this installs the newest beta. There is no stable release yet.
 
 It installs the panel, Caddy (automatic HTTPS) and the agent as systemd services, then prints a
 one-time setup link for the owner account. Docker is optional: add `--with-docker`, or install
 it later from the server's page. Update with `sudo rootadmin-update`
-(add `--channel beta` for beta releases) or in the panel under Settings, Updates. See [docs/install.md](docs/install.md).
+(add `--channel beta` for beta releases) or in the panel under Settings, Updates. To add more servers, open Servers in the panel and run the command it shows. See [docs/install.md](docs/install.md).
 
 ## Run it locally
 

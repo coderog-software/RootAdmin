@@ -225,6 +225,27 @@ jobs:
         if: failure()
         run: sudo journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
 
+  # Add a server to a panel with the command the panel shows.
+  join-check:
+    needs: [meta, binaries]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: www/v${{ needs.meta.outputs.version }}
+      - name: Join a panel
+        run: sudo sh scripts/ci/join-check.sh "$VERSION" www
+      - name: Logs
+        if: failure()
+        run: sudo journalctl -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
+
   # Install a published release, make data in it, and take it to the files just
   # built: with its own updater, from the panel, and into a release that cannot
   # start and must roll back (scripts/ci/upgrade-check.mjs).
@@ -272,7 +293,7 @@ jobs:
           sudo journalctl -u rootadmin-update -u rootadmin-panel -u rootadmin-agent -u ra-remote --no-pager | tail -200
 
   publish:
-    needs: [meta, panel-image, binaries, install-check, upgrade-check]
+    needs: [meta, panel-image, binaries, install-check, join-check, upgrade-check]
     if: github.ref_type == 'tag' && !failure() && !cancelled()
     runs-on: ubuntu-24.04
     permissions:

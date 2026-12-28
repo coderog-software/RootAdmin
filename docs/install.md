@@ -8,9 +8,13 @@ install time or later from the panel.
 ## One-line install
 
 ```sh
-curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
-  | sudo sh -s -- --domain panel.example.com --email you@example.com
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.3/install.sh \
+  | sudo sh -s -- --channel beta --domain panel.example.com --email you@example.com
 ```
+
+This installs the newest beta. From the first stable release on, use
+`https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh` without
+`--channel beta`.
 
 | Option | Meaning |
 | --- | --- |
@@ -24,6 +28,9 @@ Supported: Debian 12 and 13, Ubuntu 22.04 and 24.04, on amd64 or arm64, with sys
 Ports 80 and 443 must be open and free: the installer stops before changing anything if
 another web server (nginx, Apache) already uses them. Run it again at any time: keys, data, the agent's identity and the
 owner are kept.
+
+To connect another server to a panel you already have, see
+[Add another server](#add-another-server).
 
 What it sets up:
 
@@ -101,6 +108,30 @@ On the server's page the panel shows whether Docker is on. When it is off, an ad
 distribution's `docker.io` and its Compose plugin, starts it, turns on container work in its config and restarts.
 Agents only do this when `agent.json` has `"docker": {"manage": true}`, which the installer
 sets. Running the installer again with `--with-docker` does the same.
+
+## Add another server
+
+In the panel, open **Servers**, add a server and run the command it shows on that server:
+
+```sh
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v<version>/install.sh \
+  | sudo sh -s -- --version <version> --join https://panel.example.com --code rae_...
+```
+
+It installs the agent and Caddy as services, with the same checks as above, and connects the
+server to the panel. The agent only dials out to the panel over HTTPS. The code works once and
+for 24 hours; make a new one on the server's page.
+
+| Option | Meaning |
+| --- | --- |
+| `--join`, `--code` | The panel's address and the server's one-time code |
+| `--agent-only` | No Caddy: the panel watches the server but does not host sites on it. Use this when nginx or Apache keeps ports 80 and 443 |
+| `--with-docker` | Also install Docker |
+| `--email` | Contact for Let's Encrypt (optional) |
+
+As on the panel's own server, an admin can later install Docker from the panel; set
+`"docker": {"manage": false}` in `/etc/rootadmin/agent.json` to prevent that. A server whose
+agent was set up by hand keeps its settings: the command only updates the agent and connects it.
 
 ## Updates and channels
 

@@ -83,7 +83,7 @@ const pct = (v: number | null) => (v === null ? '—' : `${v}%`)
         </div>
         <div v-else class="cr-card__section">
           <CrEmptyState title="No servers yet" icon="server">
-            Add a server, then run the one-line enroll command on it.
+            Add a server, then run the one-line command it shows on that server.
           </CrEmptyState>
         </div>
       </CrCard>
@@ -195,7 +195,7 @@ const pct = (v: number | null) => (v === null ? '—' : `${v}%`)
             </div>
             <div>
               <CrButton type="submit" variant="primary" :loading="processing"
-                >Create and get enroll command</CrButton
+                >Create and get the command</CrButton
               >
             </div>
           </Form>

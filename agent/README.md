@@ -13,9 +13,13 @@ A single static Go binary (about 6 MB) that runs on each managed server.
 
 ## Install and enroll
 
-1. In the panel, open **Servers → Add a server**. Copy the enroll command it shows
-   (the code works once and expires in 24 hours).
-2. On the server, put the binary in `/usr/local/bin/rootadmin-agent` and run:
+In the panel, open **Servers**, add a server and run the command it shows on the server (Debian
+12/13, Ubuntu 22.04/24.04). It installs the agent as a service and connects it: see
+[Add another server](../docs/install.md#add-another-server).
+
+On other Linux systems, download `rootadmin-agent_<version>_linux_<arch>` from the release, check
+it against `SHA256SUMS`, put it in `/usr/local/bin/rootadmin-agent` and use the address and code
+from the panel's command (the code works once and expires in 24 hours):
 
 ```bash
 sudo rootadmin-agent enroll --url https://panel.example.com --code rae_...
@@ -157,8 +161,7 @@ interface `ra-mesh`, keeps its WireGuard and registry keys in `<data_dir>/fleet`
 builds, it only runs containers published on its mesh address.
 
 If the panel disconnects the server, the credential stops working and the agent exits;
-run `enroll` again with a new code. The one-line installer ([docs/install.md](../docs/install.md))
-sets up the agent with a systemd unit on the panel's own server.
+use **Re-enroll** on its page in the panel and run the new command.
 
 ### Domains the server always serves
 
