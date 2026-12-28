@@ -38,3 +38,6 @@ both and reach every installed server.
   hands over to that release's updater, which does.
 - The container image and the Terraform provider archives have build provenance; the archives
   are also covered by `SHA256SUMS`. The image is not signed with this key.
+- The first key was replaced on the day it was made, before it signed anything: its encrypted
+  file had been pasted into a chat. 0.1.0-beta.4 was built for that key and never published, so
+  0.1.0-beta.5 is the first signed release.

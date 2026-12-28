@@ -7,7 +7,7 @@
 #   sudo rootadmin-update --channel beta     switch channel, then update
 #   sudo rootadmin-update --set-channel beta only switch channel
 #   sudo rootadmin-update --version 0.3.0    a specific release (also to go back)
-#                                            (add --unsigned for one before 0.1.0-beta.4)
+#                                            (add --unsigned for one before 0.1.0-beta.5)
 #   sudo rootadmin-update --check            only say whether an update exists (exit 10 if so)
 set -eu
 
@@ -18,7 +18,7 @@ DOWNLOAD_BASE="${ROOTADMIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/down
 # scripts/install.sh and agent/internal/update/sign.go. The private key
 # is not on GitHub. ROOTADMIN_RELEASE_KEYS replaces it, for people who build and
 # sign their own releases.
-RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==}"
+RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDA+da8ThQedY5ign1v7UTujCN16XGHbPykw8yS2R8HpAKNJhSPlpBVoFCSWQJA9yiG+p9miPocsHDwQRfB2lfA==}"
 ETC=/etc/rootadmin
 DATA=/var/lib/rootadmin
 OPT=/opt/rootadmin
@@ -209,8 +209,8 @@ fetch SHA256SUMS
 grep -q " $PANEL_FILE\$" "$TMP/SHA256SUMS" || die "SHA256SUMS is not the one of release $WANT"
 if [ "$UNSIGNED" = 1 ]; then
   # Releases before signing began, asked for by name. Never a way forward.
-  if [ -z "$ASKED" ] || ! newer 0.1.0-beta.4 "$WANT"; then
-    die "--unsigned is only for going back to a release before 0.1.0-beta.4, with --version"
+  if [ -z "$ASKED" ] || ! newer 0.1.0-beta.5 "$WANT"; then
+    die "--unsigned is only for going back to a release before 0.1.0-beta.5, with --version"
   fi
   say "Release $WANT was made before releases were signed; only its checksums are checked."
 else

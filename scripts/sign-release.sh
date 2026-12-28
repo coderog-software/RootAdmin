@@ -38,8 +38,9 @@ make_key() {
   [ -n "$public" ] || die "could not read $KEY with that passphrase; delete it and start again"
   echo
   echo "Private key: $KEY"
-  echo "  Keep a copy offline (a USB stick, a password manager) with its passphrase."
-  echo "  Without it no installed panel accepts another update. Never commit or send it."
+  echo "  Copy the file to a USB stick, and keep its passphrase in a password manager."
+  echo "  Without them no installed panel accepts another update. Never print, commit"
+  echo "  or paste the file, not even in a chat: then the key has to be replaced."
   echo
   echo "Public key, for RELEASE_KEYS in the repository (safe to share):"
   echo "$public"

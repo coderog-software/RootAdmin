@@ -156,7 +156,7 @@ sudo rootadmin-update --set-channel beta # only switch
 sudo rootadmin-update --version 0.2.0    # a specific release, also to go back
 ```
 
-Releases before 0.1.0-beta.4 were not signed. To go back to one, add `--unsigned`.
+Releases before 0.1.0-beta.5 were not signed. To go back to one, add `--unsigned`.
 
 `stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. Without `--version`
 it never moves to an older release: after switching from beta to stable, the server waits
@@ -180,7 +180,7 @@ Agents follow the panel's version by themselves, a few servers at a time (switch
 
 ## Verify a release
 
-Since 0.1.0-beta.4 every release's `SHA256SUMS` is signed with a key that is not on GitHub.
+Since 0.1.0-beta.5 every release's `SHA256SUMS` is signed with a key that is not on GitHub.
 The installer, `rootadmin-update` and the agents refuse files that are not signed with it. To
 check by hand, take a key from `RELEASE_KEYS` in `scripts/install.sh`:
 
