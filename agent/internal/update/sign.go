@@ -11,7 +11,9 @@ import (
 // ReleaseKeys are the public keys that sign releases (ADR 0050), as base64
 // PKIX: the same list as RELEASE_KEYS in scripts/install.sh and
 // scripts/rootadmin-update. The private key is not on GitHub.
-var ReleaseKeys = []string{}
+var ReleaseKeys = []string{
+	"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==",
+}
 
 // verify checks an ECDSA P-256 signature over the SHA-256 of sums, as made by
 // "openssl dgst -sha256 -sign". One matching key is enough. Without keys

@@ -253,25 +253,24 @@ jobs:
         if: failure()
         run: sudo journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
 
-  # Signing happens on a maintainer's Mac: make a key there and take the last
-  # signed-off release through the same checks, without publishing anything.
+  # Make a key and take a published release through the signing script's
+  # checks, without publishing anything. Maintainers sign on macOS, but its
+  # runners were too scarce to wait for: there, use sign-release.sh --try.
   sign-check:
     if: github.event_name == 'pull_request'
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Make a key and sign with the Mac's own openssl
+      - name: Make a key and sign with it
         env:
           GH_TOKEN: ${{ github.token }}
           PASSPHRASE: only for this check
           ROOTADMIN_SIGNING_KEY: ${{ runner.temp }}/release/key.pem
         run: |
-          PATH="/usr/bin:/bin:$PATH"
-          openssl version
           python3 scripts/ci/with-passphrase.py sh scripts/sign-release.sh key | tee key.txt
           ROOTADMIN_RELEASE_KEYS=$(tr -d '\r' < key.txt | grep '^MFkw')
           export ROOTADMIN_RELEASE_KEYS
