@@ -12,7 +12,7 @@ import (
 // PKIX: the same list as RELEASE_KEYS in scripts/install.sh and
 // scripts/rootadmin-update. The private key is not on GitHub.
 var ReleaseKeys = []string{
-	"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==",
+	"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDA+da8ThQedY5ign1v7UTujCN16XGHbPykw8yS2R8HpAKNJhSPlpBVoFCSWQJA9yiG+p9miPocsHDwQRfB2lfA==",
 }
 
 // verify checks an ECDSA P-256 signature over the SHA-256 of sums, as made by

@@ -18,7 +18,7 @@ DOWNLOAD_BASE="${ROOTADMIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/down
 # scripts/install.sh and agent/internal/update/sign.go. The private key
 # is not on GitHub. ROOTADMIN_RELEASE_KEYS replaces it, for people who build and
 # sign their own releases.
-RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==}"
+RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDA+da8ThQedY5ign1v7UTujCN16XGHbPykw8yS2R8HpAKNJhSPlpBVoFCSWQJA9yiG+p9miPocsHDwQRfB2lfA==}"
 ETC=/etc/rootadmin
 DATA=/var/lib/rootadmin
 OPT=/opt/rootadmin

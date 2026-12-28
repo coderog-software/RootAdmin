@@ -38,7 +38,7 @@ CADDY_BASE="${ROOTADMIN_CADDY_BASE:-https://github.com/caddyserver/caddy/release
 # scripts/rootadmin-update and agent/internal/update/sign.go. The private key
 # is not on GitHub. ROOTADMIN_RELEASE_KEYS replaces it, for people who build and
 # sign their own releases.
-RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==}"
+RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDA+da8ThQedY5ign1v7UTujCN16XGHbPykw8yS2R8HpAKNJhSPlpBVoFCSWQJA9yiG+p9miPocsHDwQRfB2lfA==}"
 CADDY_VERSION=2.11.9
 # sha512 values from Caddy's checksums file for that release.
 CADDY_SHA512_amd64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
