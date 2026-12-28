@@ -402,7 +402,8 @@ RestartSec=3
 WantedBy=multi-user.target
 EOF
 
-[ -f /etc/systemd/system/rootadmin-agent.service ] && [ "$HAVE_CONFIG" = 1 ] || cat > /etc/systemd/system/rootadmin-agent.service <<'EOF'
+if [ "$HAVE_CONFIG" = 0 ] || [ ! -f /etc/systemd/system/rootadmin-agent.service ]; then
+  cat > /etc/systemd/system/rootadmin-agent.service <<'EOF'
 [Unit]
 Description=RootAdmin agent
 After=network-online.target rootadmin-panel.service
@@ -416,6 +417,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
+fi
 
 systemctl daemon-reload
 UNITS=""
