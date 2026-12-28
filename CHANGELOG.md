@@ -9,6 +9,8 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 - Add a server with one command: the Servers page now shows a line that installs the agent, connects it and sets the server up to host sites. Add `--agent-only` to only watch a server.
 
+- Releases are signed with a key that is kept outside GitHub. The installer, updates and agents refuse files without that signature.
+
 ### Fixed
 
 - The install command in the README did not work, because it needs a stable release and there is none yet. The installer also says so now.

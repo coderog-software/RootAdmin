@@ -48,7 +48,7 @@ without the panel (an unprivileged, sandboxed process) gaining a way to run code
   agents on other servers are replaced once by hand.
 - Panels on Postgres get the notice and the command, not the button: the updater does not back
   Postgres up, and several panels have to move together.
-- Trust is HTTPS to GitHub plus checksums from the same release, as for the installer. Signing
-  releases with a key kept outside GitHub would be the next step.
+- Trust is HTTPS to GitHub plus checksums from the same release, as for the installer. Since
+  ADR 0050 releases are also signed with a key kept outside GitHub.
 - The settings `updates` in `agent.json` are unknown to 0.1.0-beta.1: remove them before going
   back to it.

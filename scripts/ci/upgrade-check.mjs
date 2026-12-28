@@ -167,7 +167,10 @@ assert.equal((await settled('audit.verify', 60)).status, 'succeeded', 'the audit
 
 // From here the panel's agent starts the updates: tell it where this check's releases are.
 const config = JSON.parse(readFileSync('/etc/rootadmin/agent.json', 'utf8'))
-config.updates = { download_base: process.env.ROOTADMIN_DOWNLOAD_BASE }
+config.updates = {
+  download_base: process.env.ROOTADMIN_DOWNLOAD_BASE,
+  release_keys: [process.env.CHECK_KEY],
+}
 writeFileSync('/etc/rootadmin/agent.json', JSON.stringify(config, null, 2))
 sh('systemctl restart rootadmin-agent')
 

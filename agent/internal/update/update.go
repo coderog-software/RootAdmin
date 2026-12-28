@@ -1,6 +1,6 @@
 // Package update keeps the agent on the panel's version (ADR 0049). The
 // panel only ever names a version: the agent downloads that release itself,
-// checks it against the release's SHA256SUMS, refuses to go back to an older
+// checks it against the release's signed SHA256SUMS, refuses to go back to an older
 // one, and returns to the binary it had when the new one cannot reach the
 // panel.
 package update
@@ -30,6 +30,7 @@ const DefaultBase = "https://github.com/coderog-software/RootAdmin/releases/down
 
 const (
 	maxSums   = 1 << 20
+	maxSig    = 1 << 10
 	maxBinary = 200 << 20
 	// maxStarts of a new binary that never reached the panel.
 	maxStarts = 3
@@ -81,6 +82,8 @@ type Updater struct {
 	Exe, Version string
 	// Base overrides DefaultBase (a mirror).
 	Base string
+	// Keys override ReleaseKeys (someone's own releases).
+	Keys []string
 	HTTP *http.Client
 	// Check runs the downloaded binary against this server's configuration
 	// and returns its output ("rootadmin-agent v0.2.0").
@@ -118,6 +121,17 @@ func (u *Updater) Install(ctx context.Context, to string, log io.Writer) error {
 	var sums bytes.Buffer
 	if err := u.get(ctx, base+"SHA256SUMS", &sums, maxSums); err != nil {
 		return err
+	}
+	var sig bytes.Buffer
+	if err := u.get(ctx, base+"SHA256SUMS.sig", &sig, maxSig); err != nil {
+		return fmt.Errorf("release %s has no signature: %w", to, err)
+	}
+	keys := u.Keys
+	if len(keys) == 0 {
+		keys = ReleaseKeys
+	}
+	if err := verify(sums.Bytes(), sig.Bytes(), keys); err != nil {
+		return fmt.Errorf("release %s: %w", to, err)
 	}
 	want, err := sumFor(&sums, name)
 	if err != nil {

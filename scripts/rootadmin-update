@@ -7,12 +7,18 @@
 #   sudo rootadmin-update --channel beta     switch channel, then update
 #   sudo rootadmin-update --set-channel beta only switch channel
 #   sudo rootadmin-update --version 0.3.0    a specific release (also to go back)
+#                                            (add --unsigned for one before 0.1.0-beta.4)
 #   sudo rootadmin-update --check            only say whether an update exists (exit 10 if so)
 set -eu
 
 REPO="coderog-software/RootAdmin"
 # Mirrors (for example without internet access) can override this.
 DOWNLOAD_BASE="${ROOTADMIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
+# Public keys that sign releases (ADR 0050): the same list as in
+# scripts/install.sh and agent/internal/update/sign.go. The private key
+# is not on GitHub. ROOTADMIN_RELEASE_KEYS replaces it, for people who build and
+# sign their own releases.
+RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEa+Cs6ILPbh+vNXPATqQ8YJGw6V0L80KNNSmCQYf+Ctp0/myXEVIiVZBdD+11KTXVLRJOBq1vZ4qt33PqEN1jVg==}"
 ETC=/etc/rootadmin
 DATA=/var/lib/rootadmin
 OPT=/opt/rootadmin
@@ -28,6 +34,7 @@ CHANNEL=$(sed -n 's/^CHANNEL=//p' "$ETC/release")
 WANT=""
 CHECK=0
 SET_ONLY=0
+UNSIGNED=0
 # idle -> preparing -> switching -> finished. Decides what a failure has to undo.
 PHASE=idle
 STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -114,7 +121,8 @@ while [ $# -gt 0 ]; do
     --set-channel) CHANNEL="${2:-}"; SET_ONLY=1; shift; [ $# -eq 0 ] || shift ;;
     --version) WANT="${2:-}"; WANT="${WANT#v}"; [ -n "$WANT" ] || die "--version needs a version"; shift 2 ;;
     --check) CHECK=1; shift ;;
-    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+    --unsigned) UNSIGNED=1; shift ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) die "unknown option $1 (try --help)" ;;
   esac
 done
@@ -184,7 +192,32 @@ verified() {
   fetch "$1"
   (cd "$TMP" && grep " $1\$" SHA256SUMS | sha256sum -c --quiet -) || die "$1 does not match SHA256SUMS"
 }
+# Is SHA256SUMS in $TMP signed with one of the release keys?
+signed() {
+  for key in $RELEASE_KEYS; do
+    { echo "-----BEGIN PUBLIC KEY-----"
+      echo "$key" | fold -w 64
+      echo "-----END PUBLIC KEY-----"; } > "$TMP/key.pem"
+    if openssl dgst -sha256 -verify "$TMP/key.pem" -signature "$TMP/SHA256SUMS.sig" "$TMP/SHA256SUMS" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
 fetch SHA256SUMS
+# Without this list, someone could pass off the signed files of another release.
+grep -q " $PANEL_FILE\$" "$TMP/SHA256SUMS" || die "SHA256SUMS is not the one of release $WANT"
+if [ "$UNSIGNED" = 1 ]; then
+  # Releases before signing began, asked for by name. Never a way forward.
+  if [ -z "$ASKED" ] || ! newer 0.1.0-beta.4 "$WANT"; then
+    die "--unsigned is only for going back to a release before 0.1.0-beta.4, with --version"
+  fi
+  say "Release $WANT was made before releases were signed; only its checksums are checked."
+else
+  command -v openssl >/dev/null 2>&1 || die "openssl is needed to check the release's signature: apt-get install openssl"
+  curl -fsSL --retry 3 -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" || die "release $WANT has no signature"
+  signed || die "release $WANT is not signed with a RootAdmin release key"
+fi
 verified rootadmin-update
 
 # Going forward, the new release's own updater does the work, so a release can

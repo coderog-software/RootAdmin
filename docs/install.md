@@ -38,7 +38,7 @@ What it sets up:
 | --- | --- |
 | Panel | Service `rootadmin-panel`: bundled Node 24 under `/opt/rootadmin/current`, own system user `rootadmin`, on 127.0.0.1:3333 only. Code is owned by root and read-only; only `/var/lib/rootadmin/panel` is writable. systemd sandboxing (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, private `/tmp`) |
 | Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on 127.0.0.1:2019 |
-| Agent | Service `rootadmin-agent`: `/usr/local/bin/rootadmin-agent` (checked against `SHA256SUMS`), enrolled to the panel over loopback |
+| Agent | Service `rootadmin-agent`: `/usr/local/bin/rootadmin-agent` (checked against the signed `SHA256SUMS`), enrolled to the panel over loopback |
 | Docker | Not installed unless `--with-docker`, or until you install it from the panel |
 
 Files:
@@ -156,11 +156,14 @@ sudo rootadmin-update --set-channel beta # only switch
 sudo rootadmin-update --version 0.2.0    # a specific release, also to go back
 ```
 
+Releases before 0.1.0-beta.4 were not signed. To go back to one, add `--unsigned`.
+
 `stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. Without `--version`
 it never moves to an older release: after switching from beta to stable, the server waits
 until stable is newer than what it runs.
 
-An update downloads the new panel bundle and agent and checks them against `SHA256SUMS`,
+An update downloads the new panel bundle and agent, checks them against `SHA256SUMS` and that
+file's signature,
 unpacks the panel next to the running one, stops the panel to copy its SQLite database to
 `/var/lib/rootadmin/backups`, switches `current` and starts the new version. If anything
 fails from there on, or the panel does not answer within three minutes, it puts back the
@@ -176,6 +179,18 @@ Agents follow the panel's version by themselves, a few servers at a time (switch
 `agent.json`). See the [agent's README](../agent/README.md#updates).
 
 ## Verify a release
+
+Since 0.1.0-beta.4 every release's `SHA256SUMS` is signed with a key that is not on GitHub.
+The installer, `rootadmin-update` and the agents refuse files that are not signed with it. To
+check by hand, take a key from `RELEASE_KEYS` in `scripts/install.sh`:
+
+```sh
+{ echo "-----BEGIN PUBLIC KEY-----"; echo "$KEY" | fold -w 64; echo "-----END PUBLIC KEY-----"; } > key.pem
+openssl dgst -sha256 -verify key.pem -signature SHA256SUMS.sig SHA256SUMS
+```
+
+The first install trusts the `install.sh` it runs, so download that over HTTPS from the
+release page. From then on the server checks signatures itself.
 
 Every release file has build provenance from GitHub Actions:
 
@@ -199,6 +214,10 @@ Without internet access, serve the release files yourself and set
 `"updates": {"download_base": "https://mirror.example.com/rootadmin"}` in `agent.json` and
 `UPDATE_API_URL` in `panel.env` (a copy of GitHub's releases list).
 
+A mirror serves `SHA256SUMS.sig` too. If you build and sign releases yourself, set your public
+key in `ROOTADMIN_RELEASE_KEYS` for the installer and `rootadmin-update`, and as
+`"updates": {"release_keys": ["..."]}` in `agent.json` for updates started from the panel.
+
 ## Publishing a release (maintainers)
 
 Add a `## X.Y.Z` section to `CHANGELOG.md` first: it becomes the release notes that panels
@@ -207,4 +226,17 @@ panel bundle (Node 24, production dependencies and the built panel) for linux am
 the agent, the optional panel image (with SBOM and provenance), the Terraform provider in
 registry layout, the installer and updater, and `SHA256SUMS`, then installs the
 last published release, upgrades it to the new files and rolls a broken one back
-(`scripts/ci/upgrade-check.sh`), and creates the GitHub release. Registry signing of the Terraform provider (GPG) is not set up yet.
+(`scripts/ci/upgrade-check.sh`), and creates the GitHub release as a **draft**.
+
+Then sign and publish it on your own computer, in the clone where you made the tag:
+
+```sh
+sh scripts/sign-release.sh v0.2.0
+```
+
+It checks with GitHub that the Release workflow built the files from your tag's commit, signs
+`SHA256SUMS`, checks the signature against the keys in that release, uploads it and publishes
+the release. It needs `gh` (`brew install gh`, `gh auth login`) and the signing key
+(`sh scripts/sign-release.sh key`, once). Until then no panel sees the release.
+
+Registry signing of the Terraform provider (GPG) is not set up yet.

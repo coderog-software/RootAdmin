@@ -142,4 +142,4 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: shellcheck -s sh scripts/install.sh scripts/rootadmin-update scripts/ci/*.sh
+      - run: shellcheck -s sh scripts/*.sh scripts/rootadmin-update scripts/ci/*.sh
