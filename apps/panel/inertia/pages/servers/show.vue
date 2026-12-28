@@ -49,10 +49,20 @@ const dockerOp = computed(() => props.catalog.find((o) => o.name === 'server.doc
 const agentUpdateOp = computed(() => props.catalog.find((o) => o.name === 'server.agent.update'))
 const s = computed(() => props.server)
 const u = computed(() => usage(s.value.metrics))
-const enrollCommand = computed(() =>
-  page.flash.enrollCode
-    ? `sudo rootadmin-agent enroll --url ${props.appUrl} --code ${page.flash.enrollCode}`
-    : null
+// The installer of this panel's own version sets the agent up and connects it.
+// A development panel has no release to point at.
+const enrollCommand = computed(() => {
+  const code = page.flash.enrollCode
+  if (!code) return null
+  const v = props.panelVersion
+  return v
+    ? `curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v${v}/install.sh | sudo sh -s -- --version ${v} --join ${props.appUrl} --code ${code}`
+    : `sudo rootadmin-agent enroll --url ${props.appUrl} --code ${code}`
+})
+const enrollNote = computed(() =>
+  props.panelVersion
+    ? 'For Debian 12/13 and Ubuntu 22.04/24.04. It installs the agent and Caddy, and needs ports 80 and 443 free. Add --agent-only to watch a server without hosting sites on it. The code works once and expires in 24 hours.'
+    : 'Install the agent binary first. The code works once and expires in 24 hours.'
 )
 const jobTone = {
   succeeded: 'success',
@@ -118,8 +128,8 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="cr-stack cr-stack--loose">
       <OneTimeSecret
         v-if="enrollCommand"
-        title="Run this on the server to enroll it"
-        note="Install the agent binary first. The code works once and expires in 24 hours."
+        title="Run this on the server to connect it"
+        :note="enrollNote"
         :value="enrollCommand"
       />
       <CrBanner v-else-if="s.status === 'pending'" tone="info" title="Waiting for the agent">

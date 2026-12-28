@@ -3,6 +3,16 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
+## 0.1.0-beta.4
+
+### New
+
+- Add a server with one command: the Servers page now shows a line that installs the agent, connects it and sets the server up to host sites. Add `--agent-only` to only watch a server.
+
+### Fixed
+
+- The install command in the README did not work, because it needs a stable release and there is none yet. The installer also says so now.
+
 ## 0.1.0-beta.3
 
 ### New
