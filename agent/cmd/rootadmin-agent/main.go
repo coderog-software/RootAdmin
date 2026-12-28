@@ -117,6 +117,7 @@ func run(log *slog.Logger, args []string) error {
 			runner.PanelHost = cfg.PanelIsLocal()
 		} else if restartsAlways(ctx) {
 			up.Base = cfg.UpdateBase()
+			up.Keys = cfg.UpdateKeys()
 			runner.Updater = up
 		}
 	}

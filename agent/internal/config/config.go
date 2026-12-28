@@ -49,12 +49,18 @@ type Config struct {
 	Updates *Updates `json:"updates,omitempty"`
 }
 
+// releaseKey is one base64 word: it is also passed to rootadmin-update.
+var releaseKey = regexp.MustCompile(`^[A-Za-z0-9+/]{100,200}={0,2}$`)
+
 // Updates configures updates of this agent (and of the panel on its own server).
 type Updates struct {
 	// Disabled turns updates from the panel off.
 	Disabled bool `json:"disabled,omitempty"`
 	// DownloadBase is a mirror laid out as <base>/v<version>/<file>.
 	DownloadBase string `json:"download_base,omitempty"`
+	// ReleaseKeys replace the built-in keys that releases must be signed
+	// with, for people who build and sign their own.
+	ReleaseKeys []string `json:"release_keys,omitempty"`
 }
 
 // UpdatesEnabled reports whether the panel may start updates here.
@@ -66,6 +72,14 @@ func (c *Config) UpdateBase() string {
 		return ""
 	}
 	return c.Updates.DownloadBase
+}
+
+// UpdateKeys are the keys releases must be signed with; empty means the built-in ones.
+func (c *Config) UpdateKeys() []string {
+	if c.Updates == nil {
+		return nil
+	}
+	return c.Updates.ReleaseKeys
 }
 
 // Native configures native (Docker-free) projects.
@@ -254,6 +268,11 @@ func (c *Config) Validate() error {
 		u, err := url.Parse(base)
 		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) {
 			return fmt.Errorf("updates.download_base %q must be an https URL", base)
+		}
+	}
+	for _, k := range c.UpdateKeys() {
+		if !releaseKey.MatchString(k) {
+			return errors.New("updates.release_keys: each key is the base64 of a P-256 public key")
 		}
 	}
 	for _, s := range c.AllowedServices {

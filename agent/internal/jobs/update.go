@@ -60,6 +60,9 @@ func (r *Runner) updatePanel(ctx context.Context, raw json.RawMessage) (any, err
 	if base := r.Config.UpdateBase(); base != "" {
 		args = append(args, "--setenv=ROOTADMIN_DOWNLOAD_BASE="+base)
 	}
+	if keys := r.Config.UpdateKeys(); len(keys) > 0 {
+		args = append(args, "--setenv=ROOTADMIN_RELEASE_KEYS="+strings.Join(keys, " "))
+	}
 	args = append(args, "--", update.Script, "--version", strings.TrimPrefix(a.Version, "v"))
 	return r.updateScript(ctx, "systemd-run", args, map[string]any{"started": true})
 }

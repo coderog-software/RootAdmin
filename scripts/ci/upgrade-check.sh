@@ -40,6 +40,10 @@ JS
 WWW=$(cd "$WWW" && pwd)
 repack "$NEXT"
 repack "$BROKEN" broken
+CHECK_KEY=$(sh scripts/ci/sign-for-checks.sh "$(mktemp -d)/key.pem" "$WWW/v$NEW" "$WWW/v$NEXT" "$WWW/v$BROKEN")
+# The published release is signed with the real key.
+ROOTADMIN_RELEASE_KEYS="$(sh scripts/ci/release-keys.sh) $CHECK_KEY"
+export CHECK_KEY ROOTADMIN_RELEASE_KEYS
 
 (cd "$WWW" && exec python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1) &
 sleep 1

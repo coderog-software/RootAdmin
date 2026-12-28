@@ -10,7 +10,7 @@ cat > /etc/ra-remote/agent.json <<JSON
 {
   "control_plane_url": "http://127.0.0.1:3333",
   "data_dir": "/var/lib/ra-remote",
-  "updates": {"download_base": "$ROOTADMIN_DOWNLOAD_BASE"}
+  "updates": {"download_base": "$ROOTADMIN_DOWNLOAD_BASE", "release_keys": ["$CHECK_KEY"]}
 }
 JSON
 chmod 0600 /etc/ra-remote/agent.json

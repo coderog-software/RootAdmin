@@ -151,8 +151,8 @@ reports within 3 working days.
 - Installer (module M19): the panel, Caddy and the agent run as systemd services. The panel
   runs as its own user with read-only code, `ProtectSystem=strict`, no capabilities and a
   loopback port; Caddy runs as its own user with only `NET_BIND_SERVICE`. Caddy is checked
-  against its published sha512 and RootAdmin downloads against `SHA256SUMS`; releases carry
-  build provenance. `SETUP_TOKEN` keeps a fresh panel from being claimed by whoever finds it
+  against its published sha512 and RootAdmin downloads against `SHA256SUMS`, which is
+  signed with a key kept outside GitHub (ADR 0050); releases carry build provenance. `SETUP_TOKEN` keeps a fresh panel from being claimed by whoever finds it
   first. Docker is not installed by default; the agent installs it only for an admin
   operation and only when `docker.manage` is set. See ADR 0041.
 - Native projects (module M19): each project runs as its own system user. Builds (`npm ci`

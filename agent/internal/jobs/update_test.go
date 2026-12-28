@@ -37,13 +37,13 @@ func TestPanelUpdateOnlyOnThePanelHost(t *testing.T) {
 func TestPanelUpdateRunsOutsideTheAgent(t *testing.T) {
 	r, calls := runner()
 	r.Version, r.PanelHost = "v0.1.0", true
-	r.Config.Updates = &config.Updates{DownloadBase: "https://mirror.example.com/ra"}
+	r.Config.Updates = &config.Updates{DownloadBase: "https://mirror.example.com/ra", ReleaseKeys: []string{"a", "b"}}
 	if _, err := r.Run(context.Background(), Job{Kind: "panel.update", Args: []byte(`{"version":"0.2.0-beta.1"}`)}); err != nil {
 		t.Fatal(err)
 	}
 	c := (*calls)[0]
 	got := c.name + " " + strings.Join(c.args, " ")
-	if c.name != "systemd-run" || !strings.HasSuffix(got, "--setenv=ROOTADMIN_DOWNLOAD_BASE=https://mirror.example.com/ra -- /usr/local/sbin/rootadmin-update --version 0.2.0-beta.1") {
+	if c.name != "systemd-run" || !strings.HasSuffix(got, "--setenv=ROOTADMIN_DOWNLOAD_BASE=https://mirror.example.com/ra --setenv=ROOTADMIN_RELEASE_KEYS=a b -- /usr/local/sbin/rootadmin-update --version 0.2.0-beta.1") {
 		t.Fatalf("ran %s", got)
 	}
 	if _, err := r.Run(context.Background(), Job{Kind: "panel.channel", Args: []byte(`{"channel":"stable"}`)}); err != nil {

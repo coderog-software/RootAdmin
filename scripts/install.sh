@@ -34,6 +34,11 @@ REPO="coderog-software/RootAdmin"
 # Mirrors (for example without internet access) can override these.
 DOWNLOAD_BASE="${ROOTADMIN_DOWNLOAD_BASE:-https://github.com/$REPO/releases/download}"
 CADDY_BASE="${ROOTADMIN_CADDY_BASE:-https://github.com/caddyserver/caddy/releases/download}"
+# Public keys that sign releases (ADR 0050): the same list as in
+# scripts/rootadmin-update and agent/internal/update/sign.go. The private key
+# is not on GitHub. ROOTADMIN_RELEASE_KEYS replaces it, for people who build and
+# sign their own releases.
+RELEASE_KEYS="${ROOTADMIN_RELEASE_KEYS:-}"
 CADDY_VERSION=2.11.9
 # sha512 values from Caddy's checksums file for that release.
 CADDY_SHA512_amd64=0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75
@@ -152,7 +157,7 @@ fi
 ASKED_DOCKER=$WITH_DOCKER
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq ca-certificates curl >/dev/null
+apt-get install -y -qq ca-certificates curl openssl >/dev/null
 if [ "$WITH_DOCKER" = 1 ] && ! command -v docker >/dev/null 2>&1; then
   say "Installing Docker from $OS_NAME"
   apt-get install -y -qq docker.io >/dev/null
@@ -199,7 +204,22 @@ trap 'rm -rf "$TMP"' EXIT
 BASE="$DOWNLOAD_BASE/v$VERSION"
 AGENT_FILE="rootadmin-agent_${VERSION}_linux_${ARCH}"
 PANEL_FILE="rootadmin-panel_${VERSION}_linux_${ARCH}.tar.gz"
-curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS"
+# Is SHA256SUMS in $TMP signed with one of the release keys?
+signed() {
+  for key in $RELEASE_KEYS; do
+    { echo "-----BEGIN PUBLIC KEY-----"
+      echo "$key" | fold -w 64
+      echo "-----END PUBLIC KEY-----"; } > "$TMP/key.pem"
+    if openssl dgst -sha256 -verify "$TMP/key.pem" -signature "$TMP/SHA256SUMS.sig" "$TMP/SHA256SUMS" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
+curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS" || die "could not download release $VERSION"
+curl -fsSL -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" \
+  || die "release $VERSION has no signature. Releases before 0.1.0-beta.4 were not signed: to install one, use its own install.sh."
+signed || die "release $VERSION is not signed with a RootAdmin release key. Do not use these files. Nothing was installed."
 FILES="$AGENT_FILE $PANEL_FILE rootadmin-update"
 [ -z "$JOIN" ] || FILES=$AGENT_FILE
 for f in $FILES; do

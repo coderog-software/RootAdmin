@@ -59,7 +59,7 @@ WantedBy=multi-user.target
 ### Updates
 
 The agent moves to the panel's version when the panel asks. The panel only names a version:
-the agent downloads that official release from GitHub, checks it against `SHA256SUMS`, refuses
+the agent downloads that official release from GitHub, checks it against the signed `SHA256SUMS`, refuses
 anything that is not newer, and tries the new binary on this server's configuration
 (`rootadmin-agent check`) before it replaces itself. If the new version does not reach the
 panel within five minutes, or keeps crashing, the previous binary comes back.

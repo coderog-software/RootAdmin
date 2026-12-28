@@ -5,6 +5,8 @@ name: Release
 # - agent and Terraform provider binaries, the scripts and SHA256SUMS
 # - the optional panel image on ghcr.io, tagged with the version and its channel
 # - build provenance attestations for all of them (gh attestation verify)
+# The GitHub release is a draft until a maintainer signs SHA256SUMS on their own
+# computer and publishes it: sh scripts/sign-release.sh v0.2.0
 #
 # A pull request that changes what goes into a release builds everything as
 # a dry run (version 999.0.0-beta.0, so it counts as newer than every release):
@@ -39,6 +41,11 @@ jobs:
       channel: ${{ steps.v.outputs.channel }}
       from: ${{ steps.from.outputs.from }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Release keys
+        run: sh scripts/ci/release-keys.sh ${{ github.ref_type == 'tag' && '--required' || '' }}
       - id: v
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v999.0.0-beta.0' }}
@@ -206,9 +213,30 @@ jobs:
           grep -q 'port 80 is already used by python3' refused.txt
           [ ! -e /etc/rootadmin ] && [ ! -e /opt/rootadmin ]
           sudo pkill -f 'http.server [8]0 --bind' # brackets: not sudo itself
+      # The real signature comes later, from a maintainer's own computer.
+      - name: Files without a good signature are refused
+        run: |
+          refused() {
+            if sudo env ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 ROOTADMIN_SKIP_PORT_CHECK=1 "$@" \
+              sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION" 2> refused.txt; then
+              echo "It installed anyway"; exit 1
+            fi
+            cat refused.txt
+            grep -q "$why" refused.txt
+            [ ! -e /etc/rootadmin ] && [ ! -e /opt/rootadmin ]
+          }
+          why='has no signature' refused
+          keys=$(sh scripts/ci/sign-for-checks.sh "$RUNNER_TEMP/other.pem" "www/v$VERSION")
+          why='is not signed with' refused # signed, with a key the installer does not know
+          cp "www/v$VERSION/SHA256SUMS" sums
+          echo "# changed" >> "www/v$VERSION/SHA256SUMS"
+          why='is not signed with' refused "ROOTADMIN_RELEASE_KEYS=$keys"
+          mv sums "www/v$VERSION/SHA256SUMS"
+          echo "ROOTADMIN_RELEASE_KEYS=$keys" >> "$GITHUB_ENV"
       - name: Install
         run: |
-          sudo ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
+          sudo ROOTADMIN_RELEASE_KEYS="$ROOTADMIN_RELEASE_KEYS" \
+            ROOTADMIN_DOWNLOAD_BASE=http://127.0.0.1:8000 \
             ROOTADMIN_SKIP_PORT_CHECK="$(sh scripts/ci/free-443.sh held)" \
             sh "www/v$VERSION/install.sh" --domain panel.localhost --version "$VERSION"
           sudo sh scripts/ci/free-443.sh
@@ -224,6 +252,30 @@ jobs:
       - name: Logs
         if: failure()
         run: sudo journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
+
+  # Signing happens on a maintainer's Mac: make a key there and take the last
+  # signed-off release through the same checks, without publishing anything.
+  sign-check:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Make a key and sign with the Mac's own openssl
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PASSPHRASE: only for this check
+          ROOTADMIN_SIGNING_KEY: ${{ runner.temp }}/release/key.pem
+        run: |
+          PATH="/usr/bin:/bin:$PATH"
+          openssl version
+          python3 scripts/ci/with-passphrase.py sh scripts/sign-release.sh key | tee key.txt
+          ROOTADMIN_RELEASE_KEYS=$(tr -d '\r' < key.txt | grep '^MFkw')
+          export ROOTADMIN_RELEASE_KEYS
+          python3 scripts/ci/with-passphrase.py sh scripts/sign-release.sh --try v0.1.0-beta.3
 
   # Add a server to a panel with the command the panel shows.
   join-check:
@@ -281,7 +333,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "v$OLD" --repo "$GITHUB_REPOSITORY" --dir "www/v$OLD" \
-            -p install.sh -p rootadmin-update -p SHA256SUMS -p '*linux_amd64' -p '*panel*linux_amd64.tar.gz'
+            -p install.sh -p rootadmin-update -p SHA256SUMS -p 'SHA256SUMS.sig' -p '*linux_amd64' -p '*panel*linux_amd64.tar.gz'
       - name: Upgrade, follow and roll back
         run: sudo env "PATH=$PATH" sh scripts/ci/upgrade-check.sh "$OLD" "$VERSION" www
       - name: Logs
@@ -306,7 +358,7 @@ jobs:
         with:
           name: dist
           path: dist
-      - name: Create the GitHub release
+      - name: Create the draft release, to be signed with scripts/sign-release.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
@@ -317,4 +369,4 @@ jobs:
           [ "$CHANNEL" = beta ] && flags="--prerelease"
           # What the panel shows: this version's section of CHANGELOG.md, then GitHub's list.
           awk -v h="## ${TAG#v}" '$0 == h || index($0, h " ") == 1 {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
-          gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --notes-file notes.md --generate-notes --verify-tag $flags
+          gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --notes-file notes.md --generate-notes --verify-tag --draft $flags

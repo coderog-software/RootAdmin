@@ -9,6 +9,8 @@ VERSION=$1
 WWW=$(cd "$2" && pwd)
 PANEL=http://127.0.0.1:3333
 T=$(mktemp -d)
+ROOTADMIN_RELEASE_KEYS=$(sh scripts/ci/sign-for-checks.sh "$T/key.pem" "$WWW/v$VERSION")
+export ROOTADMIN_RELEASE_KEYS
 chmod 0755 "$T"
 tar -xzf "$WWW/v$VERSION/rootadmin-panel_${VERSION}_linux_amd64.tar.gz" -C "$T"
 mkdir -p "$T/app/apps/panel/tmp"
