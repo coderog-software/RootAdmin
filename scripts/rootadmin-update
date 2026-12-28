@@ -7,7 +7,7 @@
 #   sudo rootadmin-update --channel beta     switch channel, then update
 #   sudo rootadmin-update --set-channel beta only switch channel
 #   sudo rootadmin-update --version 0.3.0    a specific release (also to go back)
-#                                            (add --unsigned for one before 0.1.0-beta.4)
+#                                            (add --unsigned for one before 0.1.0-beta.5)
 #   sudo rootadmin-update --check            only say whether an update exists (exit 10 if so)
 set -eu
 
@@ -209,8 +209,8 @@ fetch SHA256SUMS
 grep -q " $PANEL_FILE\$" "$TMP/SHA256SUMS" || die "SHA256SUMS is not the one of release $WANT"
 if [ "$UNSIGNED" = 1 ]; then
   # Releases before signing began, asked for by name. Never a way forward.
-  if [ -z "$ASKED" ] || ! newer 0.1.0-beta.4 "$WANT"; then
-    die "--unsigned is only for going back to a release before 0.1.0-beta.4, with --version"
+  if [ -z "$ASKED" ] || ! newer 0.1.0-beta.5 "$WANT"; then
+    die "--unsigned is only for going back to a release before 0.1.0-beta.5, with --version"
   fi
   say "Release $WANT was made before releases were signed; only its checksums are checked."
 else
