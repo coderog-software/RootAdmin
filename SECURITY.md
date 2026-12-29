@@ -54,7 +54,8 @@ reports within 3 working days.
 - The CLI reads tokens without echoing them, stores them with mode 0600, refuses
   non-HTTPS panel URLs (except localhost) and has no dependencies.
 - Domains (module M6) are served by Caddy. The agent talks to Caddy only through its
-  admin API on loopback (enforced in `agent.json` validation), changes only its own
+  admin API, a socket only root and Caddy can open (a loopback port is accepted for a Caddy
+  you run yourself, enforced in `agent.json` validation), changes only its own
   `rootadmin` server, and writes with `If-Match` so concurrent edits are not lost.
   Upstreams must be loopback or private IPv4, checked by the panel and again by the agent,
   so a domain can never proxy to the internet. Detaching a domain is high risk.
@@ -160,8 +161,8 @@ reports within 3 working days.
   read-only system, no home folders and capped memory; apps run as sandboxed services
   (`ProtectSystem=strict`, empty capability set, `NoNewPrivileges`, private `/tmp`,
   `RestrictAddressFamilies`) that may write only their own data folder and listen on
-  loopback. Static files are copied out of the release (no `.git`, `.env` or
-  `node_modules`), owned by root, and Caddy hides dot files. The Node.js runtime is pinned
+  loopback, on their own port only. The agent refuses access logs sent by a project's user. Static files are copied out of the release (no `.git`, `.env` or
+  `node_modules`, no links that leave the copy), owned by root, and Caddy hides dot files. The Node.js runtime is pinned
   and checked against its sha256. See ADR 0042. PHP projects get their own PHP-FPM master
   and pool per copy (no shared PHP process), sandboxed the same way, listening on loopback;
   their environment comes from systemd, so secrets are not written to pool files. PHP comes

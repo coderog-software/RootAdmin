@@ -45,6 +45,17 @@ if runuser -u nobody -- curl -s -m 5 -o /dev/null --unix-socket /run/rootadmin-c
   echo "Any user can open its socket"; exit 1
 fi
 
+echo "== systemd keeps a project off the panel's port"
+# The settings the agent gives native projects (agent/internal/native).
+bind() {
+  systemd-run --quiet --pipe --wait --collect --uid=nobody -p SocketBindAllow=tcp:20001 \
+    -p SocketBindDeny=tcp:3333 -p SocketBindDeny=tcp:20000-29999 \
+    python3 -c "import socket; s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.2', $1))"
+}
+bind 20001
+if bind 3333 2> /dev/null; then echo "A project could listen on 3333"; exit 1; fi
+if bind 20002 2> /dev/null; then echo "A project could listen on another's port"; exit 1; fi
+
 echo "== Installing again keeps the keys"
 before=$(sha256sum < /etc/rootadmin/panel.env)
 setup

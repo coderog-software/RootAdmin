@@ -256,6 +256,9 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir, s
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
 	}
+	for _, h := range reservedPorts {
+		args = append(args, "-p", h)
+	}
 	if slice != "" {
 		args = append(args, "--slice="+slice)
 	}
@@ -641,6 +644,12 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 		w("Slice=" + a.Slice)
 	}
 	for _, h := range hardening {
+		w(h)
+	}
+	if !a.Worker {
+		w("SocketBindAllow=tcp:" + strconv.Itoa(a.Port))
+	}
+	for _, h := range reservedPorts {
 		w(h)
 	}
 	w("ReadWritePaths=" + strings.Join(svc.writable, " "))

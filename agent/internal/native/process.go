@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,15 @@ var hardening = []string{
 	"LockPersonality=yes",
 	"RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
 	"UMask=0077",
+}
+
+// reservedPorts are loopback ports a project may not listen on: the panel's,
+// the agent's, and those of other projects' copies. Without this, an app
+// could take one over while its owner restarts and receive its traffic.
+var reservedPorts = []string{
+	"SocketBindDeny=tcp:2019-2022",
+	"SocketBindDeny=tcp:3333",
+	fmt.Sprintf("SocketBindDeny=tcp:%d-%d", container.MinPort, container.MaxPort),
 }
 
 // execArg quotes one argument for a systemd command line: double quotes,
@@ -246,7 +256,7 @@ func (m *Manager) RunOnce(ctx context.Context, a container.OnceArgs, rec *Record
 	if a.Slice != "" {
 		args = append(args, "--slice="+a.Slice)
 	}
-	for _, h := range hardening {
+	for _, h := range append(slices.Clone(hardening), reservedPorts...) {
 		args = append(args, "-p", h)
 	}
 	if a.Limits.MemoryMB > 0 {
