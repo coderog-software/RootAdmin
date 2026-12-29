@@ -132,6 +132,11 @@ func run(log *slog.Logger, args []string) error {
 	a.Docker = cfg.BuildsEnabled() && dockerErr == nil
 	a.DockerInstall = cfg.DockerManaged() && !a.Docker
 	a.Native = cfg.NativeEnabled()
+	if a.Native {
+		if err := runner.Native.CleanPublished(); err != nil {
+			log.Warn("could not check published sites for unsafe links", "err", err)
+		}
+	}
 	if cfg.Edge != nil {
 		a.AccessLog = cfg.Edge.AccessLog() != ""
 		if addr := cfg.Edge.Wake(); addr != "" {

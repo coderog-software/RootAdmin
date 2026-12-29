@@ -26,7 +26,14 @@ type fake struct {
 
 func (f *fake) exec(_ context.Context, name string, args ...string) (string, int, error) {
 	f.calls = append(f.calls, name+" "+strings.Join(args, " "))
+	if name == "runuser" { // as the project's user: here, the test's own
+		name, args = args[3], args[4:]
+	}
 	switch name {
+	case "mkdir":
+		if out, err := exec.Command("mkdir", args...).CombinedOutput(); err != nil {
+			return string(out), 1, err
+		}
 	case "cp":
 		// Real copies; ownership options are harmless for the test user.
 		out, err := exec.Command("cp", filterCp(args)...).CombinedOutput()
@@ -61,6 +68,12 @@ func (f *fake) stream(_ context.Context, dir string, _ []string, w io.Writer, na
 			full := filepath.Join(dest, p)
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				return err
+			}
+			if target, ok := strings.CutPrefix(body, "link:"); ok {
+				if err := os.Symlink(target, full); err != nil {
+					return err
+				}
+				continue
 			}
 			if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
 				return err

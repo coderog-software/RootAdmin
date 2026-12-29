@@ -452,7 +452,7 @@ func issuerName(c *x509.Certificate) string {
 }
 
 // fileServer serves a native static site. Hidden files are never served,
-// and Caddy does not follow links out of the root.
+// and the published copy has no links out of the root (Caddy would follow them).
 func fileServer(root string) map[string]any {
 	return map[string]any{
 		"handler": "subroute",

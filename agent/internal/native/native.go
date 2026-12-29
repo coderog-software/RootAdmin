@@ -416,8 +416,8 @@ func (m *Manager) publish(ctx context.Context, base, release, out, tag, index st
 	}
 	root := filepath.Join(base, "public", tag)
 	_ = os.RemoveAll(root)
-	// -L is not used: symlinks are copied as links and Caddy does not follow
-	// them outside the root.
+	// Links are copied as links; the ones that leave the copy are dropped
+	// below, because Caddy follows links wherever they point.
 	if err := m.run(ctx, "cp", "-a", "--no-preserve=ownership", "--", src, root); err != nil {
 		return "", err
 	}
@@ -425,6 +425,10 @@ func (m *Manager) publish(ctx context.Context, base, release, out, tag, index st
 		_ = os.RemoveAll(filepath.Join(root, p))
 	}
 	if err := m.run(ctx, "chown", "-R", "root:root", "--", root); err != nil {
+		return "", err
+	}
+	if err := dropOutsideLinks(root); err != nil {
+		_ = os.RemoveAll(root)
 		return "", err
 	}
 	if err := m.run(ctx, "chmod", "-R", "u=rwX,go=rX", "--", root); err != nil {
