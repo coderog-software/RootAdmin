@@ -181,6 +181,18 @@ test.group('cPanel import (M18)', (group) => {
     await assert.rejects(() => summarize(file))
   })
 
+  test('a damaged file name record is refused, not read forever', async ({ assert }) => {
+    const header = Buffer.alloc(512)
+    header.write('x', 0)
+    header.write('00000000012', 124)
+    header.write('x', 156)
+    const body = Buffer.alloc(512)
+    body.write('0 note=abc')
+    const file = join(mkdtempSync(join(tmpdir(), 'cpanel-')), 'x.tar.gz')
+    writeFileSync(file, gzipSync(Buffer.concat([header, body, Buffer.alloc(1024)])))
+    await assert.rejects(() => summarize(file), /damaged/)
+  })
+
   test('upload, import a WordPress site, and let only that agent download it', async ({
     assert,
   }) => {
