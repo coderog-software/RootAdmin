@@ -9,6 +9,10 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 - RootAdmin installs on Ubuntu 26.04.
 
+### Security
+
+- Important if you host projects of people you do not fully trust: update every server. Files a repository links to outside itself are no longer published, builds no longer write through such links, and apps can no longer reach the web server's admin interface. The web server restarts once while its agent makes that change.
+
 ## 0.1.0-beta.5
 
 ### New

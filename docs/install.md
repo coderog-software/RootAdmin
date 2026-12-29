@@ -37,7 +37,7 @@ What it sets up:
 | Part | How it runs |
 | --- | --- |
 | Panel | Service `rootadmin-panel`: bundled Node 24 under `/opt/rootadmin/current`, own system user `rootadmin`, on 127.0.0.1:3333 only. Code is owned by root and read-only; only `/var/lib/rootadmin/panel` is writable. systemd sandboxing (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, private `/tmp`) |
-| Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on 127.0.0.1:2019 |
+| Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on a socket only root and Caddy can open |
 | Agent | Service `rootadmin-agent`: `/usr/local/bin/rootadmin-agent` (checked against the signed `SHA256SUMS`), enrolled to the panel over loopback |
 | Docker | Not installed unless `--with-docker`, or until you install it from the panel |
 

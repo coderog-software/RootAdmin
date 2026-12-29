@@ -338,7 +338,7 @@ caddy_config() {
   fi
   cat > "$ETC/caddy-initial.json" <<EOF
 {
-  "admin": {"listen": "127.0.0.1:2019"},
+  "admin": {"listen": "unix//run/rootadmin-caddy/admin.sock|0600"},
   "apps": {
     $HTTP_JSON$TLS_JSON
   }
@@ -373,6 +373,9 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 ReadWritePaths=/var/lib/rootadmin/caddy
+# Its admin API has no password: a socket here, not a port every app can reach.
+RuntimeDirectory=rootadmin-caddy
+RuntimeDirectoryMode=0700
 LimitNOFILE=1048576
 Restart=always
 RestartSec=3
@@ -463,7 +466,9 @@ fi
 caddy_up() {
   systemctl is-active --quiet rootadmin-caddy || return 1
   if [ -n "$JOIN" ]; then
-    curl -fs -m 5 -o /dev/null http://127.0.0.1:2019/config/
+    # An earlier install answers on a port until its agent moves it.
+    curl -fs -m 5 -o /dev/null --unix-socket /run/rootadmin-caddy/admin.sock http://localhost/config/ ||
+      curl -fs -m 5 -o /dev/null http://127.0.0.1:2019/config/
   else
     ! command -v ss >/dev/null 2>&1 || [ -n "$(listeners 443)" ]
   fi
@@ -507,7 +512,7 @@ EOF
   "control_plane_url": "$1",
   "data_dir": "$DATA/agent",
   "edge": {
-    "caddy_admin_url": "http://127.0.0.1:2019",
+    "caddy_admin_url": "unix:///run/rootadmin-caddy/admin.sock",
     "local_routes": [$2]
   },
   "builds": {"enabled": $BUILDS},

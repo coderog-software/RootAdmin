@@ -39,6 +39,12 @@ echo "== Install"
 setup
 answers
 
+echo "== Caddy's admin API is out of reach of other users"
+if curl -s -m 5 -o /dev/null http://127.0.0.1:2019/config/; then echo "It is on a port"; exit 1; fi
+if runuser -u nobody -- curl -s -m 5 -o /dev/null --unix-socket /run/rootadmin-caddy/admin.sock http://localhost/config/; then
+  echo "Any user can open its socket"; exit 1
+fi
+
 echo "== Installing again keeps the keys"
 before=$(sha256sum < /etc/rootadmin/panel.env)
 setup
