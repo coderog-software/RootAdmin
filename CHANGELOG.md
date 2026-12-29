@@ -3,22 +3,17 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
-## Unreleased
-
-### New
-
-- RootAdmin installs on Ubuntu 26.04.
+## 0.1.0-beta.6
 
 ### Security
 
 - Important if you host projects of people you do not fully trust: update every server. Files a repository links to outside itself are no longer published, builds no longer write through such links, and apps can no longer reach the web server's admin interface. The web server restarts once while its agent makes that change.
 
-## 0.1.0-beta.5
-
 ### New
 
 - Add a server with one command: the Servers page now shows a line that installs the agent, connects it and sets the server up to host sites. Add `--agent-only` to only watch a server.
 - Releases are signed with a key that is kept outside GitHub. The installer, updates and agents refuse files without that signature.
+- RootAdmin installs on Ubuntu 26.04.
 
 ### Fixed
 
