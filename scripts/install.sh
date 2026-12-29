@@ -218,7 +218,7 @@ signed() {
 }
 curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS" || die "could not download release $VERSION"
 curl -fsSL -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" \
-  || die "release $VERSION has no signature. Releases before 0.1.0-beta.5 were not signed: to install one, use its own install.sh."
+  || die "release $VERSION has no signature. Releases before 0.1.0-beta.6 were not signed: to install one, use its own install.sh."
 signed || die "release $VERSION is not signed with a RootAdmin release key. Do not use these files. Nothing was installed."
 FILES="$AGENT_FILE $PANEL_FILE rootadmin-update"
 [ -z "$JOIN" ] || FILES=$AGENT_FILE
