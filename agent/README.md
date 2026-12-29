@@ -14,7 +14,7 @@ A single static Go binary (about 6 MB) that runs on each managed server.
 ## Install and enroll
 
 In the panel, open **Servers**, add a server and run the command it shows on the server (Debian
-12/13, Ubuntu 22.04/24.04). It installs the agent as a service and connects it: see
+12/13, Ubuntu 22.04/24.04/26.04). It installs the agent as a service and connects it: see
 [Add another server](../docs/install.md#add-another-server).
 
 On other Linux systems, download `rootadmin-agent_<version>_linux_<arch>` from the release, check

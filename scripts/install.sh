@@ -4,7 +4,7 @@
 #   curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
 #     | sudo sh -s -- --domain panel.example.com
 #
-# Sets up, natively, on one Debian 12/13 or Ubuntu 22.04/24.04 server:
+# Sets up, natively, on one Debian 12/13 or Ubuntu 22.04/24.04/26.04 server:
 #   - the panel as a sandboxed systemd service (own user, bundled Node 24) on 127.0.0.1:3333
 #   - Caddy (pinned, checksum-checked) serving the panel's domain with automatic HTTPS
 #   - the agent, enrolled to that panel over loopback
@@ -120,8 +120,8 @@ OS=$(. /etc/os-release && printf '%s:%s' "${ID:-}" "${VERSION_ID:-}")
 # shellcheck disable=SC1091
 OS_NAME=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-unknown}")
 case "$OS" in
-  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04) ;;
-  *) die "supported systems: Debian 12/13 and Ubuntu 22.04/24.04 (found $OS_NAME)" ;;
+  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04|ubuntu:26.04) ;;
+  *) die "supported systems: Debian 12/13 and Ubuntu 22.04/24.04/26.04 (found $OS_NAME)" ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;

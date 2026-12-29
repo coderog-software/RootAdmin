@@ -3,6 +3,12 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
+## Unreleased
+
+### New
+
+- RootAdmin installs on Ubuntu 26.04.
+
 ## 0.1.0-beta.5
 
 ### New

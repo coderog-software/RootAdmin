@@ -61,7 +61,7 @@ const enrollCommand = computed(() => {
 })
 const enrollNote = computed(() =>
   props.panelVersion
-    ? 'For Debian 12/13 and Ubuntu 22.04/24.04. It installs the agent and Caddy, and needs ports 80 and 443 free. Add --agent-only to watch a server without hosting sites on it. The code works once and expires in 24 hours.'
+    ? 'For Debian 12/13 and Ubuntu 22.04/24.04/26.04. It installs the agent and Caddy, and needs ports 80 and 443 free. Add --agent-only to watch a server without hosting sites on it. The code works once and expires in 24 hours.'
     : 'Install the agent binary first. The code works once and expires in 24 hours.'
 )
 const jobTone = {

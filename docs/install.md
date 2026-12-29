@@ -24,7 +24,7 @@ This installs the newest beta. From the first stable release on, use
 | `--version` | A specific release, e.g. `0.2.0` |
 | `--with-docker` | Also install Docker (the distribution's `docker.io`) |
 
-Supported: Debian 12 and 13, Ubuntu 22.04 and 24.04, on amd64 or arm64, with systemd.
+Supported: Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, on amd64 or arm64, with systemd.
 Ports 80 and 443 must be open and free: the installer stops before changing anything if
 another web server (nginx, Apache) already uses them. Run it again at any time: keys, data, the agent's identity and the
 owner are kept.
