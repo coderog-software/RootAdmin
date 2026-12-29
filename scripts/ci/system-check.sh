@@ -53,8 +53,18 @@ bind() {
     python3 -c "import socket; s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.2', $1))"
 }
 bind 20001
-if bind 3333 2> /dev/null; then echo "A project could listen on 3333"; exit 1; fi
-if bind 20002 2> /dev/null; then echo "A project could listen on another's port"; exit 1; fi
+# Ubuntu 22.04 and 24.04 and Debian 12 build systemd without the BPF support
+# this rule needs, and ignore it there. SECURITY.md says so.
+if systemctl --version | grep -q '+BPF_FRAMEWORK'; then
+  if bind 3333 2> /dev/null; then echo "A project could listen on 3333"; exit 1; fi
+  if bind 20002 2> /dev/null; then echo "A project could listen on another's port"; exit 1; fi
+else
+  # shellcheck disable=SC1091
+  case "$(. /etc/os-release && echo "$ID:$VERSION_ID")" in
+    ubuntu:22.04|ubuntu:24.04|debian:12) echo "NOT enforced: this systemd has no BPF support" ;;
+    *) echo "This system should enforce the rule, but its systemd has no BPF support"; exit 1 ;;
+  esac
+fi
 
 echo "== Installing again keeps the keys"
 before=$(sha256sum < /etc/rootadmin/panel.env)

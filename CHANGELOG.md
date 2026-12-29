@@ -7,7 +7,8 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 ### Security
 
-- Important if you host projects of people you do not fully trust: update every server. Files a repository links to outside itself are no longer published, builds no longer write through such links, and apps can no longer reach the web server's admin interface, listen on another project's port or invent visits. Deploy native projects once more to apply the port rule to them. The web server restarts once while its agent makes that change.
+- Important if you host projects of people you do not fully trust: update every server. Files a repository links to outside itself are no longer published, builds no longer write through such links, and apps can no longer reach the web server's admin interface or invent visits. The web server restarts once while its agent makes that change.
+- On Debian 13 and Ubuntu 26.04, a native project can no longer listen on another project's port or the panel's. Deploy native projects once more to apply this. Debian 12 and Ubuntu 22.04 and 24.04 do not support the rule yet: there, a project could still take such a port while its owner restarts.
 - Two-factor codes are limited to 10 tries per account in 15 minutes, from however many addresses they come.
 - A damaged cPanel backup could freeze the panel. It is now refused.
 

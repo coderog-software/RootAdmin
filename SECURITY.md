@@ -161,7 +161,9 @@ reports within 3 working days.
   read-only system, no home folders and capped memory; apps run as sandboxed services
   (`ProtectSystem=strict`, empty capability set, `NoNewPrivileges`, private `/tmp`,
   `RestrictAddressFamilies`) that may write only their own data folder and listen on
-  loopback, on their own port only. The agent refuses access logs sent by a project's user. Static files are copied out of the release (no `.git`, `.env` or
+  loopback, on their own port only where systemd has BPF support (Debian 13, Ubuntu 26.04;
+  Debian 12 and Ubuntu 22.04 and 24.04 ignore that rule). The agent refuses access logs sent by a project's user. Static files
+  are copied out of the release (no `.git`, `.env` or
   `node_modules`, no links that leave the copy), owned by root, and Caddy hides dot files. The Node.js runtime is pinned
   and checked against its sha256. See ADR 0042. PHP projects get their own PHP-FPM master
   and pool per copy (no shared PHP process), sandboxed the same way, listening on loopback;

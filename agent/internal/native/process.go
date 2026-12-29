@@ -51,6 +51,8 @@ var hardening = []string{
 // reservedPorts are loopback ports a project may not listen on: the panel's,
 // the agent's, and those of other projects' copies. Without this, an app
 // could take one over while its owner restarts and receive its traffic.
+// Only enforced where systemd is built with BPF_FRAMEWORK (Debian 13, Ubuntu
+// 26.04); Debian 12 and Ubuntu 22.04 and 24.04 ignore it.
 var reservedPorts = []string{
 	"SocketBindDeny=tcp:2019-2022",
 	"SocketBindDeny=tcp:3333",
