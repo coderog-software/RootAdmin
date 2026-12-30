@@ -53,6 +53,10 @@ type Route struct {
 	// Suspended answers every request with a fixed "unavailable" page and
 	// reaches no app: the hosting customer is suspended (module M17).
 	Suspended bool `json:"suspended,omitempty"`
+	// Mail is the mail server's name (M21): Caddy only gets its certificate
+	// and answers with a fixed line. The mail server itself is not reachable
+	// through it. Upstream is empty then.
+	Mail bool `json:"mail,omitempty"`
 	// Root serves files from this folder instead of proxying: a native
 	// static site (M19). Set by the agent only, never by the panel.
 	Root string `json:"-"`
@@ -105,7 +109,11 @@ func Validate(routes []Route) error {
 		if !ValidHost(r.Host) {
 			return fmt.Errorf("invalid hostname %q", r.Host)
 		}
-		if !ValidUpstream(r.Upstream) {
+		if r.Mail {
+			if r.Upstream != "" || len(r.Upstreams) > 0 {
+				return fmt.Errorf("%s: a mail server name has no upstream", r.Host)
+			}
+		} else if !ValidUpstream(r.Upstream) {
 			return fmt.Errorf("upstream %q for %s must be loopback or a private IPv4 address with a port", r.Upstream, r.Host)
 		}
 		if len(r.Upstreams) > MaxUpstreams {
@@ -273,6 +281,14 @@ func buildServer(routes []Route, bans map[string][]string) map[string]any {
 }
 
 func proxy(r Route) map[string]any {
+	if r.Mail {
+		return map[string]any{
+			"handler":     "static_response",
+			"status_code": 404,
+			"headers":     map[string]any{"Content-Type": []any{"text/plain; charset=utf-8"}},
+			"body":        "This is a mail server. There is no website here.\n",
+		}
+	}
 	if r.PHPRoot != "" {
 		return phpSite(r.Root, r.PHPRoot, r.Upstream)
 	}

@@ -36,6 +36,9 @@ type Agent struct {
 	Docker, DockerInstall bool
 	// Native is reported as a fact (M19).
 	Native bool
+	// Mail returns the mail server's version and the one that could be
+	// installed (M21). Nil: mail is not allowed here.
+	Mail func() (installed, latest string)
 	// AgentUpdate and PanelHost are reported as facts (updates).
 	AgentUpdate, PanelHost bool
 }
@@ -88,6 +91,9 @@ func (a *Agent) heartbeats(ctx context.Context) error {
 	var cpu sysinfo.CPU
 	cpu.Percent() // first reading is the baseline
 	for {
+		if a.Mail != nil { // changes when mail is set up, without a restart
+			facts.Mail, facts.MailLatest = a.Mail()
+		}
 		m := sysinfo.CollectMetrics()
 		if p, ok := cpu.Percent(); ok {
 			m.CPUPercent = &p

@@ -15,6 +15,7 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/cpanel"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
+	"github.com/coderog-software/rootadmin/agent/internal/mail"
 	"github.com/coderog-software/rootadmin/agent/internal/native"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
 	"github.com/coderog-software/rootadmin/agent/internal/update"
@@ -75,6 +77,8 @@ type Runner struct {
 	Native *native.Manager
 	// Compose builds and runs projects' own Docker Compose stacks (M19).
 	Compose *compose.Manager
+	// Mail runs the mail server (M21).
+	Mail *mail.Manager
 	// ConfigPath is where Config was loaded from (docker.install saves it).
 	ConfigPath string
 	// Restart asks the agent to restart itself (systemd brings it back),
@@ -178,6 +182,18 @@ func NewRunner(cfg *config.Config) *Runner {
 		WorkDir: filepath.Join(cfg.DataDir, "compose-builds"),
 		Dial:    container.TCPDial,
 	}
+	r.Mail = &mail.Manager{
+		Exec:     mail.Exec(systemExec),
+		BinDir:   "/opt/rootadmin/mail",
+		DataDir:  "/var/lib/rootadmin/mail",
+		StateDir: cfg.DataDir,
+		UnitDir:  "/etc/systemd/system",
+		CaddyDir: cfg.CaddyDir(),
+		Arch:     runtime.GOARCH,
+	}
+	if cfg.Mail != nil {
+		r.Mail.Base = cfg.Mail.DownloadBase
+	}
 	r.CPanel = &cpanel.Manager{
 		Pipe:       backup.SystemPipe,
 		Exec:       container.Exec(systemExec),
@@ -254,6 +270,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			r.Waker.SetSleeping(sleeping)
 		}
 		return out, err
+
+	case "mail.install", "mail.status", "mail.apply", "mail.remove", "mail.stop":
+		return r.runMail(ctx, j)
 
 	case "edge.bans":
 		if r.Config.Edge == nil {

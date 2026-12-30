@@ -512,7 +512,8 @@ EOF
   },
   "builds": {"enabled": $BUILDS},
   "docker": {"manage": true},
-  "native": {"enabled": true}
+  "native": {"enabled": true},
+  "mail": {"manage": true}
 }
 EOF
   fi

@@ -29,6 +29,11 @@ type Facts struct {
 	DockerInstall bool `json:"dockerInstall,omitempty"`
 	// Native: projects can build and run here without Docker (M19).
 	Native bool `json:"native,omitempty"`
+	// Mail is the engine version of the mail server here, and MailLatest the
+	// one this agent would install. MailLatest is empty when mail is not
+	// allowed on this server (M21).
+	Mail       string `json:"mail,omitempty"`
+	MailLatest string `json:"mailLatest,omitempty"`
 	// AgentUpdate: the panel may update this agent. PanelHost: the panel is
 	// installed here, and rootadmin-update moves both.
 	AgentUpdate bool `json:"agentUpdate,omitempty"`
