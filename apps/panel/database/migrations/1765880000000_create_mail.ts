@@ -9,7 +9,7 @@ export default class extends BaseSchema {
     this.schema.createTable('mail_servers', (table) => {
       table.string('id', 36).primary()
       table
-        .uuid('server_id')
+        .string('server_id', 36)
         .notNullable()
         .unique()
         .references('id')
