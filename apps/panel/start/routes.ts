@@ -272,6 +272,12 @@ router
         router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
         router.get('/plugins', [controllers.Plugins, 'index']).as('plugins.index')
         router.get('/security', [controllers.Security, 'index']).as('security.index')
+        // Email (M21); changes run as mail.* operations.
+        router.get('/email', [controllers.Mail, 'index']).as('email.index')
+        router
+          .get('/email/:id', [controllers.Mail, 'show'])
+          .as('email.show')
+          .where('id', router.matchers.uuid())
         // Hosting customers and packages (M17); changes run as operations.
         router.get('/customers', [controllers.Customers, 'index']).as('customers.index')
         router

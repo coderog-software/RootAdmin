@@ -90,6 +90,8 @@ export type ScannedRoutes = {
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'email.index': { paramsTuple?: []; params?: {} }
+    'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -195,6 +197,8 @@ export type ScannedRoutes = {
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'email.index': { paramsTuple?: []; params?: {} }
+    'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'resellers.index': { paramsTuple?: []; params?: {} }
@@ -277,6 +281,8 @@ export type ScannedRoutes = {
     'mcp_servers.index': { paramsTuple?: []; params?: {} }
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
+    'email.index': { paramsTuple?: []; params?: {} }
+    'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'resellers.index': { paramsTuple?: []; params?: {} }

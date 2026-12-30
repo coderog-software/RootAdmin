@@ -541,6 +541,10 @@ if [ -z "$JOIN" ] && [ -f "$ETC/agent.json" ] && ! grep -q '"native"' "$ETC/agen
   # Older installs: turn on native projects (static sites, Node apps).
   sed -i '$ s/^}$/  ,"native": {"enabled": true}\n}/' "$ETC/agent.json"
 fi
+if [ -f "$ETC/agent.json" ] && [ -f /etc/systemd/system/rootadmin-caddy.service ] && ! grep -q '"mail"' "$ETC/agent.json"; then
+  # Older installs: allow email to be turned on from the panel (M21).
+  sed -i '$ s/^}$/  ,"mail": {"manage": true}\n}/' "$ETC/agent.json"
+fi
 if [ -f "$ETC/agent.json" ] && { [ "$ASKED_DOCKER" = 1 ] || { [ -z "$JOIN" ] && [ "$WITH_DOCKER" = 1 ]; }; }; then
   # The agent may have rewritten the file over several lines.
   sed -i '/"builds"/,/}/ s/"enabled": *false/"enabled": true/' "$ETC/agent.json"

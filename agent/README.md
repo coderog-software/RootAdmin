@@ -221,6 +221,29 @@ Docker is on), Native or Docker.
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
 ```
 
+### Mail server
+
+With `mail.manage` (and `edge`), the panel may run a mail server here: Stalwart, an
+unmodified release checked against a sha256 in the agent, as the service `rootadmin-mail`.
+
+```json
+"mail": {"manage": true, "download_base": "https://mirror.example.com/stalwart"}
+```
+
+- `mail.install` sets it up or updates it, and goes back to the old version when the new one
+  does not start. The first start uses the engine's setup mode with a one-time login, and
+  systemd drops all traffic to it that is not from this machine.
+- `mail.apply` brings one domain in line: its mailboxes, aliases and DKIM key. A mailbox that
+  is missing from the job stays; only ids listed in `remove` are deleted. Passwords are only
+  taken as scrypt hashes.
+- The management API listens on 127.0.0.1:2025 with a random login in
+  `<data_dir>/mail.json` (0600). Public ports are 25, 465, 587, 993 and 995.
+- The certificate comes from Caddy's storage (`caddy_dir`, default
+  `/var/lib/rootadmin/caddy/caddy`) and is checked every 10 minutes.
+
+A test drives the real engine. It needs root and free mail ports:
+`ROOTADMIN_TEST_STALWART=/path/to/stalwart-x86_64-unknown-linux-gnu.tar.gz go test ./internal/mail`
+
 ### Compose projects (Docker)
 
 A `build.run` job with engine `compose` runs the repository's own compose file

@@ -696,6 +696,100 @@ export class LoginLinkSchema extends BaseModel {
   declare userId: number
 }
 
+export class MailAliasSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'mailDomainId', 'mailboxId', 'name', 'updatedAt'] as const
+  $columns = MailAliasSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare mailDomainId: string
+  @column()
+  declare mailboxId: string
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailDomainSchema extends BaseModel {
+  static $columns = ['catchAllId', 'checks', 'createdAt', 'dkim', 'id', 'lastError', 'mailServerId', 'name', 'status', 'updatedAt'] as const
+  $columns = MailDomainSchema.$columns
+  @column()
+  declare catchAllId: string | null
+  @column()
+  declare checks: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dkim: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare mailServerId: string
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailServerSchema extends BaseModel {
+  static $columns = ['address', 'checks', 'createdAt', 'hostname', 'id', 'lastError', 'serverId', 'status', 'updatedAt'] as const
+  $columns = MailServerSchema.$columns
+  @column()
+  declare address: string | null
+  @column()
+  declare checks: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailboxSchema extends BaseModel {
+  static $columns = ['createdAt', 'deletedAt', 'displayName', 'engineName', 'id', 'mailDomainId', 'name', 'onServer', 'quotaMb', 'status', 'updatedAt', 'usedBytes'] as const
+  $columns = MailboxSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column()
+  declare displayName: string | null
+  @column()
+  declare engineName: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare mailDomainId: string
+  @column()
+  declare name: string
+  @column()
+  declare onServer: boolean
+  @column()
+  declare quotaMb: number | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare usedBytes: bigint | number | null
+}
+
 export class McpServerSchema extends BaseModel {
   static $columns = ['approved', 'createdAt', 'createdById', 'enabled', 'id', 'lastError', 'lastSyncedAt', 'name', 'serverName', 'token', 'tools', 'updatedAt', 'url'] as const
   $columns = McpServerSchema.$columns

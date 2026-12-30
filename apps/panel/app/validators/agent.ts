@@ -17,6 +17,8 @@ const facts = vine
     docker: vine.boolean().optional(),
     dockerInstall: vine.boolean().optional(),
     native: vine.boolean().optional(),
+    mail: str(40),
+    mailLatest: str(40),
     agentUpdate: vine.boolean().optional(),
     panelHost: vine.boolean().optional(),
   })

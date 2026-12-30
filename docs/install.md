@@ -54,6 +54,8 @@ Files:
 | `/var/lib/rootadmin/panel` | Panel database, uploads and panel backups |
 | `/var/lib/rootadmin/agent` | Agent identity and working files |
 | `/var/lib/rootadmin/sites` | Native projects: releases, static files, app data |
+| `/var/lib/rootadmin/mail` | All mail and the mail server's settings, once email is on |
+| `/opt/rootadmin/mail` | The mail server program (Stalwart), once email is on |
 | `/opt/rootadmin/runtimes` | Language runtimes for native projects (Node.js) |
 | `/etc/rootadmin/php` | PHP-FPM settings of native PHP projects (no secrets) |
 | `/var/lib/rootadmin/backups` | Database copies taken by `rootadmin-update` |
@@ -65,6 +67,22 @@ Logs: `journalctl -u rootadmin-panel` (or `-caddy`, `-agent`).
 The installer sets `SETUP_TOKEN`, so `/setup` only creates the owner when opened with the
 printed link. Anyone else who finds the new panel first sees a locked page. Read the link
 again with `sudo cat /etc/rootadmin/setup-link`.
+
+### Email (beta)
+
+Email is off until an admin turns it on for a server, on the panel's **Email** page. That
+installs the Stalwart mail server as `rootadmin-mail`, a sandboxed service with its own
+user. Before you start:
+
+- 2 GB of memory or more, and ports 25, 465, 587, 993 and 995 free and open in any firewall.
+- Outgoing port 25 open. Many hosting providers block it until you ask.
+- A name for the mail server, such as `mail.example.com`, with an A record to the server, and
+  reverse DNS (PTR) from its address back to that name, set at the hosting provider.
+
+RootAdmin backups do not include mail yet: use your provider's snapshots, or copy
+`/var/lib/rootadmin/mail` while `rootadmin-mail` is stopped. Servers set up before this
+version need `"mail": {"manage": true}` in `/etc/rootadmin/agent.json` and an agent restart;
+running the installer again adds it.
 
 ### Sites and apps without Docker
 

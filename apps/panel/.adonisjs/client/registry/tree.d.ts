@@ -163,6 +163,10 @@ export interface ApiDefinition {
   plugins: {
     index: typeof routes['plugins.index']
   }
+  email: {
+    index: typeof routes['email.index']
+    show: typeof routes['email.show']
+  }
   customers: {
     index: typeof routes['customers.index']
     show: typeof routes['customers.show']

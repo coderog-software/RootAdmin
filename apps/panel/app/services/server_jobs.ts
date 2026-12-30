@@ -41,6 +41,11 @@ export const jobKinds = [
   'agent.update',
   'panel.update',
   'panel.channel',
+  'mail.install',
+  'mail.status',
+  'mail.apply',
+  'mail.remove',
+  'mail.stop',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 
@@ -48,6 +53,8 @@ const sql = (d: DateTime) => d.toSQL({ includeOffset: false })!
 const MAX_RESULT = 32 * 1024
 /** A build's answer carries its package list (M15), so it may be larger. */
 const MAX_BUILD_RESULT = 1024 * 1024
+/** Storage used by up to 1000 mailboxes (M21). */
+const MAX_MAIL_RESULT = 128 * 1024
 /** Live output kept per job. Older output is dropped from the front. */
 export const MAX_LOG = 1024 * 1024
 
@@ -150,7 +157,12 @@ export const ServerJobs = {
   async complete(server: Server, jobId: string, ok: boolean, output: unknown, error?: string) {
     let result = JSON.stringify(output ?? null)
     const job = await db.from('server_jobs').where('id', jobId).select('kind').first()
-    const max = job?.kind === 'build.run' ? MAX_BUILD_RESULT : MAX_RESULT
+    const max =
+      job?.kind === 'build.run'
+        ? MAX_BUILD_RESULT
+        : job?.kind === 'mail.apply'
+          ? MAX_MAIL_RESULT
+          : MAX_RESULT
     if (result.length > max) result = JSON.stringify({ truncated: true })
     const changed = await db
       .from('server_jobs')

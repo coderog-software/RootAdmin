@@ -616,3 +616,16 @@
   display: list-item;
   margin-left: 20px;
 }
+
+/* Email (M21): text wraps in the tables, and DNS values anywhere: a DKIM key has no spaces. */
+.ra-mail-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ra-mail-table td.is-num,
+.ra-mail-table td.cr-text-strong {
+  white-space: nowrap;
+}
+.ra-dns-value {
+  display: block;
+}

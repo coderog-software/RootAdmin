@@ -245,6 +245,29 @@ Several panels (ADR 0029): set `DB_CONNECTION=pg`, `DATABASE_URL`, the same `APP
 (lease in `panel_leases`). Agents list the other panels in `fallback_urls`. The built-in
 panel backup covers SQLite only; on Postgres, use `pg_dump`.
 
+## Email (M21, beta)
+
+Admins only, with scopes `mail:read` and `mail:write`.
+
+`mail.server.install` (`{serverId, hostname, address?}`, high risk) puts a mail server on a
+server or updates it; `mail.server.check` (`{serverId}`) looks at it, its DNS and outgoing
+port 25; `mail.server.stop` (`{serverId}`, high risk) turns it off and keeps all mail.
+
+`mail.domain.add` (`{serverId, domain}`) returns the DNS records to add. The domain starts
+when `mail.domain.check` (`{domain}`) finds its MX record pointing here.
+`mail.domain.set` (`{domain, active?, catchAll?}`) turns it on or off by hand and sets where
+mail for unknown addresses goes (`null`: refused). `mail.domain.remove` (`{domain}`, high
+risk) needs its mailboxes deleted first.
+
+`mail.mailbox.create` (`{address, password, displayName?, quotaMb?}`), `mail.mailbox.set`
+(`{address, enabled?, displayName?, quotaMb?}`) and `mail.mailbox.password` (`{address,
+password}`, high risk). A password is turned into a hash when the request comes in and is
+never stored. `mail.mailbox.delete` (`{address}`, high risk) keeps the mail for 14 days;
+`mail.mailbox.restore` and `mail.mailbox.purge` take the `mailboxId` it returns.
+`mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
+(`{domain?}`) returns servers and domains, and with `domain` its records, mailboxes and
+aliases.
+
 ## Hosting customers (M17)
 
 Admins manage these (scopes `customers:read`, `customers:write`; only admins can grant them).

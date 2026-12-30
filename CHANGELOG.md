@@ -3,6 +3,12 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
+## Unreleased (1.1)
+
+### New
+
+- Email hosting (beta), off by default: turn it on for a server on the new Email page, then add domains, mailboxes and aliases. The page lists the DNS records to add and checks them, along with reverse DNS and whether the server can send. Mailboxes work in any mail app over IMAP, POP3 and SMTP. Webmail and mail backups are not in yet.
+
 ## 0.1.0-beta.5
 
 ### New

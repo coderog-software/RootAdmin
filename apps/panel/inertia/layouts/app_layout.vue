@@ -75,6 +75,12 @@ const navItems = computed(() =>
               icon: 'lock' as const,
             },
             {
+              route: 'email.index',
+              href: '/email',
+              label: 'Email',
+              icon: 'mail' as const,
+            },
+            {
               route: 'customers.index',
               href: '/customers',
               label: 'Customers',

@@ -26,6 +26,7 @@ export const controllers = {
   Imports: () => import('#controllers/imports_controller'),
   Invites: () => import('#controllers/invites_controller'),
   LoginLinks: () => import('#controllers/login_links_controller'),
+  Mail: () => import('#controllers/mail_controller'),
   Mcp: () => import('#controllers/mcp_controller'),
   McpServers: () => import('#controllers/mcp_servers_controller'),
   Monitoring: () => import('#controllers/monitoring_controller'),
