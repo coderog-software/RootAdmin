@@ -185,7 +185,7 @@ const size = (b: MailboxView) =>
                 <template v-for="b in live" :key="b.id">
                   <tr>
                     <td>
-                      <span class="cr-text-strong">{{ b.address }}</span>
+                      <span class="cr-text-strong">{{ b.address }}</span>{{ ' ' }}
                       <CrBadge v-if="!b.ready" tone="critical">Needs a password</CrBadge>
                       <CrBadge v-else-if="b.status === 'disabled'">Off</CrBadge>
                       <CrBadge v-else-if="b.status === 'paused'" tone="critical">Paused</CrBadge>
@@ -297,6 +297,10 @@ const size = (b: MailboxView) =>
                             ></label
                           >
                           <CrButton size="sm" type="submit">Save</CrButton>
+                          <p class="cr-text-secondary cr-text-sm">
+                            Spam is not forwarded. While this is on, rules made in webmail do not
+                            run. Away messages do.
+                          </p>
                         </form>
                         <div class="cr-inline">
                           <CrButton

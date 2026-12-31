@@ -480,6 +480,14 @@ var disabled = object{"@type": "Merge", "enabledPermissions": object{},
 
 var inherit = object{"@type": "Inherit"}
 
+// noRules is for mailboxes the panel forwards. The engine runs either the
+// rules people write themselves or its own list, which holds the forwarding.
+// With both allowed, one rule made in webmail would end the forwarding.
+var noRules = object{"@type": "Merge", "enabledPermissions": object{},
+	"disabledPermissions": object{"sieveAuthenticate": true, "sievePutScript": true, "sieveSetActive": true,
+		"jmapSieveScriptGet": true, "jmapSieveScriptQuery": true, "jmapSieveScriptCreate": true,
+		"jmapSieveScriptUpdate": true, "jmapSieveScriptDestroy": true}}
+
 func (m *Manager) domain(ctx context.Context, a *api, name string) (object, error) {
 	list, err := a.find(ctx, "Domain", object{"name": name})
 	if err != nil {
@@ -668,8 +676,11 @@ func (b *Mailbox) want(domID string) object {
 		quotas["maxDiskQuota"] = b.QuotaMB << 20
 	}
 	perms := inherit
-	if !b.Enabled {
+	switch {
+	case !b.Enabled:
 		perms = disabled
+	case b.Forward != nil:
+		perms = noRules
 	}
 	var desc any
 	if b.DisplayName != "" {
@@ -698,8 +709,31 @@ func (m *Manager) signOut(ctx context.Context, a *api, account string) error {
 
 const forwardRule = "Forwarding set in RootAdmin"
 
-// forward keeps the mailbox's forwarding rule as the panel has it. Rules
-// people make in webmail are not touched.
+// useOwnList makes the engine run its own list of rules for a mailbox, which
+// holds the forwarding and the away message, and not a script somebody wrote.
+func (m *Manager) useOwnList(ctx context.Context, a *api) error {
+	var g struct {
+		List []object `json:"list"`
+	}
+	if err := a.call(ctx, "SieveScript/get", object{"ids": nil, "properties": []string{"id", "name", "isActive"}}, &g); err != nil {
+		return err
+	}
+	own := ""
+	for _, x := range g.List {
+		if str(x, "name") == "managed" {
+			if x["isActive"] == true {
+				return nil
+			}
+			own = str(x, "id")
+		}
+	}
+	if own == "" {
+		return errors.New("the engine has no list of rules for this mailbox")
+	}
+	return a.call(ctx, "SieveScript/set", object{"onSuccessActivateScript": own}, nil)
+}
+
+// forward keeps the mailbox's forwarding rule as the panel has it.
 func (m *Manager) forward(ctx context.Context, a *api, s *state, account string, b Mailbox, out *Applied) error {
 	if b.Forward == nil && !s.Forwards[b.ID] {
 		return nil
@@ -748,15 +782,17 @@ func (m *Manager) forward(ctx context.Context, a *api, s *state, account string,
 		red, _ := r["redirect"].(object)
 		have, _ := red["addresses"].(object)
 		if len(have) == len(to) && same(ours, want) {
-			return nil
+			return m.useOwnList(ctx, a.of(account))
 		}
 		if err := a.of(account).destroy(ctx, "MailRule", str(ours, "id")); err != nil {
 			return err
 		}
 	}
 	out.Changed++
-	_, err = a.of(account).create(ctx, "MailRule", want)
-	return err
+	if _, err = a.of(account).create(ctx, "MailRule", want); err != nil {
+		return err
+	}
+	return m.useOwnList(ctx, a.of(account))
 }
 
 // rename gives accounts the names the panel has for them. A name another

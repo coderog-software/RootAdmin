@@ -52,7 +52,7 @@ export type Pause = { reason: 'limit' | 'bounces'; sent: number; failed: number;
 export const pauseReason = (p: Pause) =>
   p.reason === 'limit'
     ? `It sent to ${p.sent} receivers within an hour.`
-    : `${p.failed} of the last ${p.sent} messages it sent came back.`
+    : `It sent to ${p.sent} receivers within an hour, and ${p.failed} of them refused it.`
 
 export function receiverState(status: string): { text: string; tone: Tone } {
   if (status === 'delivered') return { text: 'Delivered', tone: 'success' }

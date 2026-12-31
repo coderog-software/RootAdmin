@@ -266,7 +266,7 @@ password}`, high risk). A password is turned into a hash when the request comes 
 never stored. `mail.mailbox.delete` (`{address}`, high risk) keeps the mail for 14 days;
 `mail.mailbox.restore` and `mail.mailbox.purge` take the `mailboxId` it returns.
 `mail.mailbox.forward` (`{address, to?, keep?}`, high risk) passes new mail that is not spam
-on to up to 10 addresses. `mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
+on to up to 10 addresses. Rules the person made in webmail are off meanwhile. `mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
 (`{domain?}`) returns servers and domains, and with `domain` its records, mailboxes and
 aliases.
 

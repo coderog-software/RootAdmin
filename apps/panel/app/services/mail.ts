@@ -211,7 +211,7 @@ export async function mailboxPaused(server: Server, id: string, pause: Pause) {
     `${address} is paused: ${
       pause.reason === 'limit'
         ? `it sent to ${pause.sent} receivers within an hour`
-        : `${pause.failed} of its last ${pause.sent} messages came back`
+        : `it sent to ${pause.sent} receivers within an hour, and ${pause.failed} of them refused it`
     }. Someone may have its password. Set a new one before you turn it on again.`
   )
 }

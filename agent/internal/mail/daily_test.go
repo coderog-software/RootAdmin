@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -105,6 +106,17 @@ func (f *fakeMX) count(want string) (n int) {
 	return n
 }
 
+func (f *fakeMX) to(addr string) (n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, g := range f.got {
+		if strings.HasSuffix(g, " "+addr) {
+			n++
+		}
+	}
+	return n
+}
+
 // submit sends one message the way a mail app does.
 func submit(user, pass string, to ...string) error {
 	c, err := tls.Dial("tcp", "127.0.0.1:465", insecure)
@@ -193,6 +205,66 @@ func inFolder(t *testing.T, user, pass, folder string) int {
 			return n
 		}
 	}
+}
+
+// webUser talks to the engine the way webmail does, through Caddy's key.
+type webUser struct {
+	t               *testing.T
+	user, pass, key string
+}
+
+func (u webUser) ask(method, path, kind, body string) (object, error) {
+	req, _ := http.NewRequest(method, "http://"+Addr+path, strings.NewReader(body))
+	req.SetBasicAuth(u.user, u.pass)
+	req.Header.Set("X-Forwarded-For", "203.0.113.5")
+	req.Header.Set("X-Rootadmin-Key", u.key)
+	req.Header.Set("Content-Type", kind)
+	r, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Body.Close()
+	raw, _ := io.ReadAll(r.Body)
+	var out object
+	if json.Unmarshal(raw, &out) != nil || r.StatusCode > 299 {
+		return nil, fmt.Errorf("%s %s: %d %s", method, path, r.StatusCode, raw)
+	}
+	return out, nil
+}
+
+func (u webUser) account() string {
+	u.t.Helper()
+	out, err := u.ask("GET", "/jmap/session", "", "")
+	if err != nil {
+		u.t.Fatal(err)
+	}
+	all, _ := out["primaryAccounts"].(object)
+	return str(all, "urn:ietf:params:jmap:mail")
+}
+
+func (u webUser) call(method string, args object) error {
+	args["accountId"] = u.account()
+	body, _ := json.Marshal(object{"using": []string{"urn:ietf:params:jmap:core", "urn:ietf:params:jmap:sieve", "urn:ietf:params:jmap:vacationresponse"},
+		"methodCalls": []any{[]any{method, args, "0"}}})
+	res, err := u.ask("POST", "/jmap", "application/json", string(body))
+	if err != nil {
+		return err
+	}
+	out, _ := json.Marshal(res)
+	for _, bad := range []string{`"error"`, `"notUpdated":{"`, `"notCreated":{"`} {
+		if strings.Contains(string(out), bad) {
+			return fmt.Errorf("%s: %s", method, out)
+		}
+	}
+	return nil
+}
+
+func (u webUser) rule(name, script string) error {
+	up, err := u.ask("POST", "/jmap/upload/"+u.account()+"/", "application/sieve", script)
+	if err != nil {
+		return err
+	}
+	return u.call("SieveScript/set", object{"create": object{"a": object{"name": name, "blobId": up["blobId"]}}, "onSuccessActivateScript": "#a"})
 }
 
 func eventually(t *testing.T, what string, ok func() bool) {
@@ -361,6 +433,29 @@ func TestRealDaily(t *testing.T) {
 	if n := mx.count("cleo@acme.example cleo@home.example"); n != 2 {
 		t.Errorf("spam was forwarded (%d)", n)
 	}
+
+	// People make rules and away messages in webmail. A rule of their own
+	// would switch the panel's forwarding off, so it is one or the other.
+	cleo := webUser{t: t, user: "cleo@acme.example", pass: p1, key: s.EdgeKey}
+	filed := "require [\"fileinto\", \"mailbox\"];\nif header :contains \"Subject\" \"note\" { fileinto :create \"Work\"; }\n"
+	d.Mailboxes[2].Forward = nil
+	apply()
+	must(cleo.rule("rules", filed))
+	must(arrive("ok@example.org", "cleo@acme.example", plain))
+	eventually(t, "mail filed by a rule", func() bool { return inFolder(t, "cleo@acme.example", p1, "Work") == 1 })
+	d.Mailboxes[2].Forward = &Forward{To: []string{"cleo@home.example"}, Keep: true}
+	apply()
+	must(arrive("ok@example.org", "cleo@acme.example", plain))
+	eventually(t, "forwarding instead of the rule", func() bool { return mx.count("cleo@acme.example cleo@home.example") == 3 })
+	refused("a rule in a forwarded mailbox", cleo.rule("more", filed))
+	must(cleo.call("VacationResponse/set", object{"update": object{"singleton": object{"isEnabled": true, "subject": "Away", "textBody": "Back on Monday."}}}))
+	must(arrive("friend@example.org", "cleo@acme.example", plain))
+	eventually(t, "an away message", func() bool { return mx.to("friend@example.org") == 1 })
+	eventually(t, "forwarding next to an away message", func() bool { return mx.count("cleo@acme.example cleo@home.example") == 4 })
+	if out := apply(); out.Changed != 0 {
+		t.Errorf("an away message counts as a difference: %+v", out)
+	}
+	must(cleo.call("VacationResponse/set", object{"update": object{"singleton": object{"isEnabled": false}}}))
 
 	// Blocked senders are refused; a risky file lands in Junk.
 	refused("a blocked address", arrive("one@example.org", "anna@acme.example", plain))

@@ -50,7 +50,7 @@ func (a *api) call(ctx context.Context, method string, args object, out any) err
 		args["accountId"] = a.account
 	}
 	body, err := json.Marshal(object{
-		"using":       []string{"urn:ietf:params:jmap:core", "urn:stalwart:jmap"},
+		"using":       []string{"urn:ietf:params:jmap:core", "urn:ietf:params:jmap:sieve", "urn:stalwart:jmap"},
 		"methodCalls": []any{[]any{method, args, "0"}},
 	})
 	if err != nil {

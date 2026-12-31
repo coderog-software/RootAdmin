@@ -327,7 +327,7 @@ defineOperation({
   name: 'mail.mailbox.forward',
   title: 'Forward a mailbox',
   description:
-    'Passes new mail on to other addresses, with or without a copy in the mailbox. Spam is not passed on: it waits in Junk. Leave the addresses empty to stop. People can also make rules of their own in webmail.',
+    'Passes new mail on to other addresses, with or without a copy in the mailbox. Spam is not passed on: it waits in Junk. Leave the addresses empty to stop. While it is on, rules the person made in webmail do not run and they cannot make new ones; their away message still works.',
   risk: 'high',
   input: vine.create({
     address: address(),

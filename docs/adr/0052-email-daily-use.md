@@ -27,6 +27,9 @@ address with other mail services.
 - **Trusted senders must pass DMARC.** Without that, writing a trusted name on a message would
   get any spam through.
 - **Spam is not forwarded.** The receiving service would count it against this server.
+- **Forwarding or own rules, not both.** The engine runs one script per mailbox: a rule made in
+  webmail would silently end the forwarding an admin set. A forwarded mailbox therefore
+  cannot have own rules; the away message still works.
 - **Waiting mail shows senders and receivers, never subjects or text.**
 - **A project sends with a mailbox of its own**, so it falls under the same limits and can be
   cut off without touching anyone's mail.
