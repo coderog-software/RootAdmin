@@ -3,7 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
 import { audit } from '#services/audit_log'
 import { actorFromUser } from '#services/actor'
-import { completeSignIn, holdForMfa } from '#services/sign_in'
+import { completeSignIn, holdForMfa, redirectAfterSignIn } from '#services/sign_in'
 import {
   type Pending,
   domainAllowed,
@@ -117,7 +117,7 @@ export default class SsoController {
       return response.redirect().withQs(false).toRoute('mfa.challenge')
     }
     await completeSignIn(user, ctx, 'sso')
-    return response.redirect().withQs(false).toRoute('overview')
+    return redirectAfterSignIn(ctx, user)
   }
 
   async #fail(ctx: HttpContext, message: string, email?: string | null) {

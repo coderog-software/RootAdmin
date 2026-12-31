@@ -5,6 +5,10 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 ## Unreleased
 
+### New
+
+- Connect Claude and other AI apps with one address: add `https://your-panel/mcp`, sign in in the browser and choose what the app may do. No token to copy. High-risk actions, and commands for workers and cron jobs, wait for your approval. See and end connections under Settings, Connected apps.
+
 ### Security
 
 - On every supported system, a native project can no longer listen on another project's port or the panel's. In 0.1.0-beta.6 this only worked on Debian 13 and Ubuntu 26.04. Deploy native projects once more to apply it.

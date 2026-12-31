@@ -16,6 +16,8 @@ export function presentOperation(op: Operation) {
     error: op.error,
     actor: { id: op.actorId, kind: op.actorKind, name: op.actorName },
     via: op.via,
+    /** Asked for by an app the person connected over MCP. */
+    fromApp: Boolean(op.connectionId),
     requiresApproval: Boolean(op.requiresApproval),
     decidedById: op.decidedById,
     decidedAt: op.decidedAt?.toISO() ?? null,

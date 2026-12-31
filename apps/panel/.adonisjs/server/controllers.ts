@@ -29,6 +29,7 @@ export const controllers = {
   Mcp: () => import('#controllers/mcp_controller'),
   McpServers: () => import('#controllers/mcp_servers_controller'),
   Monitoring: () => import('#controllers/monitoring_controller'),
+  Oauth: () => import('#controllers/oauth_controller'),
   Operations: () => import('#controllers/operations_controller'),
   Overview: () => import('#controllers/overview_controller'),
   Plugins: () => import('#controllers/plugins_controller'),
@@ -42,6 +43,7 @@ export const controllers = {
   Servers: () => import('#controllers/servers_controller'),
   Session: () => import('#controllers/session_controller'),
   settings: {
+    Connections: () => import('#controllers/settings/connections_controller'),
     Profile: () => import('#controllers/settings/profile_controller'),
     Security: () => import('#controllers/settings/security_controller'),
     Sso: () => import('#controllers/settings/sso_controller'),

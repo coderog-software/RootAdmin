@@ -1,6 +1,7 @@
 import env from '#start/env'
 import AgentPolicy from '#models/agent_policy'
-import { actorFromUser } from '#services/actor'
+import { type Actor, actorFromUser } from '#services/actor'
+import { actorFromConnection, isConnectionToken, resourceMetadataUrl } from '#services/oauth'
 import { callTool, listTools } from '#app/mcp/tools'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -16,7 +17,7 @@ const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26']
 const SERVER_INFO = { name: 'rootadmin', title: 'CodeROG RootAdmin', version: '0.5.0' }
 const INSTRUCTIONS =
   'Manage servers and operations in CodeROG RootAdmin. Every action is an audited operation; ' +
-  'high-risk actions requested by AI agents wait for a human admin to approve them. ' +
+  'high-risk actions wait for a person to approve them in RootAdmin. ' +
   'Use list_servers to find server ids.'
 
 type Id = string | number | null
@@ -55,15 +56,27 @@ export default class McpController {
       return response.forbidden(err(null, -32000, 'Origin not allowed'))
     }
 
-    if (!(await auth.use('api').check())) {
-      response.header('WWW-Authenticate', 'Bearer realm="rootadmin", error="invalid_token"')
-      return response.unauthorized(err(null, -32000, 'A RootAdmin API token is required'))
+    // A connected app's token (ADR 0052), or an API token of a person or agent.
+    const bearer = /^Bearer +(\S+)$/i.exec(request.header('authorization') ?? '')?.[1] ?? null
+    let actor: Actor | null = null
+    if (bearer && isConnectionToken(bearer)) {
+      actor = await actorFromConnection(bearer, request.ip())
+    } else if (bearer && (await auth.use('api').check())) {
+      const user = auth.use('api').user!
+      if (user.disabledAt !== null || user.isTenant) {
+        return response.forbidden(err(null, -32000, 'This account cannot use MCP'))
+      }
+      actor = actorFromUser(user, 'mcp', request.ip())
     }
-    const user = auth.use('api').user!
-    if (user.disabledAt !== null || user.isTenant) {
-      return response.forbidden(err(null, -32000, 'This account cannot use MCP'))
+    if (!actor) {
+      // Tells the client where to sign in (RFC 9728).
+      response.header(
+        'WWW-Authenticate',
+        `Bearer resource_metadata="${resourceMetadataUrl()}"` +
+          (bearer ? ', error="invalid_token"' : '')
+      )
+      return response.unauthorized(err(null, -32000, 'Sign in to RootAdmin or send an API token'))
     }
-    const actor = actorFromUser(user, 'mcp', request.ip())
 
     const msg = request.body() as RpcRequest
     if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' || Array.isArray(msg)) {

@@ -58,6 +58,11 @@ export const apiThrottle = limiter.define('api', (ctx) => {
     .usingKey(`api:${ctx.auth.user?.id ?? ctx.request.ip()}`)
 })
 
+/** OAuth token requests (ADR 0052): hosted apps share a few addresses, so no long block. */
+export const oauthThrottle = limiter.define('oauth', (ctx) => {
+  return limiter.allowRequests(120).every('1 minute').usingKey(`oauth:${ctx.request.ip()}`)
+})
+
 /** Server agents: generous enough for heartbeats and job polling, per server or IP. */
 export const agentThrottle = limiter.define('agent', (ctx) => {
   return limiter

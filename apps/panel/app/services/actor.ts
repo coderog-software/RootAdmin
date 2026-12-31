@@ -22,6 +22,8 @@ export interface Actor {
   resellerId?: string | null
   /** Present for token requests: the scopes the token carries. */
   scopes?: string[]
+  /** Set for an app a person connected over MCP (ADR 0052): it is them, but not their click. */
+  connectionId?: string
 }
 
 export function actorFromUser(user: User, via: Via, ip: string | null = null): Actor {

@@ -66,7 +66,13 @@ export default class OperationsController {
       canDecide:
         op.status === 'awaiting_approval' &&
         !!def &&
-        denyDecision(def, op.actorId, actor, Number(admins[0].$extras.total)) === null,
+        denyDecision(
+          def,
+          op.actorId,
+          actor,
+          Number(admins[0].$extras.total),
+          op.connectionId !== null
+        ) === null,
       canCancel:
         ['awaiting_approval', 'queued', 'needs_recovery'].includes(op.status) &&
         (op.actorId === actor.id || ['owner', 'admin'].includes(actor.role)),

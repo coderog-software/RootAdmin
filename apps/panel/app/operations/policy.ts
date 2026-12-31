@@ -8,7 +8,8 @@ import { denyResellerOperation } from '#app/operations/reseller_access'
  * Approval policy. Pure functions, so the rules are easy to read and test.
  *
  * - low / medium: run straight away.
- * - high: run straight away for people; AI agents need a person to approve.
+ * - high: run straight away for people; AI agents need a person to approve, and so
+ *   do apps a person connected over MCP: that person approves in the web UI.
  * - critical: always needs a second person. A sole admin may approve their own.
  *
  * AI agents also have a policy (M14): which operations they may request, the
@@ -86,6 +87,8 @@ export function needsApproval(
 ): boolean {
   if (actor.kind === 'system') return false
   if (def.risk === 'critical') return true
+  // An app acting for a person is not that person's click (ADR 0052).
+  if (actor.connectionId) return def.risk === 'high' || def.takesCommand === true
   if (actor.kind === 'human') return false
   return riskRank[def.risk] > riskRank[policy.autoRunMaxRisk]
 }
@@ -95,10 +98,17 @@ export function denyDecision(
   def: OperationDefinition,
   requesterId: number | null,
   approver: Actor,
-  activeAdmins: number
+  activeAdmins: number,
+  /** The request came from an app the requester connected over MCP. */
+  fromConnection = false
 ): string | null {
   if (approver.kind !== 'human') return 'Only people can approve operations'
-  if (approver.scopes) return 'Approvals are made in the web UI, not with API tokens'
+  if (approver.scopes || approver.connectionId)
+    return 'Approvals are made in the web UI, not with API tokens'
+  // What people run without approval, they may confirm for their own app.
+  if (fromConnection && requesterId === approver.id && def.risk !== 'critical') {
+    return hasRole(approver.role, def.minRole) ? null : `Needs the ${def.minRole} role or higher`
+  }
   if (!hasRole(approver.role, 'admin')) return 'Only admins can approve operations'
   if (!hasRole(approver.role, def.minRole)) return `Needs the ${def.minRole} role or higher`
   if (requesterId === approver.id && activeAdmins > 1) {

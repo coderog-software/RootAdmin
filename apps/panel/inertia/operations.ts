@@ -12,6 +12,7 @@ export type OperationView = {
   error: string | null
   actor: { id: number | null; kind: string; name: string | null }
   via: string
+  fromApp: boolean
   requiresApproval: boolean
   decidedAt: string | null
   decisionNote: string | null

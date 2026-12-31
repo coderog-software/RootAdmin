@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import type { Authenticators } from '@adonisjs/auth/types'
 import { errors } from '@adonisjs/auth'
+import { rememberConsent } from '#services/sign_in'
 
 /**
  * Requires an authenticated, active principal. Session users must be people
@@ -15,6 +16,9 @@ export default class AuthMiddleware {
     next: NextFn,
     options: { guards?: (keyof Authenticators)[] } = {}
   ) {
+    if (ctx.route?.name === 'oauth.consent' && !(await ctx.auth.use('web').check())) {
+      rememberConsent(ctx)
+    }
     await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
     const user = ctx.auth.user!
     const viaSession = ctx.auth.authenticatedViaGuard === 'web'

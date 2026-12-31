@@ -35,13 +35,14 @@ export default class ApprovalsController {
     return ctx.inertia.render('approvals/index', {
       waiting: waiting.map((op) => {
         const def = operations.get(op.name)
+        const why = def
+          ? denyDecision(def, op.actorId, actor, activeAdmins, op.connectionId !== null)
+          : 'Unknown operation'
         return {
           ...presentOperation(op),
           title: title(op.name),
-          canDecide: !!def && denyDecision(def, op.actorId, actor, activeAdmins) === null,
-          why: !def
-            ? 'Unknown operation'
-            : (denyDecision(def, op.actorId, actor, activeAdmins) ?? null),
+          canDecide: why === null,
+          why,
         }
       }),
       decided: decided.map((op) => ({

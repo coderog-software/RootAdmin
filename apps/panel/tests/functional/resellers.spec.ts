@@ -199,7 +199,9 @@ test.group('Resellers (M17 part 3)', (group) => {
   test('every staff page and action is closed to a reseller account', async ({ assert }) => {
     const w = await world()
     const go = await signIn(w.person.email)
-    const skip = /^\/(api|agent|hooks|mcp|login|setup|invite|brand)\b|^\/$/
+    // The two /oauth pieces here are for apps, not people: they never read the session.
+    const skip =
+      /^\/(\.well-known|oauth\/token|api|agent|hooks|mcp|login|setup|invite|brand)\b|^\/$/
     let checked = 0
     for (const route of Object.values(router.toJSON()).flat()) {
       if (skip.test(route.pattern) || RESELLER_ROUTES.has(route.name ?? '')) continue

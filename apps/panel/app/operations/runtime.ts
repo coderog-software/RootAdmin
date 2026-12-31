@@ -56,6 +56,7 @@ defineOperation({
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
+  takesCommand: true,
   input: vine.create({
     projectId: vine.string().uuid(),
     name: vine.string().trim().toLowerCase().regex(PROCESS_NAME),
@@ -128,6 +129,7 @@ defineOperation({
   scope: 'projects:write',
   minRole: 'member',
   risk: 'medium',
+  takesCommand: true,
   input: vine.create({
     projectId: vine.string().uuid(),
     name: vine.string().trim().toLowerCase().regex(CRON_NAME),

@@ -108,7 +108,8 @@ onBeforeUnmount(() => clearInterval(timer.value))
             </div>
           </Form>
           <p v-else class="cr-text-secondary" style="margin: 0">
-            Another admin needs to approve this request.
+            {{ op.fromApp ? 'The person who connected this app, or an admin,' : 'Another admin' }}
+            needs to approve this request.
           </p>
         </div>
       </CrCard>

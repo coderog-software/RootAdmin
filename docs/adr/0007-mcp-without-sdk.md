@@ -19,4 +19,4 @@ which makes a small implementation straightforward.
 - No new dependencies; about 300 lines we own and test (including against the official
   SDK client).
 - We must follow spec changes ourselves. If we later need streaming progress, sampling or
-  OAuth, revisit the SDK.
+  OAuth, revisit the SDK. (OAuth was added without it, see ADR 0052.)

@@ -67,8 +67,8 @@ npm run agent:test     # go vet + go test
 
 ## API, MCP and CLI
 
-RootAdmin has a REST API, an MCP server at `/mcp` for AI clients, and a zero-dependency
-`rootadmin` CLI. See [docs/api.md](docs/api.md).
+RootAdmin has a REST API, an MCP server at `/mcp` for AI clients (add the address, sign in in
+the browser), and a zero-dependency `rootadmin` CLI. See [docs/api.md](docs/api.md).
 
 ## Roadmap
 

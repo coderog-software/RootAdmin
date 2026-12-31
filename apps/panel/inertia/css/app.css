@@ -28,6 +28,20 @@
   display: grid;
   gap: 14px;
 }
+.ra-levels {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ra-levels legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.ra-levels__help {
+  display: block;
+}
 
 .ra-secret {
   margin: 0;

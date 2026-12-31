@@ -37,6 +37,11 @@ export interface OperationDefinition<Input = any, Result = any> {
   /** Lowest role that may request it. */
   minRole: Role
   risk: Risk
+  /**
+   * Takes a command line to run on a server. An app connected over MCP then
+   * needs its person's approval whatever the risk (ADR 0052).
+   */
+  takesCommand?: boolean
   input: VineValidator<any, any>
   fields: FieldSpec[]
   /** Safe to run twice. Only idempotent operations are retried or resumed after a crash. */

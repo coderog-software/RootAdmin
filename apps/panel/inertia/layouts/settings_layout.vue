@@ -11,6 +11,7 @@ const base = [
   { route: 'settings.profile', href: '/settings', label: 'Profile' },
   { route: 'settings.security', href: '/settings/security', label: 'Security' },
   { route: 'settings.tokens', href: '/settings/tokens', label: 'API tokens' },
+  { route: 'settings.connections', href: '/settings/connections', label: 'Connected apps' },
   { route: 'settings.team', href: '/settings/team', label: 'Team' },
 ] as const
 const tabs = computed(() =>
