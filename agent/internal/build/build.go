@@ -244,16 +244,23 @@ func (b *Builder) Build(ctx context.Context, a Args, log io.Writer) (*Result, er
 	}
 	fmt.Fprintf(log, "==> Detected %s\n", plan.Framework)
 	dockerfile := filepath.Join(ctxDir, "Dockerfile")
+	if plan.Dockerfile == "" && !inRepo(ctxDir, "Dockerfile") {
+		return nil, errors.New("the Dockerfile points outside the repo")
+	}
 	if plan.Dockerfile != "" {
-		dockerfile = filepath.Join(dir, ".rootadmin.Dockerfile")
+		scratch, err := ScratchDir(b.WorkDir)
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(scratch)
+		dockerfile = filepath.Join(scratch, "Dockerfile")
 		if err := os.WriteFile(dockerfile, []byte(plan.Dockerfile), 0o600); err != nil {
 			return nil, err
 		}
 		fmt.Fprintf(log, "==> No Dockerfile in the repo; using a generated one:\n%s\n", plan.Dockerfile)
 		// Never ship .git (history, maybe secrets) inside a generated image.
-		ignore := filepath.Join(ctxDir, ".dockerignore")
-		if !fileExists(ignore) {
-			if err := os.WriteFile(ignore, []byte(".git\n.rootadmin.Dockerfile\nnode_modules\n.env\n.env.*\n"), 0o600); err != nil {
+		if !inRepo(ctxDir, ".dockerignore") {
+			if err := writeIgnore(ctxDir, ".git\nnode_modules\n.env\n.env.*\n"); err != nil {
 				return nil, err
 			}
 		}
@@ -394,7 +401,7 @@ func Detect(dir string) (*Plan, error) {
 	if fileExists(filepath.Join(dir, "composer.json")) || fileExists(filepath.Join(dir, "index.php")) {
 		return phpPlan(dir), nil
 	}
-	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+	if raw, err := ReadIn(dir, "package.json"); err == nil {
 		return nodePlan(dir, raw)
 	}
 	if fileExists(filepath.Join(dir, "index.html")) {
@@ -465,7 +472,7 @@ func phpPlan(dir string) *Plan {
 		root = "/app/public"
 	}
 	assets := false
-	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+	if raw, err := ReadIn(dir, "package.json"); err == nil {
 		var p pkgJSON
 		if json.Unmarshal(raw, &p) == nil {
 			_, assets = p.Scripts["build"]

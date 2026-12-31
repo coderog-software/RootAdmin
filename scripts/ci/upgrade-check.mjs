@@ -130,6 +130,12 @@ async function healthyAs(version) {
   assert.equal(installed(), version)
   await waitFor('the agent to report its version', 90, async () => agentOf(HOST) === `v${version}`)
   for (const s of ['panel', 'caddy', 'agent']) sh(`systemctl is-active rootadmin-${s}`)
+  if (version === OLD) return
+  // Caddy's admin API must not be on a port that apps on the server can reach.
+  await waitFor("Caddy's admin API to leave its port", 60, async () =>
+    fetch('http://127.0.0.1:2019/config/').then(() => false, () => true)
+  )
+  sh('curl -fsS --unix-socket /run/rootadmin-caddy/admin.sock http://localhost/config/')
 }
 
 /* ------------------------------------------------------------------------ */

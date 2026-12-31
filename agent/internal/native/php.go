@@ -2,6 +2,7 @@ package native
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -70,23 +71,39 @@ var laravelDirs = []string{
 // shareStorage points a Laravel release's storage/ at the project's data
 // folder, so uploads, sessions and logs survive deploys (the release itself
 // is read-only for the running app). The first release seeds it.
+//
+// The project controls both folders, so everything inside them is done as
+// the project's user: a link planted there leads no further than that user
+// could go anyway.
 func (m *Manager) shareStorage(ctx context.Context, user, base, release string) error {
+	as := func(argv ...string) error {
+		return m.run(ctx, "runuser", append([]string{"-u", user, "--"}, argv...)...)
+	}
 	data := filepath.Join(base, "data", "storage")
 	inRelease := filepath.Join(release, "storage")
-	if _, err := os.Stat(data); err != nil {
+	if _, err := os.Lstat(data); err != nil {
 		if st, err := os.Lstat(inRelease); err == nil && st.IsDir() {
-			if err := m.run(ctx, "cp", "-a", "--", inRelease, data); err != nil {
+			if err := as("cp", "-a", "--", inRelease, data); err != nil {
 				return err
 			}
 		}
 	}
+	mkdir := []string{"mkdir", "-p", "-m", "0700", "--"}
 	for _, d := range laravelDirs {
-		if err := os.MkdirAll(filepath.Join(data, d), 0o700); err != nil {
-			return err
-		}
+		mkdir = append(mkdir, filepath.Join(data, d))
 	}
-	if err := m.run(ctx, "chown", "-R", user+":"+user, "--", data); err != nil {
+	if err := as(mkdir...); err != nil {
 		return err
+	}
+	cache := filepath.Join(release, "bootstrap", "cache")
+	if err := as("mkdir", "-p", "--", cache); err != nil {
+		return err
+	}
+	// The app may write here, so it has to be the release's own folder.
+	real, err := filepath.EvalSymlinks(cache)
+	top, err2 := filepath.EvalSymlinks(release)
+	if err != nil || err2 != nil || real != filepath.Join(top, "bootstrap", "cache") {
+		return errors.New("bootstrap/cache must be a real folder in the project, not a link")
 	}
 	if err := os.RemoveAll(inRelease); err != nil {
 		return err
@@ -94,11 +111,7 @@ func (m *Manager) shareStorage(ctx context.Context, user, base, release string) 
 	if err := os.Symlink(data, inRelease); err != nil {
 		return err
 	}
-	cache := filepath.Join(release, "bootstrap", "cache")
-	if err := os.MkdirAll(cache, 0o700); err != nil {
-		return err
-	}
-	return m.run(ctx, "chown", "-h", "-R", user+":"+user, "--", inRelease, cache)
+	return m.run(ctx, "chown", "-h", user+":"+user, "--", inRelease)
 }
 
 func (m *Manager) phpConfDir() string {

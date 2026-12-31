@@ -54,7 +54,7 @@ func bootUpdate(log *slog.Logger, cfgPath string) (up *update.Updater, trial boo
 
 // onTrial keeps the new binary after its first good heartbeat, and goes back
 // to the previous one when none arrives in time.
-func onTrial(log *slog.Logger, up *update.Updater, stop func(), next func(context.Context, client.HeartbeatResult)) func(context.Context, client.HeartbeatResult) {
+func onTrial(log *slog.Logger, up *update.Updater, stop, confirmed func(), next func(context.Context, client.HeartbeatResult)) func(context.Context, client.HeartbeatResult) {
 	var once sync.Once
 	timer := time.AfterFunc(update.ConfirmWithin, func() {
 		once.Do(func() {
@@ -72,6 +72,7 @@ func onTrial(log *slog.Logger, up *update.Updater, stop func(), next func(contex
 				timer.Stop()
 				up.Confirm()
 				log.Info("update finished", "version", version)
+				go confirmed()
 			})
 		}
 		if next != nil {

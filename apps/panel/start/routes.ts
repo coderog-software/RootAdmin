@@ -8,6 +8,7 @@ import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 import {
   authThrottle,
+  mfaThrottle,
   ssoThrottle,
   appThrottle,
   apiThrottle,
@@ -40,7 +41,10 @@ router
       .as('sso.callback')
       .use(ssoThrottle)
     router.get('login/verify', [controllers.Session, 'challenge']).as('mfa.challenge')
-    router.post('login/verify', [controllers.Session, 'verify']).as('mfa.verify').use(authThrottle)
+    router
+      .post('login/verify', [controllers.Session, 'verify'])
+      .as('mfa.verify')
+      .use([authThrottle, mfaThrottle])
     router.get('setup', [controllers.Setup, 'create']).as('setup.create')
     router.post('setup', [controllers.Setup, 'store']).as('setup.store').use(authThrottle)
     router.get('invite/:token', [controllers.Invites, 'show']).as('invite.show')

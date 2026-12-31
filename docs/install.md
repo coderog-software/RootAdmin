@@ -24,7 +24,7 @@ This installs the newest beta. From the first stable release on, use
 | `--version` | A specific release, e.g. `0.2.0` |
 | `--with-docker` | Also install Docker (the distribution's `docker.io`) |
 
-Supported: Debian 12 and 13, Ubuntu 22.04 and 24.04, on amd64 or arm64, with systemd.
+Supported: Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, on amd64 or arm64, with systemd.
 Ports 80 and 443 must be open and free: the installer stops before changing anything if
 another web server (nginx, Apache) already uses them. Run it again at any time: keys, data, the agent's identity and the
 owner are kept.
@@ -37,7 +37,7 @@ What it sets up:
 | Part | How it runs |
 | --- | --- |
 | Panel | Service `rootadmin-panel`: bundled Node 24 under `/opt/rootadmin/current`, own system user `rootadmin`, on 127.0.0.1:3333 only. Code is owned by root and read-only; only `/var/lib/rootadmin/panel` is writable. systemd sandboxing (`ProtectSystem=strict`, `NoNewPrivileges`, no capabilities, private `/tmp`) |
-| Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on 127.0.0.1:2019 |
+| Caddy | Service `rootadmin-caddy`: Caddy 2.11.9 checked against its published sha512, own user `rootadmin-caddy`, only `CAP_NET_BIND_SERVICE`. Admin API on a socket only root and Caddy can open |
 | Agent | Service `rootadmin-agent`: `/usr/local/bin/rootadmin-agent` (checked against the signed `SHA256SUMS`), enrolled to the panel over loopback |
 | Docker | Not installed unless `--with-docker`, or until you install it from the panel |
 
@@ -174,7 +174,7 @@ sudo rootadmin-update --set-channel beta # only switch
 sudo rootadmin-update --version 0.2.0    # a specific release, also to go back
 ```
 
-Releases before 0.1.0-beta.5 were not signed. To go back to one, add `--unsigned`.
+Releases before 0.1.0-beta.6 were not signed. To go back to one, add `--unsigned`.
 
 `stable` follows tags like `v0.2.0`, `beta` also takes `v0.3.0-beta.1`. Without `--version`
 it never moves to an older release: after switching from beta to stable, the server waits
@@ -198,7 +198,7 @@ Agents follow the panel's version by themselves, a few servers at a time (switch
 
 ## Verify a release
 
-Since 0.1.0-beta.5 every release's `SHA256SUMS` is signed with a key that is not on GitHub.
+Since 0.1.0-beta.6 every release's `SHA256SUMS` is signed with a key that is not on GitHub.
 The installer, `rootadmin-update` and the agents refuse files that are not signed with it. To
 check by hand, take a key from `RELEASE_KEYS` in `scripts/install.sh`:
 

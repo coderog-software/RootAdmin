@@ -91,6 +91,8 @@ function paxPath(data: Buffer) {
     const m = /^(\d+) /.exec(rest)
     if (!m) break
     const len = Number(m[1])
+    // A length that covers nothing would read the same record forever.
+    if (len <= m[0].length) throw new Error('A file name in the backup is damaged')
     const record = rest.slice(m[0].length, len - 1)
     if (record.startsWith('path=')) return record.slice(5)
     rest = rest.slice(len)
@@ -110,6 +112,7 @@ export async function walkTarGz(
     const header = await reader.read(512)
     if (!header || header.every((b) => b === 0)) return
     const size = octal(header, 124, 12)
+    if (!(size >= 0)) throw new Error('A file size in the backup is damaged')
     const type = String.fromCharCode(header[156] || 48)
     const padded = Math.ceil(size / 512) * 512
     if (type === 'L' || type === 'x') {

@@ -256,6 +256,9 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir, s
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
 	}
+	for _, h := range reservedPorts {
+		args = append(args, "-p", h)
+	}
 	if slice != "" {
 		args = append(args, "--slice="+slice)
 	}
@@ -416,8 +419,8 @@ func (m *Manager) publish(ctx context.Context, base, release, out, tag, index st
 	}
 	root := filepath.Join(base, "public", tag)
 	_ = os.RemoveAll(root)
-	// -L is not used: symlinks are copied as links and Caddy does not follow
-	// them outside the root.
+	// Links are copied as links; the ones that leave the copy are dropped
+	// below, because Caddy follows links wherever they point.
 	if err := m.run(ctx, "cp", "-a", "--no-preserve=ownership", "--", src, root); err != nil {
 		return "", err
 	}
@@ -425,6 +428,10 @@ func (m *Manager) publish(ctx context.Context, base, release, out, tag, index st
 		_ = os.RemoveAll(filepath.Join(root, p))
 	}
 	if err := m.run(ctx, "chown", "-R", "root:root", "--", root); err != nil {
+		return "", err
+	}
+	if err := dropOutsideLinks(root); err != nil {
+		_ = os.RemoveAll(root)
 		return "", err
 	}
 	if err := m.run(ctx, "chmod", "-R", "u=rwX,go=rX", "--", root); err != nil {
@@ -637,6 +644,12 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 		w("Slice=" + a.Slice)
 	}
 	for _, h := range hardening {
+		w(h)
+	}
+	if !a.Worker {
+		w("SocketBindAllow=tcp:" + strconv.Itoa(a.Port))
+	}
+	for _, h := range reservedPorts {
 		w(h)
 	}
 	w("ReadWritePaths=" + strings.Join(svc.writable, " "))

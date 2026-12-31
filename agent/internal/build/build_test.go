@@ -163,7 +163,7 @@ func TestBuildGeneratesDockerfileAndHidesToken(t *testing.T) {
 	}
 	joined := strings.Join(docker.args, " ")
 	if docker.name != "docker" || !strings.Contains(joined, "--tag rootadmin/web:1 --tag rootadmin/web:0123456789ab") ||
-		!strings.Contains(joined, ".rootadmin.Dockerfile") {
+		!strings.Contains(joined, "/scratch-") {
 		t.Errorf("docker = %v", docker.args)
 	}
 	entries, _ := os.ReadDir(work)

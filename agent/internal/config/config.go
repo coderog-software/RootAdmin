@@ -171,7 +171,8 @@ func (c *Config) BuildDir() string {
 
 // Edge configures the local Caddy that serves the server's domains.
 type Edge struct {
-	// CaddyAdminURL is Caddy's admin API. It must be on loopback, so the
+	// CaddyAdminURL is Caddy's admin API: a unix:///path socket (best, as
+	// other programs on this server cannot open it), or on loopback, so the
 	// agent never sends configuration over the network.
 	CaddyAdminURL string `json:"caddy_admin_url"`
 	// TLSAddr is where the agent dials to inspect the certificate Caddy
@@ -322,10 +323,13 @@ func validMirror(base string) bool {
 
 func (e *Edge) validate() error {
 	u, err := url.Parse(e.CaddyAdminURL)
-	if err != nil || u.Scheme != "http" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
+	if err == nil && u.Scheme == "unix" {
+		if u.Host != "" || !filepath.IsAbs(u.Path) || filepath.Clean(u.Path) != u.Path || u.RawQuery != "" {
+			return fmt.Errorf("edge.caddy_admin_url %q must look like unix:///run/rootadmin-caddy/admin.sock", e.CaddyAdminURL)
+		}
+	} else if err != nil || u.Scheme != "http" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return fmt.Errorf("edge.caddy_admin_url %q must look like http://127.0.0.1:2019", e.CaddyAdminURL)
-	}
-	if !isLoopback(u.Hostname()) {
+	} else if !isLoopback(u.Hostname()) {
 		return errors.New("edge.caddy_admin_url must be on loopback (127.0.0.1, ::1 or localhost)")
 	}
 	if a := e.AccessLog(); a != "" {
