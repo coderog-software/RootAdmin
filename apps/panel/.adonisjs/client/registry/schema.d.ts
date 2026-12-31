@@ -1139,6 +1139,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mail_controller').default['index']>>>
     }
   }
+  'email.server': {
+    methods: ["GET","HEAD"]
+    pattern: '/email/server/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/mail_controller').default['server']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/mail_controller').default['server']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/mail_controller').default['server']>>>
+    }
+  }
   'email.show': {
     methods: ["GET","HEAD"]
     pattern: '/email/:id'
@@ -1761,6 +1774,19 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['wake']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'agent.mail': {
+    methods: ["POST"]
+    pattern: '/agent/v1/mail'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/agent').mailPausedValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/agent').mailPausedValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mail']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mail']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/agent_controller').default['mail']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agent.imports.archive': {

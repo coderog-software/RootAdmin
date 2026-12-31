@@ -1,29 +1,32 @@
 import { test } from '@japa/runner'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import testUtils from '@adonisjs/core/services/test_utils'
 import User from '#models/user'
-import Server from '#models/server'
 import Domain from '#models/domain'
 import Mailbox from '#models/mailbox'
 import MailAlias from '#models/mail_alias'
-import MailDomain from '#models/mail_domain'
 import MailServer from '#models/mail_server'
 import engine from '#services/operation_engine'
 import { actorFromUser } from '#services/actor'
 import { checkDomainDns, checkHostDns, mailDns } from '#services/mail_dns'
 import { MAIL_HASH, hashMailPassword } from '#services/mail_password'
 import { expiredMailboxes } from '#services/mail'
-import { ServerJobs } from '#services/server_jobs'
 import { applyEdge } from '#services/edge'
 import { PASSWORD, signIn } from '#tests/helpers/session'
+import {
+  IP,
+  KEY,
+  type World,
+  errorOf,
+  last,
+  page,
+  ready,
+  run,
+  withAgent,
+  world,
+} from '#tests/helpers/mail'
 import '#app/operations/index'
-
-type AgentJob = { id: string; kind: string; args: any }
-
-const IP = '203.0.113.9'
-const KEY = 'MIIBIjANBgkqh'
 
 /** DNS answers by "type name". Anything else does not exist. */
 let zone: Record<string, any> = {}
@@ -42,100 +45,6 @@ const fakeDns = () => ({
   reverse: lookup('PTR'),
 })
 
-let n = 0
-async function world() {
-  const server = new Server()
-  server.merge({
-    name: `mail-${++n}`,
-    enrolledAt: DateTime.now(),
-    lastSeenAt: DateTime.now(),
-    remoteIp: IP,
-    facts: JSON.stringify({ mailLatest: '1.4.0' }),
-  })
-  await server.save()
-  const admin = await User.create({
-    email: `mail${n}@example.com`,
-    password: PASSWORD,
-    role: 'admin',
-    kind: 'human',
-  })
-  return { server, admin }
-}
-type World = Awaited<ReturnType<typeof world>>
-
-const answers: Record<string, (args: any) => unknown> = {
-  'mail.install': () => ({ installed: true }),
-  'mail.status': () => ({
-    installed: true,
-    running: true,
-    version: '1.4.0',
-    latest: '1.4.0',
-    queued: 0,
-    port25: 'open',
-    certificate: 'none',
-  }),
-  'mail.apply': (a) => ({
-    dkim: KEY,
-    usage: Object.fromEntries(a.mailboxes.map((b: any) => [b.id, 1048576])),
-    changed: 1,
-  }),
-  'mail.remove': () => ({ removed: true }),
-  'mail.stop': () => ({ stopped: true }),
-  'edge.apply': () => ({}),
-}
-
-/** Take jobs off the queue and answer them, as the agent would, while `work` runs. */
-async function withAgent(w: World, work: Promise<unknown>, fail?: string) {
-  const jobs: AgentJob[] = []
-  let busy = true
-  const done = work.finally(() => (busy = false))
-  while (busy) {
-    for (const job of (await ServerJobs.claim(w.server)) as AgentJob[]) {
-      jobs.push(job)
-      if (fail === job.kind) await ServerJobs.complete(w.server, job.id, false, null, 'it broke')
-      else await ServerJobs.complete(w.server, job.id, true, answers[job.kind]?.(job.args) ?? {})
-    }
-    await sleep(15)
-  }
-  await done
-  return jobs
-}
-
-/** Run one operation as the admin. */
-async function run(w: World, name: string, input: Record<string, unknown>, fail?: string) {
-  const { operation } = await engine.request(name, input, actorFromUser(w.admin, 'ui'))
-  const jobs = await withAgent(w, engine.drain(), fail)
-  await operation.refresh()
-  return {
-    operation,
-    jobs,
-    result: operation.result ? JSON.parse(operation.result) : null,
-    error: operation.error,
-  }
-}
-const last = (jobs: AgentJob[], kind: string) => jobs.findLast((j) => j.kind === kind)?.args
-
-/** A server with email and a domain that is on. */
-async function ready() {
-  const w = await world()
-  const mail = await MailServer.create({
-    serverId: w.server.id,
-    hostname: 'mail.host.example',
-    status: 'active',
-  })
-  const domain = await MailDomain.create({
-    mailServerId: mail.id,
-    name: 'acme.example',
-    status: 'active',
-    dkim: KEY,
-  })
-  return { ...w, mail, domain }
-}
-/** Why it failed. */
-async function errorOf(work: ReturnType<typeof run>) {
-  const { error } = await work
-  return error ?? 'no error'
-}
 const create = (w: World, address: string) =>
   run(w, 'mail.mailbox.create', { address, password: 'first-password' })
 
@@ -163,7 +72,7 @@ test.group('Email (M21)', (group) => {
       hostname: 'Mail.Host.example',
     })
     assert.equal(operation.status, 'succeeded', operation.error ?? '')
-    assert.deepEqual(last(jobs, 'mail.install'), { hostname: 'mail.host.example' })
+    assert.include(last(jobs, 'mail.install'), { hostname: 'mail.host.example' })
     assert.deepEqual(last(jobs, 'edge.apply').routes, [{ host: 'mail.host.example', mail: true }])
     const mail = await MailServer.findByOrFail('server_id', w.server.id)
     assert.equal(mail.status, 'active')
@@ -371,7 +280,7 @@ test.group('Email (M21)', (group) => {
   test('only admins see or change email', async ({ assert }) => {
     const w = await ready()
     const member = await User.create({
-      email: `m${n}@example.com`,
+      email: 'mail-member@example.com',
       password: PASSWORD,
       role: 'member',
       kind: 'human',
@@ -381,25 +290,13 @@ test.group('Email (M21)', (group) => {
         engine.request(op, { domain: 'acme.example' }, actorFromUser(member, 'ui'))
       )
     }
-    const headers = {
-      'X-Inertia': 'true',
-      'X-Requested-With': 'XMLHttpRequest',
-      'Accept': 'text/html',
-    }
     const theirs = await signIn(member)
-    const refused = await theirs('GET', '/email', undefined, headers)
+    const refused = await theirs('GET', '/email')
     assert.notEqual(refused.status, 200)
-    const mine = await signIn(w.admin)
-    const { body: probe } = await mine('GET', '/email', undefined, headers)
-    const version = (probe && probe.version) || ''
-    const page = async (path: string) => {
-      const res = await mine('GET', path, undefined, { ...headers, 'X-Inertia-Version': version })
-      return res.body
-    }
-    const index = await page('/email')
+    const index = await page(w, '/email')
     assert.equal(index.component, 'email/index')
     assert.equal(index.props.domains[0].name, 'acme.example')
-    const show = await page(`/email/${w.domain.id}`)
+    const show = await page(w, `/email/${w.domain.id}`)
     assert.equal(show.component, 'email/show')
     assert.lengthOf(show.props.domain.records, 6)
   })

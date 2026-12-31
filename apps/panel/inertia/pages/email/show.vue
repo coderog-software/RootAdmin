@@ -6,7 +6,14 @@ import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui
 import AppLayout from '~/layouts/app_layout.vue'
 import { urlFor } from '~/client'
 import { type Json, when } from '~/operations'
-import { type RecordCheck, domainStatus, randomPassword, recordState } from '~/email'
+import {
+  type Pause,
+  type RecordCheck,
+  domainStatus,
+  pauseReason,
+  randomPassword,
+  recordState,
+} from '~/email'
 
 type MailboxView = {
   id: string
@@ -14,6 +21,10 @@ type MailboxView = {
   displayName: string | null
   quotaMb: number | null
   status: string
+  paused: Pause | null
+  forwardTo: string[]
+  forwardKeep: boolean
+  projectId: string | null
   ready: boolean
   usedMb: number | null
   deletedAt: string | null
@@ -25,6 +36,8 @@ const props = defineProps<{
     name: string
     serverId: string
     hostname: string
+    webmail: boolean
+    relay: string | null
     status: string
     lastError: string | null
     checkedAt: string | null
@@ -42,6 +55,7 @@ const props = defineProps<{
     aliases: { address: string; mailbox: string }[]
   }
   serverOff: boolean
+  projects: { id: string; name: string }[]
 }>()
 
 const op = (name: string, input: Record<string, Json>) =>
@@ -75,15 +89,30 @@ function create() {
   op('mail.mailbox.create', input)
 }
 
-const editing = reactive({ id: '', password: '', displayName: '', quotaMb: '' })
+const editing = reactive({
+  id: '',
+  password: '',
+  displayName: '',
+  quotaMb: '',
+  forward: '',
+  keep: true,
+})
 function edit(b: MailboxView) {
   Object.assign(editing, {
     id: editing.id === b.id ? '' : b.id,
     password: '',
     displayName: b.displayName ?? '',
     quotaMb: b.quotaMb ? String(b.quotaMb) : '',
+    forward: b.forwardTo.join(' '),
+    keep: b.forwardTo.length ? b.forwardKeep : true,
   })
 }
+const projectName = (id: string | null) => props.projects.find((p) => p.id === id)?.name
+const sender = reactive({
+  projectId: props.projects[0]?.id ?? '',
+  environment: 'production',
+  name: '',
+})
 const saveBox = (b: MailboxView) =>
   op('mail.mailbox.set', {
     address: b.address,
@@ -159,8 +188,20 @@ const size = (b: MailboxView) =>
                       <span class="cr-text-strong">{{ b.address }}</span>
                       <CrBadge v-if="!b.ready" tone="critical">Needs a password</CrBadge>
                       <CrBadge v-else-if="b.status === 'disabled'">Off</CrBadge>
+                      <CrBadge v-else-if="b.status === 'paused'" tone="critical">Paused</CrBadge>
+                      <CrBadge v-if="projectName(b.projectId)"
+                        >Sends for {{ projectName(b.projectId) }}</CrBadge
+                      >
+                      <div v-if="b.paused" class="ra-text-critical cr-text-sm">
+                        {{ pauseReason(b.paused) }} Someone may have its password. Set a new one,
+                        then turn it on again.
+                      </div>
                       <div class="cr-text-muted cr-text-sm">
                         {{ [b.displayName, size(b)].filter(Boolean).join(' · ') }}
+                      </div>
+                      <div v-if="b.forwardTo.length" class="cr-text-secondary cr-text-sm">
+                        forwards to {{ b.forwardTo.join(', ')
+                        }}{{ b.forwardKeep ? ', and keeps a copy' : '' }}
                       </div>
                       <div
                         v-for="a in aliasesOf(b.address)"
@@ -231,18 +272,42 @@ const size = (b: MailboxView) =>
                           />
                           <CrButton size="sm" type="submit">Save</CrButton>
                         </form>
+                        <form
+                          class="cr-inline"
+                          @submit.prevent="
+                            op('mail.mailbox.forward', {
+                              address: b.address,
+                              to: editing.forward.trim() || null,
+                              keep: editing.keep,
+                            })
+                          "
+                        >
+                          <label class="cr-field__label" :for="`forward-${b.id}`">Forward to</label>
+                          <input
+                            :id="`forward-${b.id}`"
+                            v-model="editing.forward"
+                            class="cr-input"
+                            placeholder="Nobody"
+                            maxlength="2600"
+                            autocomplete="off"
+                          />
+                          <label class="cr-check">
+                            <input v-model="editing.keep" type="checkbox" /><span
+                              >Keep a copy</span
+                            ></label
+                          >
+                          <CrButton size="sm" type="submit">Save</CrButton>
+                        </form>
                         <div class="cr-inline">
                           <CrButton
                             size="sm"
                             @click="
                               op('mail.mailbox.set', {
                                 address: b.address,
-                                enabled: b.status === 'disabled',
+                                enabled: b.status !== 'active',
                               })
                             "
-                            >{{
-                              b.status === 'disabled' ? 'Turn on' : 'Turn off sign-in'
-                            }}</CrButton
+                            >{{ b.status === 'active' ? 'Turn off sign-in' : 'Turn on' }}</CrButton
                           >
                           <CrButton
                             size="sm"
@@ -448,8 +513,69 @@ const size = (b: MailboxView) =>
           </form>
         </CrCard>
 
+        <CrCard v-if="projects.length" title="Let a project send mail">
+          <form
+            class="cr-card__section cr-stack"
+            @submit.prevent="
+              op('mail.project.connect', {
+                projectId: sender.projectId,
+                environment: sender.environment,
+                address: `${sender.name.trim().toLowerCase()}@${d.name}`,
+              })
+            "
+          >
+            <div class="cr-field">
+              <label class="cr-field__label" for="sender-project">Project</label>
+              <select id="sender-project" v-model="sender.projectId" class="cr-select">
+                <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="sender-env">Environment</label>
+              <select id="sender-env" v-model="sender.environment" class="cr-select">
+                <option value="production">Production</option>
+                <option value="preview">Previews</option>
+              </select>
+            </div>
+            <div class="cr-field">
+              <label class="cr-field__label" for="sender-name">Sends as</label>
+              <div class="cr-inline">
+                <input
+                  id="sender-name"
+                  v-model="sender.name"
+                  class="cr-input"
+                  placeholder="shop"
+                  maxlength="64"
+                  autocomplete="off"
+                  required
+                />
+                <span class="cr-text-secondary">@{{ d.name }}</span>
+              </div>
+              <div class="cr-field__help">
+                A new address. Its login goes into the project's variables as SMTP_HOST,
+                SMTP_USERNAME and so on, for the next deploy.
+              </div>
+            </div>
+            <div class="cr-inline">
+              <CrButton type="submit">Connect</CrButton>
+              <CrButton
+                v-if="live.some((b) => b.projectId === sender.projectId)"
+                variant="plain"
+                @click="op('mail.project.disconnect', { projectId: sender.projectId })"
+                >Disconnect</CrButton
+              >
+            </div>
+          </form>
+        </CrCard>
+
         <CrCard title="Settings for mail apps">
           <div class="cr-card__section cr-stack cr-text-sm">
+            <div v-if="d.webmail">
+              Webmail:
+              <a :href="`https://${d.hostname}`" target="_blank" rel="noopener"
+                >https://{{ d.hostname }}</a
+              >
+            </div>
             <div>User name: the full address</div>
             <div>
               Incoming (IMAP): <code class="cr-mono">{{ d.hostname }}</code>, port 993, SSL/TLS

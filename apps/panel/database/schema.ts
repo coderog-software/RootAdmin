@@ -739,7 +739,7 @@ export class MailDomainSchema extends BaseModel {
 }
 
 export class MailServerSchema extends BaseModel {
-  static $columns = ['address', 'checks', 'createdAt', 'hostname', 'id', 'lastError', 'serverId', 'status', 'updatedAt'] as const
+  static $columns = ['address', 'checks', 'createdAt', 'hostname', 'id', 'lastError', 'queue', 'relaySecret', 'serverId', 'settings', 'status', 'updatedAt'] as const
   $columns = MailServerSchema.$columns
   @column()
   declare address: string | null
@@ -754,7 +754,13 @@ export class MailServerSchema extends BaseModel {
   @column()
   declare lastError: string | null
   @column()
+  declare queue: string | null
+  @column()
+  declare relaySecret: string | null
+  @column()
   declare serverId: string
+  @column()
+  declare settings: string | null
   @column()
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -762,7 +768,7 @@ export class MailServerSchema extends BaseModel {
 }
 
 export class MailboxSchema extends BaseModel {
-  static $columns = ['createdAt', 'deletedAt', 'displayName', 'engineName', 'id', 'mailDomainId', 'name', 'onServer', 'quotaMb', 'status', 'updatedAt', 'usedBytes'] as const
+  static $columns = ['createdAt', 'deletedAt', 'displayName', 'engineName', 'forwardKeep', 'forwardTo', 'id', 'mailDomainId', 'name', 'onServer', 'paused', 'projectId', 'quotaMb', 'status', 'updatedAt', 'usedBytes'] as const
   $columns = MailboxSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -772,6 +778,10 @@ export class MailboxSchema extends BaseModel {
   declare displayName: string | null
   @column()
   declare engineName: string
+  @column()
+  declare forwardKeep: boolean
+  @column()
+  declare forwardTo: string | null
   @column({ isPrimary: true })
   declare id: string
   @column()
@@ -780,6 +790,10 @@ export class MailboxSchema extends BaseModel {
   declare name: string
   @column()
   declare onServer: boolean
+  @column()
+  declare paused: string | null
+  @column()
+  declare projectId: string | null
   @column()
   declare quotaMb: number | null
   @column()

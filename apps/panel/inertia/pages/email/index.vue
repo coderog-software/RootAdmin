@@ -6,7 +6,7 @@ import { CrBadge, CrBanner, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui
 import AppLayout from '~/layouts/app_layout.vue'
 import { urlFor } from '~/client'
 import { type Json, when } from '~/operations'
-import { type ServerChecks, domainStatus, serverChecks } from '~/email'
+import { type MailSettings, type ServerChecks, domainStatus, serverChecks } from '~/email'
 
 type MailServer = {
   id: string
@@ -17,6 +17,7 @@ type MailServer = {
   lastError: string | null
   checks: ServerChecks | null
   latest: string | null
+  settings: MailSettings
 }
 const props = defineProps<{
   mailServers: MailServer[]
@@ -72,7 +73,7 @@ const add = reactive({ serverId: running.value[0]?.serverId ?? '', domain: '' })
       <div>
         <h1 class="cr-h1">Email <CrBadge tone="attention">Beta</CrBadge></h1>
         <div class="cr-page-header__meta ra-wrap-line">
-          Mailboxes on your own servers, for any mail app over IMAP, POP3 and SMTP.
+          Mailboxes on your own servers, in the browser and in any mail app.
         </div>
       </div>
     </div>
@@ -125,6 +126,15 @@ const add = reactive({ serverId: running.value[0]?.serverId ?? '', domain: '' })
         </CrCard>
 
         <CrCard v-for="m in mailServers" :key="m.id" :title="m.hostname">
+          <template #actions>
+            <Link
+              v-if="m.status !== 'off'"
+              route="email.server"
+              :params="{ id: m.id }"
+              class="cr-btn cr-btn--sm"
+              >Outgoing mail and settings</Link
+            >
+          </template>
           <div class="cr-card__section cr-stack">
             <div class="cr-inline">
               <CrBadge :tone="statusView[m.status]?.tone" dot>{{
@@ -142,6 +152,12 @@ const add = reactive({ serverId: running.value[0]?.serverId ?? '', domain: '' })
               Stalwart {{ m.latest }} is ready to install. Mail stops for a few seconds, and the old
               version comes back if the new one does not start.
             </CrBanner>
+            <p v-if="m.settings.webmail && m.status !== 'off'" style="margin: 0">
+              Webmail:
+              <a :href="`https://${m.hostname}`" target="_blank" rel="noopener"
+                >https://{{ m.hostname }}</a
+              >
+            </p>
             <p v-if="m.status === 'off'" class="cr-text-secondary" style="margin: 0">
               Email is off. All mail and settings are kept.
             </p>
@@ -149,7 +165,10 @@ const add = reactive({ serverId: running.value[0]?.serverId ?? '', domain: '' })
           <div v-if="m.checks && m.status !== 'off'" class="cr-table-wrap">
             <table class="cr-table ra-mail-table">
               <tbody>
-                <tr v-for="c in serverChecks(m.hostname, m.checks)" :key="c.label">
+                <tr
+                  v-for="c in serverChecks(m.hostname, m.checks, m.settings.relay?.host)"
+                  :key="c.label"
+                >
                   <td class="cr-text-strong">{{ c.label }}</td>
                   <td>
                     <CrBadge :tone="c.tone">{{ c.text }}</CrBadge>

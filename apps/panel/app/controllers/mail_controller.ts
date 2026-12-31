@@ -1,8 +1,9 @@
 import MailDomain from '#models/mail_domain'
 import MailServer from '#models/mail_server'
+import Project from '#models/project'
 import Mailbox from '#models/mailbox'
 import Server from '#models/server'
-import { presentDomain, presentServer } from '#services/mail'
+import { type Queue, parseChecks, presentDomain, presentServer } from '#services/mail'
 import type { HttpContext } from '@adonisjs/core/http'
 
 /** Email (M21). Admin routes only. Changes go through mail.* operations. */
@@ -45,10 +46,22 @@ export default class MailController {
     })
   }
 
+  /** Outgoing mail and settings of one mail server. */
+  async server(ctx: HttpContext) {
+    const mail = await MailServer.findOrFail(ctx.params.id)
+    const server = await Server.findOrFail(mail.serverId)
+    return ctx.inertia.render('email/server', {
+      mail: presentServer(mail, server.name),
+      queue: parseChecks<Queue>(mail.queue),
+    })
+  }
+
   async show(ctx: HttpContext) {
     const domain = await MailDomain.findOrFail(ctx.params.id)
     const mail = await MailServer.findOrFail(domain.mailServerId)
+    const projects = await Project.query().select('id', 'name').orderBy('name')
     return ctx.inertia.render('email/show', {
+      projects: projects.map((p) => ({ id: p.id, name: p.name })),
       domain: await presentDomain(domain, mail),
       serverOff: mail.status === 'off',
     })

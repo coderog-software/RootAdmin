@@ -23,12 +23,14 @@ import {
   serverOf,
   splitAddress,
 } from '#services/mail'
+import { installArgs } from '#services/mail_settings'
 import { hashMailPassword } from '#services/mail_password'
 import { runOnServer } from '#services/server_jobs'
 
 /**
- * Email hosting, phase 1 (M21): a mail server per server, domains, mailboxes
- * and aliases. Admins only: whoever sets a mailbox's password can read its mail.
+ * Email hosting (M21): a mail server per server, domains, mailboxes and
+ * aliases. See mail_daily.ts for webmail, limits, the queue and more. Admins
+ * only: whoever sets a mailbox's password can read its mail.
  */
 
 const host = () => vine.string().trim().toLowerCase().maxLength(253).regex(HOSTNAME)
@@ -82,7 +84,7 @@ const write = { scope: 'mail:write', minRole: 'admin', version: 1 } as const
 const read = { scope: 'mail:read', minRole: 'admin', version: 1 } as const
 const APPLY_MS = 6 * 60_000
 
-async function mailServerOf(serverId: string) {
+export async function mailServerOf(serverId: string) {
   const mail = await MailServer.findBy('server_id', serverId)
   if (!mail || mail.status === 'off') throw new Error('Email is not turned on for this server')
   return mail
@@ -148,13 +150,7 @@ defineOperation({
     if (input.address !== undefined) mail.address = input.address || null
     await mail.save()
     try {
-      await runOnServer(
-        server.id,
-        'mail.install',
-        { hostname: input.hostname },
-        ctx.operationId,
-        16 * 60_000
-      )
+      await runOnServer(server.id, 'mail.install', installArgs(mail), ctx.operationId, 16 * 60_000)
     } catch (error) {
       mail.merge({ status: 'error', lastError: String((error as Error).message).slice(0, 1000) })
       await mail.save()
@@ -392,7 +388,7 @@ defineOperation({
   name: 'mail.mailbox.set',
   title: 'Change a mailbox',
   description:
-    'Changes the name, the space or whether a mailbox is on. Someone whose mailbox is off is signed out and cannot sign in or send; mail still arrives in it.',
+    'Changes the name, the space or whether a mailbox is on. Someone whose mailbox is off is signed out and cannot sign in or send; mail still arrives in it. Turning on a mailbox that was paused for sending too much lets it send again: give it a new password first.',
   risk: 'medium',
   input: vine.create({
     address: address(),
@@ -420,11 +416,14 @@ defineOperation({
   ) {
     const { domain, box } = await findMailbox(input.address)
     await serverOf(domain)
-    if (input.enabled !== undefined) box.status = input.enabled ? 'active' : 'disabled'
+    const resume = input.enabled === true
+    if (resume) box.merge({ status: 'active', paused: null })
+    else if (input.enabled === false) box.status = 'disabled'
     if (input.displayName !== undefined) box.displayName = input.displayName || null
     if (input.quotaMb !== undefined) box.quotaMb = input.quotaMb
     await box.save()
-    await applyDomain(domain, ctx.operationId)
+    await applyDomain(domain, ctx.operationId, { resume: resume ? [box.id] : [] })
+    await box.refresh()
     return { address: input.address, status: box.status, quotaMb: box.quotaMb }
   },
 })

@@ -23,6 +23,12 @@ export default class extends BaseSchema {
       table.string('last_error', 1000).nullable()
       // JSON: the last look at the engine, DNS and port 25.
       table.text('checks').nullable()
+      // JSON: webmail, sending limits, sender lists and the relay.
+      table.text('settings').nullable()
+      // The relay's password, encrypted.
+      table.text('relay_secret').nullable()
+      // JSON: the last look at outgoing mail.
+      table.text('queue').nullable()
       table.timestamp('created_at').notNullable()
       table.timestamp('updated_at').nullable()
     })
@@ -58,11 +64,23 @@ export default class extends BaseSchema {
       table.string('engine_name', 64).notNullable()
       table.string('display_name', 120).nullable()
       table.integer('quota_mb').nullable()
-      // active, disabled or deleted (kept for a while).
+      // active, disabled, paused (sent too much) or deleted (kept for a while).
       table.string('status', 20).notNullable()
       // Whether the server has it. Without that it needs a password first.
       table.boolean('on_server').notNullable().defaultTo(false)
       table.bigInteger('used_bytes').nullable()
+      // JSON: why the server paused it.
+      table.string('paused', 500).nullable()
+      // Addresses mail is passed on to, separated by spaces.
+      table.text('forward_to').nullable()
+      table.boolean('forward_keep').notNullable().defaultTo(true)
+      // The project that sends with it.
+      table
+        .string('project_id', 36)
+        .nullable()
+        .references('id')
+        .inTable('projects')
+        .onDelete('SET NULL')
       table.timestamp('deleted_at').nullable()
       table.timestamp('created_at').notNullable()
       table.timestamp('updated_at').nullable()

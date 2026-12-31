@@ -24,6 +24,81 @@ export type ServerChecks = {
   checkedAt: string
 }
 
+export type MailSettings = {
+  webmail: boolean
+  mailboxHour: number
+  domainHour: number
+  pause: boolean
+  allow: string[]
+  block: string[]
+  relay: { host: string; port: number; username: string | null } | null
+}
+export type MailQueue = {
+  total: number
+  messages: {
+    id: string
+    from: string
+    created: string
+    next: string
+    size: number
+    to: { address: string; status: string; tries: number; detail?: string }[]
+    more: number
+  }[]
+  failures: { at: string; from: string; to: string; detail: string }[]
+  checkedAt: string
+}
+export type Pause = { reason: 'limit' | 'bounces'; sent: number; failed: number; at: string }
+
+export const pauseReason = (p: Pause) =>
+  p.reason === 'limit'
+    ? `It sent to ${p.sent} receivers within an hour.`
+    : `${p.failed} of the last ${p.sent} messages it sent came back.`
+
+export function receiverState(status: string): { text: string; tone: Tone } {
+  if (status === 'delivered') return { text: 'Delivered', tone: 'success' }
+  if (status === 'failed') return { text: 'Refused', tone: 'critical' }
+  if (status === 'retrying') return { text: 'Tries again', tone: 'warning' }
+  return { text: 'Waiting', tone: undefined }
+}
+
+/** What another mail server's answer means, first match wins. */
+const answers: [RegExp, string][] = [
+  [
+    /5\.7\.2[0-9]|spf|dkim|dmarc|unauthenticated/i,
+    'The receiver could not verify the sender. Check the SPF, DKIM and DMARC records of the domain.',
+  ],
+  [
+    /reverse dns|\bptr\b|rdns/i,
+    'The receiver wants reverse DNS for this server. Set it at your hosting provider.',
+  ],
+  [
+    /5\.1\.[0-9]+|user unknown|unknown user|no such (user|recipient)|does not exist|user not found/i,
+    'This address does not exist. Look for a typing mistake.',
+  ],
+  [/[45]\.2\.2|over ?quota|mailbox (is )?full/i, 'The mailbox of the receiver is full.'],
+  [/5\.2\.3|5\.3\.4|too (large|big)|size limit/i, 'The message is too large for the receiver.'],
+  [
+    /gr[ea]ylist|\b4[0-9]{2} 4\.7\.[0-9]+|try again later|try later/i,
+    'The receiver asks to try later. That is common, and happens by itself.',
+  ],
+  [
+    /spam|block(ed|list)|blacklist|reputation|spamhaus|5\.7\.[0-9]+/i,
+    'The receiver took it for spam, or distrusts the address of this server. Check whether it is on a blocklist.',
+  ],
+  [/rate|too many/i, 'The receiver gets too much at once from here. It is tried again by itself.'],
+  [
+    /nxdomain|dns|no mx|record not found/i,
+    'The domain does not exist or takes no mail. Look for a typing mistake.',
+  ],
+  [
+    /timed? ?out|refused|unreachable|connection/i,
+    'The mail server of the receiver did not answer. If this happens for every receiver, outgoing port 25 is closed.',
+  ],
+  [/tls|certificate/i, 'No safe connection to the receiver could be made.'],
+]
+export const explain = (detail: string) =>
+  answers.find(([re]) => re.test(detail))?.[1] ?? 'The receiver gave this reason:'
+
 export function domainStatus(status: string): { text: string; tone: Tone } {
   if (status === 'active') return { text: 'On', tone: 'success' }
   if (status === 'disabled') return { text: 'Off', tone: undefined }
@@ -45,7 +120,7 @@ export function recordState(c: RecordCheck | null): { text: string; tone: Tone }
 type Row = { label: string; text: string; tone: Tone; detail: string }
 
 /** The checks of a mail server as rows, each with what to do about it. */
-export function serverChecks(host: string, c: ServerChecks): Row[] {
+export function serverChecks(host: string, c: ServerChecks, relay?: string | null): Row[] {
   const { a, ptr, blocklist, address } = c.dns
   const rows: Row[] = [
     {
@@ -82,11 +157,14 @@ export function serverChecks(host: string, c: ServerChecks): Row[] {
     },
     {
       label: 'Sending',
-      ...(e.port25 === 'open'
-        ? { text: 'Open', tone: 'success' as const }
-        : { text: 'Blocked', tone: 'critical' as const }),
-      detail:
-        e.port25 === 'open'
+      ...(relay
+        ? { text: 'Through a service', tone: undefined }
+        : e.port25 === 'open'
+          ? { text: 'Open', tone: 'success' as const }
+          : { text: 'Blocked', tone: 'critical' as const }),
+      detail: relay
+        ? `Outgoing mail goes through ${relay}`
+        : e.port25 === 'open'
           ? 'This server can reach other mail servers'
           : 'Outgoing port 25 is closed, so mail to others is not delivered. Ask your hosting provider to open it.',
     },

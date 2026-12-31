@@ -4,6 +4,8 @@ import MailAlias from '#models/mail_alias'
 import Mailbox from '#models/mailbox'
 import MailDomain from '#models/mail_domain'
 import MailServer from '#models/mail_server'
+import { emit } from '#services/alerts'
+import { mailSettings } from '#services/mail_settings'
 import { runOnServer } from '#services/server_jobs'
 import {
   checkDomainDns,
@@ -30,6 +32,8 @@ export type EngineStatus = {
   installed: boolean
   running: boolean
   version?: string
+  /** Version of the web client, when it is on. */
+  webmail?: string
   latest: string
   queued: number
   port25?: 'open' | 'blocked'
@@ -105,16 +109,24 @@ export async function assertFree(domain: MailDomain, local: string) {
   if (alias) throw new Error(`${local}@${domain.name} is an alias; remove it first`)
 }
 
-type ApplyResult = { dkim: string; usage: Record<string, number>; changed: number }
+export type Pause = { reason: 'limit' | 'bounces'; sent: number; failed: number; at: string }
+type ApplyResult = {
+  dkim: string
+  usage: Record<string, number>
+  changed: number
+  /** Mailboxes the agent holds paused, by id. */
+  paused?: Record<string, Pause>
+}
 
 /**
  * Bring the server in line with the database for one domain. `password` is
  * the hash of a mailbox's new password. `purge` deletes mailboxes for good.
+ * `resume` lets a paused mailbox work again.
  */
 export function applyDomain(
   domain: MailDomain,
   operationId: string,
-  opts: { password?: { mailboxId: string; hash: string }; purge?: string[] } = {}
+  opts: { password?: { mailboxId: string; hash: string }; purge?: string[]; resume?: string[] } = {}
 ) {
   return inOrder(domain.id, async () => {
     await domain.refresh()
@@ -143,8 +155,12 @@ export function applyDomain(
             enabled: b.status === 'active',
             ...(b.id === opts.password?.mailboxId ? { password_hash: opts.password.hash } : {}),
             aliases: aliases.filter((a) => a.mailboxId === b.id).map((a) => a.name),
+            ...(b.forwardTo && b.status !== 'deleted'
+              ? { forward: { to: b.forwardTo.split(' '), keep: Boolean(b.forwardKeep) } }
+              : {}),
           })),
           ...(purge.size ? { remove: [...purge] } : {}),
+          ...(opts.resume?.length ? { resume: opts.resume } : {}),
         },
         operationId,
         5 * 60_000
@@ -153,6 +169,9 @@ export function applyDomain(
       await domain.save()
       for (const b of sent) {
         b.merge({ onServer: true, usedBytes: out.usage?.[b.id] ?? b.usedBytes })
+        // The server paused it and the panel had not heard yet.
+        const pause = out.paused?.[b.id]
+        if (pause && b.status === 'active') markPaused(b, pause)
         await b.save()
       }
       if (purge.size) {
@@ -168,6 +187,57 @@ export function applyDomain(
       throw new Error(`Saved, but the mail server did not take it: ${message(error)}`)
     }
   })
+}
+
+function markPaused(box: Mailbox, { reason, sent, failed, at }: Pause) {
+  box.merge({ status: 'paused', paused: JSON.stringify({ reason, sent, failed, at }) })
+}
+
+/** The agent paused a mailbox. It repeats this until the panel answers. */
+export async function mailboxPaused(server: Server, id: string, pause: Pause) {
+  const box = await Mailbox.find(id)
+  const domain = box && (await MailDomain.find(box.mailDomainId))
+  const mail = domain && (await MailServer.find(domain.mailServerId))
+  // A server only speaks for its own mailboxes.
+  if (mail?.serverId !== server.id || parseChecks<Pause>(box!.paused)?.at === pause.at) return
+  if (box!.status === 'active') markPaused(box!, pause)
+  else box!.paused = JSON.stringify(pause)
+  await box!.save()
+  const address = `${box!.name}@${domain!.name}`
+  await emit(
+    'mail.paused',
+    `mailbox:${box!.id}`,
+    server.id,
+    `${address} is paused: ${
+      pause.reason === 'limit'
+        ? `it sent to ${pause.sent} receivers within an hour`
+        : `${pause.failed} of its last ${pause.sent} messages came back`
+    }. Someone may have its password. Set a new one before you turn it on again.`
+  )
+}
+
+/** What waits to be delivered on a server, and what was refused. */
+export type Queue = {
+  total: number
+  messages: {
+    id: string
+    from: string
+    created: string
+    next: string
+    size: number
+    to: { address: string; status: string; tries: number; detail?: string }[]
+    more: number
+  }[]
+  failures: { at: string; from: string; to: string; detail: string }[]
+  checkedAt: string
+}
+
+export async function readQueue(mail: MailServer, operationId: string): Promise<Queue> {
+  const out = (await runOnServer(mail.serverId, 'mail.queue', {}, operationId, 75_000)) as Queue
+  const queue = { ...out, checkedAt: DateTime.now().toISO()! }
+  mail.queue = JSON.stringify(queue)
+  await mail.save()
+  return queue
 }
 
 /**
@@ -240,6 +310,7 @@ export function presentServer(mail: MailServer, name: string) {
     status: mail.status,
     lastError: mail.lastError,
     checks: parseChecks<ServerChecks>(mail.checks),
+    settings: mailSettings(mail),
   }
 }
 
@@ -253,6 +324,8 @@ export async function presentDomain(domain: MailDomain, mail: MailServer) {
     name: domain.name,
     serverId: mail.serverId,
     hostname: mail.hostname,
+    webmail: mailSettings(mail).webmail,
+    relay: mailSettings(mail).relay?.host ?? null,
     status: domain.status,
     lastError: domain.lastError,
     checkedAt: checks?.checkedAt ?? null,
@@ -267,6 +340,10 @@ export async function presentDomain(domain: MailDomain, mail: MailServer) {
       displayName: b.displayName,
       quotaMb: b.quotaMb,
       status: b.status,
+      paused: b.status === 'paused' ? parseChecks<Pause>(b.paused) : null,
+      forwardTo: b.forwardTo?.split(' ') ?? [],
+      forwardKeep: Boolean(b.forwardKeep),
+      projectId: b.projectId,
       ready: Boolean(b.onServer),
       usedMb: b.usedBytes === null ? null : Math.round((Number(b.usedBytes) / 1048576) * 10) / 10,
       deletedAt: iso(b.deletedAt),

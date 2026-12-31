@@ -8,6 +8,7 @@ import Project from '#models/project'
 import Deployment from '#models/deployment'
 import { runOnServer } from '#services/server_jobs'
 import MailServer from '#models/mail_server'
+import { mailSettings } from '#services/mail_settings'
 import { parseProtection, toAgent } from '#services/edge_protection'
 
 /**
@@ -83,7 +84,11 @@ export async function applyEdge(serverId: string, operationId: string) {
   // The mail server's name (M21): Caddy gets the certificate for it.
   const mail = await MailServer.findBy('server_id', serverId)
   if (mail && mail.status !== 'off' && !hosts.includes(mail.hostname)) {
-    routes.push({ host: mail.hostname, mail: true })
+    routes.push({
+      host: mail.hostname,
+      mail: true,
+      ...(mailSettings(mail).webmail ? { webmail: true } : {}),
+    })
   }
   try {
     const out = await runOnServer(serverId, 'edge.apply', { routes }, operationId, 60_000)

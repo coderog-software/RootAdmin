@@ -91,6 +91,7 @@ export type ScannedRoutes = {
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'email.index': { paramsTuple?: []; params?: {} }
+    'email.server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -139,6 +140,7 @@ export type ScannedRoutes = {
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.wake': { paramsTuple?: []; params?: {} }
+    'agent.mail': { paramsTuple?: []; params?: {} }
     'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -198,6 +200,7 @@ export type ScannedRoutes = {
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'email.index': { paramsTuple?: []; params?: {} }
+    'email.server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -282,6 +285,7 @@ export type ScannedRoutes = {
     'plugins.index': { paramsTuple?: []; params?: {} }
     'security.index': { paramsTuple?: []; params?: {} }
     'email.index': { paramsTuple?: []; params?: {} }
+    'email.server': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'email.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.index': { paramsTuple?: []; params?: {} }
     'customers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -362,6 +366,7 @@ export type ScannedRoutes = {
     'agent.mtls': { paramsTuple?: []; params?: {} }
     'agent.traffic': { paramsTuple?: []; params?: {} }
     'agent.wake': { paramsTuple?: []; params?: {} }
+    'agent.mail': { paramsTuple?: []; params?: {} }
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

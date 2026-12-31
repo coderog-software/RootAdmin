@@ -46,6 +46,8 @@ export const jobKinds = [
   'mail.apply',
   'mail.remove',
   'mail.stop',
+  'mail.queue',
+  'mail.queue.set',
 ] as const
 export type JobKind = (typeof jobKinds)[number]
 
@@ -160,7 +162,7 @@ export const ServerJobs = {
     const max =
       job?.kind === 'build.run'
         ? MAX_BUILD_RESULT
-        : job?.kind === 'mail.apply'
+        : job?.kind === 'mail.apply' || job?.kind === 'mail.queue'
           ? MAX_MAIL_RESULT
           : MAX_RESULT
     if (result.length > max) result = JSON.stringify({ truncated: true })

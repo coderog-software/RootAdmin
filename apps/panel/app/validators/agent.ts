@@ -114,3 +114,11 @@ export const trafficValidator = vine.create({
 export const wakeValidator = vine.create({
   host: vine.string().trim().toLowerCase().maxLength(253),
 })
+
+export const mailPausedValidator = vine.create({
+  mailbox: vine.string().uuid(),
+  reason: vine.enum(['limit', 'bounces']),
+  sent: count(),
+  failed: count(),
+  at: vine.string().maxLength(40),
+})

@@ -9,7 +9,9 @@ import {
   mtlsValidator,
   trafficValidator,
   wakeValidator,
+  mailPausedValidator,
 } from '#validators/agent'
+import { mailboxPaused } from '#services/mail'
 import { requestWake } from '#services/sleep'
 import { mtlsOffer, parseClientCert } from '#services/agent_tls'
 import { ingest } from '#services/traffic'
@@ -162,6 +164,13 @@ export default class AgentController {
   async wake({ request, server }: HttpContext) {
     const { host } = await request.validateUsing(wakeValidator)
     return requestWake(server!, host)
+  }
+
+  /** POST /agent/v1/mail: the agent paused a mailbox that sent too much (M21). */
+  async mail({ request, server }: HttpContext) {
+    const { mailbox, ...pause } = await request.validateUsing(mailPausedValidator)
+    await mailboxPaused(server!, mailbox, pause)
+    return { ok: true }
   }
 
   /** POST /agent/v1/jobs/:id: the agent's answer for one job. */
