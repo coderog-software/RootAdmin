@@ -214,7 +214,13 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 	rel, _ := filepath.Rel(ctxDir, file)
 	fmt.Fprintf(log, "==> Reading %s\n", rel)
 	project := "ra-" + slug + "-build"
-	normalized := filepath.Join(dir, ".rootadmin.config.json")
+	// What the agent writes stays out of the checkout (see ScratchDir).
+	scratch, err := build.ScratchDir(m.WorkDir)
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(scratch)
+	normalized := filepath.Join(scratch, "config.json")
 	if out, code, err := m.Exec(ctx, "docker",
 		composeArgs(project, file, ctxDir, "config", "--format", "json", "--output", normalized)...); err != nil || code != 0 {
 		return nil, fmt.Errorf("the compose file is not valid: %s", clip(out))
@@ -246,7 +252,7 @@ func (m *Manager) Build(ctx context.Context, a build.Args, log io.Writer) (*buil
 			built++
 		}
 	}
-	plan := filepath.Join(dir, ".rootadmin.compose.json")
+	plan := filepath.Join(scratch, "compose.json")
 	if err := writePrivate(plan, spec); err != nil {
 		return nil, err
 	}

@@ -4,8 +4,8 @@
 with TLS on your own servers, preview every branch, roll back in one click, and let AI agents
 operate it all through MCP under the same permissions and audit trail as people.
 
-> Status: early development. Module **M0 Foundations** and **M1 UI shell** are in place.
-> See the [module roadmap](#roadmap). Not ready for production.
+> Status: **beta**. Every module on the [roadmap](#roadmap) is built. What is left before 1.0 is
+> testing on real servers and a security review, so don't rely on it for production yet.
 
 ## Principles
 
@@ -23,13 +23,15 @@ operate it all through MCP under the same permissions and audit trail as people.
 | `apps/panel` | Control plane: AdonisJS (TypeScript) + Inertia + Vue 3 |
 | `packages/ui` | `@rootadmin/ui`: Vue components over the CodeROG Admin Framework |
 | `agent` | `rootadmin-agent`: Go, standard library only, outbound connections only |
-| `plugins` | Plugin contract and first-party plugins (later modules) |
+| `plugins` | First-party plugins: WHMCS billing and an example plugin |
+| `packages/cli`, `packages/plugin-sdk` | The `rootadmin` CLI and the SDK for writing plugins |
+| `templates` | Starter projects for the template catalogue |
 | `terraform-provider` | Terraform and OpenTofu provider (own Go module, HashiCorp plugin framework) |
 | `docs/adr` | Architecture decision records |
 
 ## Install on a server
 
-On a fresh Debian 12/13 or Ubuntu 22.04/24.04 server whose domain already points at it:
+On a fresh Debian 12/13 or Ubuntu 22.04/24.04/26.04 server whose domain already points at it:
 
 ```sh
 curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.3/install.sh \
@@ -70,7 +72,7 @@ RootAdmin has a REST API, an MCP server at `/mcp` for AI clients, and a zero-dep
 
 ## Roadmap
 
-Built module by module: M0 Foundations, M1 UI shell, M2 Identity, M3 Operation engine,
+The modules, all in the beta: M0 Foundations, M1 UI shell, M2 Identity, M3 Operation engine,
 M4 Server agent, M5 API/CLI/MCP, M6 Edge and TLS, M7 Git and builds, M8 Deployments and
 previews, M9 Runtimes, M10 Databases, M11 Observability, M12 Backups, M13 AI copilot,
 M14 Agent platform, M15 Security centre, M16 Fleet, M17 Hosting and billing,

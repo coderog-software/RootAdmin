@@ -123,7 +123,7 @@ func run(log *slog.Logger, args []string) error {
 	}
 	a.PanelHost, a.AgentUpdate = runner.PanelHost, runner.Updater != nil
 	if trial {
-		a.AfterHeartbeat = onTrial(log, up, stop, a.AfterHeartbeat)
+		a.AfterHeartbeat = onTrial(log, up, stop, func() { lockCaddy(ctx, cfg, log) }, a.AfterHeartbeat)
 	}
 	if cfg.BuildsEnabled() {
 		a.Stats = runner.Containers.Stats
@@ -132,6 +132,16 @@ func run(log *slog.Logger, args []string) error {
 	a.Docker = cfg.BuildsEnabled() && dockerErr == nil
 	a.DockerInstall = cfg.DockerManaged() && !a.Docker
 	a.Native = cfg.NativeEnabled()
+	if a.Native {
+		if err := runner.Native.CleanPublished(); err != nil {
+			log.Warn("could not check published sites for unsafe links", "err", err)
+		}
+	}
+	if !trial {
+		// While on trial the previous agent may come back, and it does not
+		// know the socket: then this waits for the update to be confirmed.
+		lockCaddy(ctx, cfg, log)
+	}
 	if cfg.Edge != nil {
 		a.AccessLog = cfg.Edge.AccessLog() != ""
 		if addr := cfg.Edge.Wake(); addr != "" {
@@ -249,4 +259,29 @@ func decryptBackup(args []string) error {
 		return err
 	}
 	return out.Flush()
+}
+
+// lockCaddy takes Caddy's admin API off its TCP port, where every program on
+// this server could use it (see edge.Lockdown).
+func lockCaddy(ctx context.Context, cfg *config.Config, log *slog.Logger) {
+	if cfg.Edge == nil {
+		return
+	}
+	l := &edge.Lockdown{Exec: func(ctx context.Context, name string, args ...string) (string, int, error) {
+		cmd := exec.CommandContext(ctx, name, args...)
+		out, err := cmd.CombinedOutput()
+		return string(out), cmd.ProcessState.ExitCode(), err
+	}}
+	if !l.Managed() {
+		if _, socket := edge.ParseAdmin(cfg.Edge.CaddyAdminURL); socket == "" && cfg.NativeEnabled() {
+			log.Warn("Caddy's admin API is on a port that apps on this server can reach; move it to a unix socket (see the agent's README)")
+		}
+		return
+	}
+	moved, err := l.Run(ctx)
+	if err != nil {
+		log.Error("could not move Caddy's admin API to a socket; apps on this server can reach it", "err", err)
+	} else if moved {
+		log.Info("Caddy's admin API moved to a socket only root can open")
+	}
 }

@@ -341,6 +341,12 @@ func (c *Collector) Listen(ctx context.Context, addr string, log *slog.Logger) e
 		}
 		go func() {
 			defer conn.Close()
+			// Projects share the loopback: one could invent visits, or get
+			// visitors of another site blocked by its rate limit.
+			if name, ok := sender(conn); !ok || strings.HasPrefix(name, "ra-") {
+				log.Warn("refused an access log connection", "user", name)
+				return
+			}
 			go func() { <-ctx.Done(); conn.Close() }()
 			sc := bufio.NewScanner(conn)
 			sc.Buffer(make([]byte, 0, 4096), maxLine)

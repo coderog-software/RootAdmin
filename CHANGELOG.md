@@ -3,12 +3,20 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
-## 0.1.0-beta.5
+## 0.1.0-beta.6
+
+### Security
+
+- Important if you host projects of people you do not fully trust: update every server. Files a repository links to outside itself are no longer published, builds no longer write through such links, and apps can no longer reach the web server's admin interface or invent visits. The web server restarts once while its agent makes that change.
+- On Debian 13 and Ubuntu 26.04, a native project can no longer listen on another project's port or the panel's. Deploy native projects once more to apply this. Debian 12 and Ubuntu 22.04 and 24.04 do not support the rule yet: there, a project could still take such a port while its owner restarts.
+- Two-factor codes are limited to 10 tries per account in 15 minutes, from however many addresses they come.
+- A damaged cPanel backup could freeze the panel. It is now refused.
 
 ### New
 
 - Add a server with one command: the Servers page now shows a line that installs the agent, connects it and sets the server up to host sites. Add `--agent-only` to only watch a server.
 - Releases are signed with a key that is kept outside GitHub. The installer, updates and agents refuse files without that signature.
+- RootAdmin installs on Ubuntu 26.04.
 
 ### Fixed
 

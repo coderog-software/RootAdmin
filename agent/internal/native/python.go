@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
 )
 
@@ -41,7 +42,7 @@ var (
 
 func pythonPlan(dir string, has func(string) bool) (*Plan, error) {
 	p := &Plan{Framework: "python", Kind: KindPython}
-	reqs := readLower(filepath.Join(dir, "requirements.txt")) + readLower(filepath.Join(dir, "pyproject.toml"))
+	reqs := readLower(dir, "requirements.txt") + readLower(dir, "pyproject.toml")
 	hasDep := func(name string) bool {
 		return regexp.MustCompile(`(?m)(^|["'\s])` + regexp.QuoteMeta(name) + `\b`).MatchString(reqs)
 	}
@@ -75,7 +76,7 @@ func pythonPlan(dir string, has func(string) bool) (*Plan, error) {
 		return p, nil
 	}
 	for _, f := range []string{"main.py", "app.py", "application.py", "wsgi.py", "asgi.py", "server.py"} {
-		src, err := os.ReadFile(filepath.Join(dir, f))
+		src, err := build.ReadIn(dir, f)
 		if err != nil {
 			continue
 		}
@@ -101,8 +102,8 @@ func pythonPlan(dir string, has func(string) bool) (*Plan, error) {
 		"or an app = FastAPI() / Flask() in main.py or app.py")
 }
 
-func readLower(path string) string {
-	b, err := os.ReadFile(path)
+func readLower(dir, name string) string {
+	b, err := build.ReadIn(dir, name)
 	if err != nil {
 		return ""
 	}
@@ -112,7 +113,7 @@ func readLower(path string) string {
 // procfileWeb reads a Procfile's web: command as plain words. $PORT
 // becomes the copy's port; shell syntax is refused (there is no shell).
 func procfileWeb(dir string) ([]string, bool, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, "Procfile"))
+	raw, err := build.ReadIn(dir, "Procfile")
 	if err != nil {
 		return nil, false, nil
 	}

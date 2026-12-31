@@ -15,6 +15,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -151,13 +152,21 @@ type Caddy struct {
 // AccessLogger is the Caddy logger name used for RootAdmin's access logs.
 const AccessLogger = "rootadmin_access"
 
-// NewCaddy returns a client that never uses a proxy and times out.
+// NewCaddy returns a client that never uses a proxy and times out. Where the
+// admin API was moved to AdminSocket (Lockdown), an agent.json from before
+// still names the old port; the socket is used instead.
 func NewCaddy(adminURL string) *Caddy {
+	base, socket := ParseAdmin(adminURL)
+	if base == "http://127.0.0.1:2019" {
+		if st, err := os.Stat(AdminSocket); err == nil && st.Mode()&os.ModeSocket != 0 {
+			base, socket = "http://localhost", AdminSocket
+		}
+	}
 	return &Caddy{
-		AdminURL: strings.TrimRight(adminURL, "/"),
+		AdminURL: base,
 		Client: &http.Client{
 			Timeout:   30 * time.Second,
-			Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
+			Transport: socketTransport(socket),
 		},
 	}
 }
@@ -452,7 +461,7 @@ func issuerName(c *x509.Certificate) string {
 }
 
 // fileServer serves a native static site. Hidden files are never served,
-// and Caddy does not follow links out of the root.
+// and the published copy has no links out of the root (Caddy would follow them).
 func fileServer(root string) map[string]any {
 	return map[string]any{
 		"handler": "subroute",

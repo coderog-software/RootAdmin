@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/coderog-software/rootadmin/agent/internal/build"
 )
 
 // Kinds of native plan.
@@ -65,7 +67,7 @@ func Detect(dir string) (*Plan, error) {
 			return p, err
 		}
 	}
-	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+	if raw, err := build.ReadIn(dir, "package.json"); err == nil {
 		return nodePlan(dir, raw)
 	}
 	if has("index.html") {
@@ -124,7 +126,7 @@ func phpPlan(dir string, has func(string) bool) *Plan {
 	if p.Laravel {
 		p.Framework = "laravel"
 	}
-	if raw, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
+	if raw, err := build.ReadIn(dir, "package.json"); err == nil {
 		var pk pkgJSON
 		if json.Unmarshal(raw, &pk) == nil {
 			if _, ok := pk.Scripts["build"]; ok {

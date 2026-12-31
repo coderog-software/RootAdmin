@@ -40,4 +40,4 @@ both and reach every installed server.
   are also covered by `SHA256SUMS`. The image is not signed with this key.
 - The first key was replaced on the day it was made, before it signed anything: its encrypted
   file had been pasted into a chat. 0.1.0-beta.4 was built for that key and never published, so
-  0.1.0-beta.5 is the first signed release.
+  0.1.0-beta.6 is the first signed release.

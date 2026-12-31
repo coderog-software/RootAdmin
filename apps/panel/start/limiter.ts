@@ -4,6 +4,7 @@
 |--------------------------------------------------------------------------
 */
 import limiter from '@adonisjs/limiter/services/main'
+import { PENDING_KEY } from '#services/sign_in'
 
 /**
  * Brute-force protection for sign-in and first-run setup:
@@ -16,6 +17,17 @@ export const authThrottle = limiter.define('auth', (ctx) => {
     .every('1 minute')
     .blockFor('15 mins')
     .usingKey(`auth:${ctx.request.ip()}:${email}`)
+})
+
+/**
+ * Second-factor codes per account, on top of authThrottle: someone who has the
+ * password must not get more guesses by coming from many addresses.
+ */
+export const mfaThrottle = limiter.define('mfa', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('15 mins')
+    .usingKey(`mfa:${ctx.session.get(PENDING_KEY)?.id ?? `ip:${ctx.request.ip()}`}`)
 })
 
 /**

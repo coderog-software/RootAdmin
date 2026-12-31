@@ -4,7 +4,7 @@
 #   curl -fsSL https://github.com/coderog-software/RootAdmin/releases/latest/download/install.sh \
 #     | sudo sh -s -- --domain panel.example.com
 #
-# Sets up, natively, on one Debian 12/13 or Ubuntu 22.04/24.04 server:
+# Sets up, natively, on one Debian 12/13 or Ubuntu 22.04/24.04/26.04 server:
 #   - the panel as a sandboxed systemd service (own user, bundled Node 24) on 127.0.0.1:3333
 #   - Caddy (pinned, checksum-checked) serving the panel's domain with automatic HTTPS
 #   - the agent, enrolled to that panel over loopback
@@ -120,8 +120,8 @@ OS=$(. /etc/os-release && printf '%s:%s' "${ID:-}" "${VERSION_ID:-}")
 # shellcheck disable=SC1091
 OS_NAME=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-unknown}")
 case "$OS" in
-  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04) ;;
-  *) die "supported systems: Debian 12/13 and Ubuntu 22.04/24.04 (found $OS_NAME)" ;;
+  debian:12|debian:13|ubuntu:22.04|ubuntu:24.04|ubuntu:26.04) ;;
+  *) die "supported systems: Debian 12/13 and Ubuntu 22.04/24.04/26.04 (found $OS_NAME)" ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
@@ -218,7 +218,7 @@ signed() {
 }
 curl -fsSL -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS" || die "could not download release $VERSION"
 curl -fsSL -o "$TMP/SHA256SUMS.sig" "$BASE/SHA256SUMS.sig" \
-  || die "release $VERSION has no signature. Releases before 0.1.0-beta.5 were not signed: to install one, use its own install.sh."
+  || die "release $VERSION has no signature. Releases before 0.1.0-beta.6 were not signed: to install one, use its own install.sh."
 signed || die "release $VERSION is not signed with a RootAdmin release key. Do not use these files. Nothing was installed."
 FILES="$AGENT_FILE $PANEL_FILE rootadmin-update"
 [ -z "$JOIN" ] || FILES=$AGENT_FILE
@@ -338,7 +338,7 @@ caddy_config() {
   fi
   cat > "$ETC/caddy-initial.json" <<EOF
 {
-  "admin": {"listen": "127.0.0.1:2019"},
+  "admin": {"listen": "unix//run/rootadmin-caddy/admin.sock|0600"},
   "apps": {
     $HTTP_JSON$TLS_JSON
   }
@@ -373,6 +373,9 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 ReadWritePaths=/var/lib/rootadmin/caddy
+# Its admin API has no password: a socket here, not a port every app can reach.
+RuntimeDirectory=rootadmin-caddy
+RuntimeDirectoryMode=0700
 LimitNOFILE=1048576
 Restart=always
 RestartSec=3
@@ -463,7 +466,9 @@ fi
 caddy_up() {
   systemctl is-active --quiet rootadmin-caddy || return 1
   if [ -n "$JOIN" ]; then
-    curl -fs -m 5 -o /dev/null http://127.0.0.1:2019/config/
+    # An earlier install answers on a port until its agent moves it.
+    curl -fs -m 5 -o /dev/null --unix-socket /run/rootadmin-caddy/admin.sock http://localhost/config/ ||
+      curl -fs -m 5 -o /dev/null http://127.0.0.1:2019/config/
   else
     ! command -v ss >/dev/null 2>&1 || [ -n "$(listeners 443)" ]
   fi
@@ -507,7 +512,7 @@ EOF
   "control_plane_url": "$1",
   "data_dir": "$DATA/agent",
   "edge": {
-    "caddy_admin_url": "http://127.0.0.1:2019",
+    "caddy_admin_url": "unix:///run/rootadmin-caddy/admin.sock",
     "local_routes": [$2]
   },
   "builds": {"enabled": $BUILDS},

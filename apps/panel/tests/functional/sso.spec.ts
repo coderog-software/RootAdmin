@@ -333,4 +333,30 @@ test.group('Single sign-on', (group) => {
     })
     assert.equal(sso.location, '/login/verify')
   })
+
+  test('codes for one account are limited, whatever address they come from', async ({ assert }) => {
+    const member = await user('member', 'mo@example.com')
+    member.mfaEnabledAt = DateTime.now()
+    await member.save()
+    const go = browser()
+    await go('/login')
+    const post = (path: string, body: object, ip: string) =>
+      go(path, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-Forwarded-For': ip,
+        },
+        body: JSON.stringify(body),
+      })
+    await post('/login', { email: 'mo@example.com', password: PASSWORD }, '198.51.100.1')
+    const statuses: number[] = []
+    for (let i = 1; i <= 11; i++) {
+      const res = await post('/login/verify', { code: '000000' }, `203.0.113.${i}`)
+      statuses.push(res.status)
+    }
+    assert.notInclude(statuses.slice(0, 10), 429)
+    assert.equal(statuses[10], 429)
+  })
 })

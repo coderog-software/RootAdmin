@@ -14,7 +14,7 @@ A single static Go binary (about 6 MB) that runs on each managed server.
 ## Install and enroll
 
 In the panel, open **Servers**, add a server and run the command it shows on the server (Debian
-12/13, Ubuntu 22.04/24.04). It installs the agent as a service and connects it: see
+12/13, Ubuntu 22.04/24.04/26.04). It installs the agent as a service and connects it: see
 [Add another server](../docs/install.md#add-another-server).
 
 On other Linux systems, download `rootadmin-agent_<version>_linux_<arch>` from the release, check
@@ -81,10 +81,13 @@ To let the panel route domains to apps on this server with automatic HTTPS, inst
 (`systemctl enable --now caddy-api`, which uses `caddy run --resume`) and add:
 
 ```json
-"edge": { "caddy_admin_url": "http://127.0.0.1:2019" }
+"edge": { "caddy_admin_url": "unix:///run/caddy/admin.sock" }
 ```
 
-The admin URL must be on loopback. The agent manages one Caddy server named `rootadmin`
+with `"admin": {"listen": "unix//run/caddy/admin.sock|0600"}` in Caddy's configuration. The admin
+API has no password: on a port (`http://127.0.0.1:2019` also works) every program on the server,
+native apps included, can change every site. On servers set up by `install.sh` the agent moves it
+to a socket by itself. The agent manages one Caddy server named `rootadmin`
 on `:443` and leaves everything else in the Caddy config alone. Upstreams may only be
 on this machine or a private network. `tls_addr` (default `127.0.0.1:443`) is where the
 agent checks the certificate Caddy serves.
@@ -171,7 +174,7 @@ is ignored.
 
 ```json
 "edge": {
-  "caddy_admin_url": "http://127.0.0.1:2019",
+  "caddy_admin_url": "unix:///run/rootadmin-caddy/admin.sock",
   "local_routes": [{"host": "panel.example.com", "upstream": "127.0.0.1:3333"}]
 }
 ```
