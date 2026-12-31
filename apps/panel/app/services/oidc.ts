@@ -74,7 +74,7 @@ export function publicSsoConfig(c: SsoConfig) {
   return { ...rest, hasSecret: !!clientSecret }
 }
 
-/** The callback URL to register at the provider. */
+/** The callback URL to register at the provider. Answered by landing_middleware. */
 export const redirectUri = () => new URL('/login/sso/callback', env.get('APP_URL')).toString()
 
 // ---------------------------------------------------------------- transport
