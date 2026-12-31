@@ -7,7 +7,17 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 ### New
 
-- Email hosting (beta), off by default: turn it on for a server on the new Email page, then add domains, mailboxes and aliases. The page lists the DNS records to add and checks them, along with reverse DNS and whether the server can send. Mailboxes work in any mail app over IMAP, POP3 and SMTP. Webmail and mail backups are not in yet.
+- Email hosting (beta), off by default: turn it on for a server on the new Email page, then add domains, mailboxes and aliases. The page lists the DNS records to add and checks them, along with reverse DNS and whether the server can send. Mailboxes work in any mail app over IMAP, POP3 and SMTP. Mail is not in RootAdmin's backups yet.
+- Webmail, off until you turn it on: a website on the mail server's name where people read mail, make rules and set an away message.
+- A mailbox that suddenly sends a lot, or whose mail is refused a lot, is paused and signed out, because that is how a stolen password shows. Set the limits per mail server, and an alert for it under Monitoring.
+- See outgoing mail that is waiting and why, try it again or delete it. Allow or block senders, forward mailboxes, and send through a service such as Amazon SES when your provider closes port 25.
+- Give a project its own mailbox to send with: the login goes into its environment variables.
+
+## Unreleased
+
+### Security
+
+- On every supported system, a native project can no longer listen on another project's port or the panel's. In 0.1.0-beta.6 this only worked on Debian 13 and Ubuntu 26.04. Deploy native projects once more to apply it.
 
 ## 0.1.0-beta.6
 

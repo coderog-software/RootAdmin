@@ -102,7 +102,8 @@ Uptime checks and alerts are operations with the `monitoring:write` scope:
 (both admin only), `alert.channel.test`, `alert.rule.set` and `alert.rule.remove`.
 Channel kinds: `slack`, `discord`, `webhook` and `email` (the `url` input is then one
 email address; the panel needs `SMTP_HOST` and `SMTP_FROM`). Rule events: `server.offline`, `server.cpu`, `server.memory`, `server.disk` (with a
-`threshold` percent), `uptime.down`, `deploy.failed` and `cron.failed`.
+`threshold` percent), `uptime.down`, `deploy.failed`, `cron.failed` and
+`mail.paused`.
 
 Generic webhook channels receive JSON
 `{"event", "subject", "state": "firing" | "resolved" | "test", "message", "at"}` with the
@@ -264,9 +265,26 @@ risk) needs its mailboxes deleted first.
 password}`, high risk). A password is turned into a hash when the request comes in and is
 never stored. `mail.mailbox.delete` (`{address}`, high risk) keeps the mail for 14 days;
 `mail.mailbox.restore` and `mail.mailbox.purge` take the `mailboxId` it returns.
-`mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
+`mail.mailbox.forward` (`{address, to?, keep?}`, high risk) passes new mail that is not spam
+on to up to 10 addresses. `mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
 (`{domain?}`) returns servers and domains, and with `domain` its records, mailboxes and
 aliases.
+
+`mail.server.set` (`{serverId, webmail?, mailboxHour?, domainHour?, pause?}`) turns webmail
+on and sets the sending limits. A mailbox that reaches `mailboxHour` receivers in an hour, or
+has at least 20 refused and a quarter of all, is paused: `mail.mailbox.set` with
+`enabled: true` turns it on again. The alert rule event is `mail.paused`.
+`mail.senders.set` (`{serverId, allow?, block?}`) replaces the lists of trusted and refused
+senders. `mail.relay.set` (`{serverId, host?, port?, username?, password?}`, high risk) sends
+all outgoing mail through an SMTP service; without `host` it goes direct again.
+
+`mail.queue` (`{serverId}`) lists waiting mail and the latest refusals, without subjects or
+text. `mail.queue.set` (`{serverId, action: "retry" | "delete", message?, sender?}`) takes one
+message, or all of a sender.
+
+`mail.project.connect` (`{projectId, environment, address}`, high risk) makes a mailbox for a
+project and puts its login in `SMTP_*` variables (and `MAIL_*` for Laravel).
+`mail.project.disconnect` (`{projectId}`) removes them and turns the mailbox off.
 
 ## Hosting customers (M17)
 

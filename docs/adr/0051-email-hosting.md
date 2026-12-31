@@ -39,8 +39,8 @@ customers who must not see each other.
 
 ## Consequences
 
-- Mail is not in RootAdmin's backups yet, and there is no webmail, no forwarding to other
-  servers and no access for hosting customers. These are the next phases.
+- Mail is not in RootAdmin's backups yet, and hosting customers have no access. These are the
+  next phases. ADR 0052 adds webmail, limits and forwarding.
 - Every update of the engine is a change to the pinned version and checksums in the agent.
   The agent goes back to the old binary when the new one does not start; there is no copy of
   the data from before.

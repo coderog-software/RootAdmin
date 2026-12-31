@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -32,6 +33,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
 	"github.com/coderog-software/rootadmin/agent/internal/mail"
 	"github.com/coderog-software/rootadmin/agent/internal/mtls"
+	"github.com/coderog-software/rootadmin/agent/internal/portguard"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
 	"github.com/coderog-software/rootadmin/agent/internal/update"
@@ -59,6 +61,8 @@ func main() {
 		err = decryptBackup(args)
 	case "check":
 		err = check(args)
+	case "port-guard": // units of native projects run it, see internal/portguard
+		err = portGuard(args)
 	case "version", "--version", "-version":
 		fmt.Println("rootadmin-agent", version)
 	default:
@@ -68,6 +72,17 @@ func main() {
 		log.Error(err.Error())
 		os.Exit(1)
 	}
+}
+
+func portGuard(args []string) error {
+	if len(args) != 1 {
+		return errors.New("use: port-guard <the project's own port, or 0>")
+	}
+	port, err := strconv.Atoi(args[0])
+	if err != nil {
+		return fmt.Errorf("invalid port %q", args[0])
+	}
+	return portguard.Attach(port)
 }
 
 func run(log *slog.Logger, args []string) error {

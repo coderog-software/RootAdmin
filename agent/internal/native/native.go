@@ -33,6 +33,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/build"
 	"github.com/coderog-software/rootadmin/agent/internal/container"
 	"github.com/coderog-software/rootadmin/agent/internal/inventory"
+	"github.com/coderog-software/rootadmin/agent/internal/portguard"
 )
 
 // Exec runs a program and returns its combined output. Replaceable in tests.
@@ -256,9 +257,7 @@ func (m *Manager) sandboxed(ctx context.Context, user, release, home, nodeDir, s
 		"-E", "npm_config_update_notifier=false",
 		"-E", "CI=1",
 	}
-	for _, h := range reservedPorts {
-		args = append(args, "-p", h)
-	}
+	args = append(args, "-p", portguard.ExecStartPre(0))
 	if slice != "" {
 		args = append(args, "--slice="+slice)
 	}
@@ -625,6 +624,11 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 	w("Group=" + rec.User)
 	w("WorkingDirectory=" + rec.Release)
 	w("EnvironmentFile=" + envFile)
+	own := a.Port
+	if a.Worker {
+		own = 0
+	}
+	w(portguard.ExecStartPre(own))
 	w("ExecStart=" + execLine(start))
 	if a.Worker {
 		// Queue workers exit on purpose (max jobs, max time) and restart.
@@ -644,12 +648,6 @@ func (m *Manager) unit(a container.RunArgs, rec *Record, svc service, envFile st
 		w("Slice=" + a.Slice)
 	}
 	for _, h := range hardening {
-		w(h)
-	}
-	if !a.Worker {
-		w("SocketBindAllow=tcp:" + strconv.Itoa(a.Port))
-	}
-	for _, h := range reservedPorts {
 		w(h)
 	}
 	w("ReadWritePaths=" + strings.Join(svc.writable, " "))

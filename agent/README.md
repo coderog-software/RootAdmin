@@ -244,8 +244,17 @@ unmodified release checked against a sha256 in the agent, as the service `rootad
 - The certificate comes from Caddy's storage (`caddy_dir`, default
   `/var/lib/rootadmin/caddy/caddy`) and is checked every 10 minutes.
 
-A test drives the real engine. It needs root and free mail ports:
-`ROOTADMIN_TEST_STALWART=/path/to/stalwart-x86_64-unknown-linux-gnu.tar.gz go test ./internal/mail`
+- Webmail is Bulwark Lite, an unmodified release of static files checked against a sha256 and
+  served by Caddy on the mail server's name. `webmail_base` names another place to download
+  it from. Caddy only passes on what webmail needs, and the engine's admin login works from
+  this machine only.
+- The engine reports each sign-in and delivery to 127.0.0.1:2023 in signed messages. The
+  agent counts them per mailbox, turns a mailbox off when it sends too much or is refused too
+  often, signs it out, and tells the panel. It works while the panel is away.
+- `mail.queue` and `mail.queue.set` show and change waiting mail: senders and receivers only.
+
+Two tests drive the real engine. They need root and free mail ports:
+`ROOTADMIN_TEST_STALWART=/path/to/stalwart-x86_64-unknown-linux-gnu.tar.gz ROOTADMIN_TEST_WEBMAIL=/path/to/bulwark-lite-1.26.1.zip go test ./internal/mail`
 
 ### Compose projects (Docker)
 

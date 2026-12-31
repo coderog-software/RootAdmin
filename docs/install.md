@@ -56,6 +56,7 @@ Files:
 | `/var/lib/rootadmin/sites` | Native projects: releases, static files, app data |
 | `/var/lib/rootadmin/mail` | All mail and the mail server's settings, once email is on |
 | `/opt/rootadmin/mail` | The mail server program (Stalwart), once email is on |
+| `/opt/rootadmin/webmail` | The webmail site (Bulwark Lite), once webmail is on |
 | `/opt/rootadmin/runtimes` | Language runtimes for native projects (Node.js) |
 | `/etc/rootadmin/php` | PHP-FPM settings of native PHP projects (no secrets) |
 | `/var/lib/rootadmin/backups` | Database copies taken by `rootadmin-update` |
@@ -78,6 +79,12 @@ user. Before you start:
 - Outgoing port 25 open. Many hosting providers block it until you ask.
 - A name for the mail server, such as `mail.example.com`, with an A record to the server, and
   reverse DNS (PTR) from its address back to that name, set at the hosting provider.
+
+Click the mail server's name on the Email page for webmail, sending limits, trusted and
+refused senders, waiting mail, and sending through an SMTP service, for providers that keep
+port 25 closed. Webmail needs ports 80 and 443 for the mail server's name. Add an alert for
+**paused mailboxes** under Monitoring: a mailbox that suddenly sends a lot is turned off,
+because its password was probably stolen.
 
 RootAdmin backups do not include mail yet: use your provider's snapshots, or copy
 `/var/lib/rootadmin/mail` while `rootadmin-mail` is stopped. Servers set up before this

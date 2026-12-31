@@ -236,7 +236,7 @@ func TestViteBuildRunsSandboxed(t *testing.T) {
 	if len(runs) != 2 || !strings.HasSuffix(runs[0], "-- npm ci --no-audit --no-fund") || !strings.HasSuffix(runs[1], "-- npm run build") {
 		t.Fatalf("sandboxed runs: %v", runs)
 	}
-	for _, want := range []string{"--uid=ra-app", "ProtectSystem=strict", "ProtectHome=yes", "NoNewPrivileges=yes", "MemoryMax="} {
+	for _, want := range []string{"--uid=ra-app", "ProtectSystem=strict", "ProtectHome=yes", "NoNewPrivileges=yes", "MemoryMax=", "ExecStartPre=-+/usr/local/bin/rootadmin-agent port-guard 0"} {
 		if !strings.Contains(runs[0], want) {
 			t.Errorf("build sandbox lacks %s: %s", want, runs[0])
 		}
@@ -268,7 +268,7 @@ func TestNodeServiceUnit(t *testing.T) {
 	}
 	for _, want := range []string{
 		"User=ra-api", "WorkingDirectory=" + rec.Release, "MemoryMax=256M", "CPUQuota=50%",
-		"ProtectSystem=strict", "NoNewPrivileges=yes", "CapabilityBoundingSet=\n",
+		"ProtectSystem=strict", "NoNewPrivileges=yes", "port-guard 2", "CapabilityBoundingSet=\n",
 		"ExecStart=\"" + filepath.Join(m.NodeDir(), "bin", "npm") + "\" \"start\"",
 	} {
 		if !strings.Contains(string(unit), want) {
