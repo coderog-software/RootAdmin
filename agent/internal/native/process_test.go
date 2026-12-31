@@ -47,7 +47,7 @@ func TestWorkerRunsAsService(t *testing.T) {
 	unit, _ := os.ReadFile(filepath.Join(m.UnitDir, "ra-api-prod-3-w-queue.service"))
 	for _, want := range []string{
 		`ExecStart="` + filepath.Join(m.NodeDir(), "bin", "npm") + `" "run" "queue"`,
-		"Restart=always", "User=ra-api", "Slice=ra-tenant-0123456789abcdef.slice", "MemoryMax=128M", "ProtectSystem=strict",
+		"Restart=always", "port-guard 0\n", "User=ra-api", "Slice=ra-tenant-0123456789abcdef.slice", "MemoryMax=128M", "ProtectSystem=strict",
 	} {
 		if !strings.Contains(string(unit), want) {
 			t.Errorf("unit lacks %q:\n%s", want, unit)
@@ -127,7 +127,7 @@ func TestRunOnceIsSandboxed(t *testing.T) {
 	}
 	call := f.calls[len(f.calls)-1]
 	for _, want := range []string{"--unit=" + a.Name, "--uid=ra-api", "--wait", "-p ProtectSystem=strict",
-		"-p RuntimeMaxSec=30", "--slice=ra-tenant-0123456789abcdef.slice", "-p MemoryMax=64M", "-- " + filepath.Join(m.NodeDir(), "bin", "node") + " cron.js"} {
+		"-p RuntimeMaxSec=30", "port-guard 0", "--slice=ra-tenant-0123456789abcdef.slice", "-p MemoryMax=64M", "-- " + filepath.Join(m.NodeDir(), "bin", "node") + " cron.js"} {
 		if !strings.Contains(call, want) {
 			t.Errorf("call lacks %q: %s", want, call)
 		}

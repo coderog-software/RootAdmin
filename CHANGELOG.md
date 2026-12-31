@@ -3,6 +3,12 @@
 What people who run RootAdmin notice, newest first. A release takes the section named
 after its version as its notes, and panels show them under **Settings, Updates**.
 
+## Unreleased
+
+### Security
+
+- On every supported system, a native project can no longer listen on another project's port or the panel's. In 0.1.0-beta.6 this only worked on Debian 13 and Ubuntu 26.04. Deploy native projects once more to apply it.
+
 ## 0.1.0-beta.6
 
 ### Security
