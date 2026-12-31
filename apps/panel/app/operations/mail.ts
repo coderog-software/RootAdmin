@@ -23,6 +23,8 @@ import {
   serverOf,
   splitAddress,
 } from '#services/mail'
+import { wantRecords } from '#services/dns'
+import { dnsRecords } from '#services/mail_dns'
 import { installArgs } from '#services/mail_settings'
 import { hashMailPassword } from '#services/mail_password'
 import { runOnServer } from '#services/server_jobs'
@@ -149,6 +151,8 @@ defineOperation({
     mail.merge({ serverId: server.id, hostname: input.hostname, status: 'installing' })
     if (input.address !== undefined) mail.address = input.address || null
     await mail.save()
+    // First, so Caddy can get the certificate.
+    await wantRecords(mail.hostname)
     try {
       await runOnServer(server.id, 'mail.install', installArgs(mail), ctx.operationId, 16 * 60_000)
     } catch (error) {
@@ -207,7 +211,7 @@ defineOperation({
   name: 'mail.domain.add',
   title: 'Add a mail domain',
   description:
-    'Adds a domain for mailboxes to a server that has email. It answers with the DNS records to add. The domain starts working when its MX record points at the server.',
+    'Adds a domain for mailboxes to a server that has email. It answers with the DNS records to add; a connected DNS provider gets them by itself. The domain starts working when its MX record points at the server.',
   risk: 'medium',
   input: vine.create({ serverId: vine.string().uuid(), domain: host() }),
   fields: [serverField, domainField],
@@ -226,8 +230,12 @@ defineOperation({
     const domain =
       existing ??
       (await MailDomain.create({ mailServerId: mail.id, name: input.domain, status: 'pending' }))
-    await checkDomain(domain, ctx.operationId)
-    return presentDomain(domain, mail)
+    const { checks } = await checkDomain(domain, ctx.operationId)
+    const complete = dnsRecords(domain.name, mail.hostname, domain.dkim).every(
+      (r) => checks[r.key].state === 'ok'
+    )
+    const records = complete ? null : await wantRecords(domain.name)
+    return { ...(await presentDomain(domain, mail)), note: records }
   },
 })
 

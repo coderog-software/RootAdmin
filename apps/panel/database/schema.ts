@@ -370,6 +370,33 @@ export class BuildSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class ConnectionSchema extends BaseModel {
+  static $columns = ['auth', 'auto', 'checkedAt', 'createdAt', 'credential', 'id', 'lastError', 'name', 'provider', 'updatedAt', 'zones'] as const
+  $columns = ConnectionSchema.$columns
+  @column()
+  declare auth: string
+  @column()
+  declare auto: boolean
+  @column.dateTime()
+  declare checkedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare credential: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare name: string
+  @column()
+  declare provider: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare zones: string
+}
+
 export class CopilotConversationSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'title', 'updatedAt', 'userId'] as const
   $columns = CopilotConversationSchema.$columns
@@ -714,7 +741,7 @@ export class MailAliasSchema extends BaseModel {
 }
 
 export class MailDomainSchema extends BaseModel {
-  static $columns = ['catchAllId', 'checks', 'createdAt', 'dkim', 'id', 'lastError', 'mailServerId', 'name', 'status', 'updatedAt'] as const
+  static $columns = ['catchAllId', 'checks', 'createdAt', 'dkim', 'dnsAddedAt', 'id', 'lastError', 'mailServerId', 'name', 'status', 'updatedAt'] as const
   $columns = MailDomainSchema.$columns
   @column()
   declare catchAllId: string | null
@@ -724,6 +751,8 @@ export class MailDomainSchema extends BaseModel {
   declare createdAt: DateTime
   @column()
   declare dkim: string | null
+  @column.dateTime()
+  declare dnsAddedAt: DateTime | null
   @column({ isPrimary: true })
   declare id: string
   @column()

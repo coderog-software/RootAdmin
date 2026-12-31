@@ -276,6 +276,8 @@ router
         router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
         router.get('/plugins', [controllers.Plugins, 'index']).as('plugins.index')
         router.get('/security', [controllers.Security, 'index']).as('security.index')
+        // DNS providers; changes run as connection.* operations.
+        router.get('/connections', [controllers.Connections, 'index']).as('connections.index')
         // Email (M21); changes run as mail.* operations.
         router.get('/email', [controllers.Mail, 'index']).as('email.index')
         router

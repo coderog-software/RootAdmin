@@ -8,6 +8,7 @@ after its version as its notes, and panels show them under **Settings, Updates**
 ### New
 
 - Email hosting (beta), off by default: turn it on for a server on the new Email page, then add domains, mailboxes and aliases. The page lists the DNS records to add and checks them, along with reverse DNS and whether the server can send. Mailboxes work in any mail app over IMAP, POP3 and SMTP. Mail is not in RootAdmin's backups yet.
+- Connect your DNS provider (Cloudflare, Amazon Route 53, DigitalOcean, Hetzner or Porkbun) on the new Connections page, and RootAdmin adds the records that sites and email need. A record that exists is only changed when you ask for it.
 - Webmail, off until you turn it on: a website on the mail server's name where people read mail, make rules and set an away message.
 - A mailbox that suddenly sends a lot, or whose mail is refused a lot, is paused and signed out, because that is how a stolen password shows. Set the limits per mail server, and an alert for it under Monitoring.
 - See outgoing mail that is waiting and why, try it again or delete it. Allow or block senders, forward mailboxes, and send through a service such as Amazon SES when your provider closes port 25.

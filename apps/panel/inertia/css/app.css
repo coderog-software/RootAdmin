@@ -629,3 +629,9 @@
 .ra-dns-value {
   display: block;
 }
+
+.ra-dns-zones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

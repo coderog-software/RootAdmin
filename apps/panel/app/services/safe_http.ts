@@ -94,7 +94,7 @@ export type SafeResponse = {
 export function safeRequest(
   target: string,
   opts: {
-    method?: 'GET' | 'POST' | 'DELETE'
+    method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     headers?: Record<string, string>
     body?: string
     timeoutMs?: number

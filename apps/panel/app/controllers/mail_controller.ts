@@ -3,6 +3,7 @@ import MailServer from '#models/mail_server'
 import Project from '#models/project'
 import Mailbox from '#models/mailbox'
 import Server from '#models/server'
+import { helperFor } from '#services/dns'
 import { type Queue, parseChecks, presentDomain, presentServer } from '#services/mail'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -26,8 +27,14 @@ export default class MailController {
     const hosts = new Map(mailServers.map((m) => [m.id, m]))
     const counts = new Map(boxes.map((b) => [b.mailDomainId, Number(b.$extras.total)]))
     const taken = new Set(mailServers.filter((m) => m.status !== 'off').map((m) => m.serverId))
+    const helpers = new Map<string, string | null>()
+    for (const m of mailServers) {
+      const helper = await helperFor(m.hostname)
+      helpers.set(m.id, helper.provider)
+    }
     return ctx.inertia.render('email/index', {
       mailServers: mailServers.map((m) => ({
+        dns: helpers.get(m.id) ?? null,
         ...presentServer(m, names.get(m.serverId) ?? 'Unknown'),
         latest: latest.get(m.serverId) as string | null,
       })),
@@ -64,6 +71,7 @@ export default class MailController {
       projects: projects.map((p) => ({ id: p.id, name: p.name })),
       domain: await presentDomain(domain, mail),
       serverOff: mail.status === 'off',
+      dns: await helperFor(domain.name),
     })
   }
 }

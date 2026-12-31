@@ -17,6 +17,8 @@ type MailServer = {
   lastError: string | null
   checks: ServerChecks | null
   latest: string | null
+  /** The connected DNS provider that has its name. */
+  dns: string | null
   settings: MailSettings
 }
 const props = defineProps<{
@@ -52,6 +54,12 @@ const stopping = ref<string | null>(null)
 function stop(m: MailServer) {
   if (stopping.value !== m.id) stopping.value = m.id
   else op('mail.server.stop', { serverId: m.serverId })
+}
+
+const fixing = ref<string | null>(null)
+function fixName(m: MailServer) {
+  if (fixing.value !== m.id) fixing.value = m.id
+  else op('dns.records.replace', { domain: m.hostname, record: 'a' })
 }
 
 const setup = reactive({ serverId: allowed.value[0]?.id ?? '', hostname: '', address: '' })
@@ -173,7 +181,27 @@ const add = reactive({ serverId: running.value[0]?.serverId ?? '', domain: '' })
                   <td>
                     <CrBadge :tone="c.tone">{{ c.text }}</CrBadge>
                   </td>
-                  <td class="cr-text-sm cr-text-secondary">{{ c.detail }}</td>
+                  <td class="cr-text-sm cr-text-secondary">
+                    {{ c.detail }}
+                    <div v-if="c.label === 'DNS name' && m.dns">
+                      <CrButton
+                        v-if="m.checks.dns.a.state === 'missing'"
+                        size="sm"
+                        @click="op('dns.records.add', { domain: m.hostname })"
+                        >Add it at {{ m.dns }}</CrButton
+                      >
+                      <CrButton
+                        v-if="m.checks.dns.a.state === 'wrong'"
+                        size="sm"
+                        @click="fixName(m)"
+                        >{{
+                          fixing === m.id
+                            ? 'Replaces what is there now: click again'
+                            : `Change it at ${m.dns}`
+                        }}</CrButton
+                      >
+                    </div>
+                  </td>
                 </tr>
               </tbody>
             </table>

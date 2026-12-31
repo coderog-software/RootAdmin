@@ -81,6 +81,12 @@ const navItems = computed(() =>
               icon: 'mail' as const,
             },
             {
+              route: 'connections.index',
+              href: '/connections',
+              label: 'Connections',
+              icon: 'link' as const,
+            },
+            {
               route: 'customers.index',
               href: '/customers',
               label: 'Customers',

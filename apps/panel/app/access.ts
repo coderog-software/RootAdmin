@@ -51,6 +51,8 @@ export const scopes = {
   'customers:write': 'Manage hosting customers and packages, suspend and unsuspend',
   'mail:read': 'View mail domains, mailboxes and their DNS records (never mail)',
   'mail:write': 'Manage mail servers, domains, mailboxes and their passwords',
+  'dns:read': 'See what DNS records are needed and what is at the DNS provider',
+  'dns:write': 'Connect DNS providers, and add or change records there',
   'tools:call': 'Call outside tools that an admin connected over MCP',
   'team:admin': 'Manage people, tokens and agents',
 } as const
@@ -60,10 +62,8 @@ export const scopeNames = Object.keys(scopes) as Scope[]
 /** Scopes a user may grant: their role caps what a token can do. */
 export function grantableScopes(role: string): Scope[] {
   if (hasRole(role, 'admin')) return scopeNames
-  // Team, hosting customers (contact details, suspension) and email stay with admins.
-  const general = scopeNames.filter(
-    (s) => s !== 'team:admin' && !s.startsWith('customers:') && !s.startsWith('mail:')
-  )
+  // Team, hosting customers (contact details, suspension), email and DNS stay with admins.
+  const general = scopeNames.filter((s) => s !== 'team:admin' && !/^(customers|mail|dns):/.test(s))
   if (hasRole(role, 'member')) return general
   return general.filter((s) => s.endsWith(':read'))
 }

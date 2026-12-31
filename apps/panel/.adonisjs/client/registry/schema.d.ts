@@ -1126,6 +1126,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/security_controller').default['index']>>>
     }
   }
+  'connections.index': {
+    methods: ["GET","HEAD"]
+    pattern: '/connections'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/connections_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/connections_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/connections_controller').default['index']>>>
+    }
+  }
   'email.index': {
     methods: ["GET","HEAD"]
     pattern: '/email'

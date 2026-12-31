@@ -163,6 +163,9 @@ export interface ApiDefinition {
   plugins: {
     index: typeof routes['plugins.index']
   }
+  connections: {
+    index: typeof routes['connections.index']
+  }
   email: {
     index: typeof routes['email.index']
     server: typeof routes['email.server']

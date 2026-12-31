@@ -69,6 +69,13 @@ The installer sets `SETUP_TOKEN`, so `/setup` only creates the owner when opened
 printed link. Anyone else who finds the new panel first sees a locked page. Read the link
 again with `sudo cat /etc/rootadmin/setup-link`.
 
+### DNS records
+
+RootAdmin shows the DNS records that sites and email need. Connect your DNS provider on the
+**Connections** page, and it adds them for you: Cloudflare, Amazon Route 53, DigitalOcean,
+Hetzner or Porkbun. Give it a token for only the domains it may change. A record that exists
+with another value is never changed unless you press the button for it.
+
 ### Email (beta)
 
 Email is off until an admin turns it on for a server, on the panel's **Email** page. That

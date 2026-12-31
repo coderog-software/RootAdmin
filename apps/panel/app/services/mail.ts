@@ -264,6 +264,25 @@ export async function checkDomain(domain: MailDomain, operationId: string) {
   return { checks, started }
 }
 
+/**
+ * After the panel added records: look for them, and start the domain once
+ * they are seen. Only that last step needs the server.
+ */
+export async function lookAgain(domain: MailDomain) {
+  const mail = await MailServer.findOrFail(domain.mailServerId)
+  if (mail.status === 'off') return false
+  const server = await Server.findOrFail(mail.serverId)
+  const checks = await checkDomainDns(
+    domain.name,
+    mail.hostname,
+    await publicAddress(mail, server),
+    domain.dkim
+  )
+  domain.checks = JSON.stringify(checks)
+  await domain.save()
+  return domain.status === 'pending' && checks.mx.state === 'ok'
+}
+
 export async function checkServer(mail: MailServer, operationId: string): Promise<ServerChecks> {
   const server = await Server.findOrFail(mail.serverId)
   let engine: EngineStatus | null = null
@@ -329,6 +348,7 @@ export async function presentDomain(domain: MailDomain, mail: MailServer) {
     status: domain.status,
     lastError: domain.lastError,
     checkedAt: checks?.checkedAt ?? null,
+    dnsAddedAt: iso(domain.dnsAddedAt),
     catchAll: domain.catchAllId ? (byId.get(domain.catchAllId) ?? null) : null,
     records: dnsRecords(domain.name, mail.hostname, domain.dkim).map((r) => ({
       ...r,

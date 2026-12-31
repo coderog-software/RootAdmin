@@ -41,6 +41,7 @@ const props = defineProps<{
     status: string
     lastError: string | null
     checkedAt: string | null
+    dnsAddedAt: string | null
     catchAll: string | null
     records: {
       key: string
@@ -55,6 +56,8 @@ const props = defineProps<{
     aliases: { address: string; mailbox: string }[]
   }
   serverOff: boolean
+  /** The connected DNS provider that has this domain. */
+  dns: { provider: string | null; connected: boolean }
   projects: { id: string; name: string }[]
 }>()
 
@@ -71,6 +74,7 @@ function twice(key: string, go: () => void) {
   if (asked.value === key) go()
   else asked.value = key
 }
+const missing = computed(() => d.value.records.filter((r) => r.check?.state !== 'ok').length)
 const copied = ref('')
 async function copy(key: string, text: string) {
   await navigator.clipboard.writeText(text)
@@ -162,8 +166,12 @@ const size = (b: MailboxView) =>
       {{ d.lastError }}. Check DNS sends everything to the server again.
     </CrBanner>
     <CrBanner v-if="d.status === 'pending' && !serverOff" tone="info" class="ra-gap">
-      Add the records below at your DNS provider, then press Check DNS. The domain turns on once its
-      MX record points at this server. You can create the mailboxes now.
+      <template v-if="dns.provider"
+        >Let RootAdmin add the records below at {{ dns.provider }}.</template
+      >
+      <template v-else>Add the records below at your DNS provider, then press Check DNS.</template>
+      The domain turns on once its MX record points at this server. You can create the mailboxes
+      now.
       <CrButton
         size="sm"
         variant="plain"
@@ -339,6 +347,11 @@ const size = (b: MailboxView) =>
         </CrCard>
 
         <CrCard title="DNS records">
+          <template v-if="missing && dns.provider" #actions>
+            <CrButton size="sm" @click="op('dns.records.add', { domain: d.name })"
+              >Add what is missing at {{ dns.provider }}</CrButton
+            >
+          </template>
           <div class="cr-table-wrap">
             <table class="cr-table ra-mail-table">
               <tbody>
@@ -362,6 +375,22 @@ const size = (b: MailboxView) =>
                     </div>
                   </td>
                   <td class="is-num">
+                    <CrButton
+                      v-if="dns.provider && r.check?.state === 'wrong'"
+                      size="sm"
+                      @click="
+                        twice(`dns-${r.key}`, () =>
+                          op('dns.records.replace', { domain: d.name, record: r.key })
+                        )
+                      "
+                      >{{
+                        asked !== `dns-${r.key}`
+                          ? `Change at ${dns.provider}`
+                          : r.key === 'spf'
+                            ? 'Adds this server, keeps the rest: click again'
+                            : 'Replaces what is there now: click again'
+                      }}</CrButton
+                    >
                     <CrButton size="sm" variant="plain" icon="copy" @click="copy(r.key, r.value)">{{
                       copied === r.key ? 'Copied' : 'Copy'
                     }}</CrButton>
@@ -373,6 +402,18 @@ const size = (b: MailboxView) =>
           <div class="cr-card__section cr-text-muted cr-text-sm">
             {{ d.checkedAt ? `Checked ${when(d.checkedAt)}.` : 'Not checked yet.' }} New records can
             take a few hours to be seen everywhere.
+            <template v-if="d.dnsAddedAt"
+              >RootAdmin added records {{ when(d.dnsAddedAt) }} and keeps looking for a
+              day.</template
+            >
+            <template v-if="missing && !dns.provider">
+              <Link route="connections.index">Connect your DNS provider</Link>
+              {{
+                dns.connected
+                  ? 'that has this domain, and RootAdmin adds them for you.'
+                  : 'and RootAdmin adds them for you.'
+              }}
+            </template>
           </div>
         </CrCard>
 

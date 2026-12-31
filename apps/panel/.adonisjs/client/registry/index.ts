@@ -524,6 +524,12 @@ const routes = {
     tokens: [[0,"security"]],
     types: placeholder as Registry['security.index']['types'],
   },
+  'connections.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/connections',
+    tokens: [[0,"connections"]],
+    types: placeholder as Registry['connections.index']['types'],
+  },
   'email.index': {
     methods: ["GET","HEAD"],
     pattern: '/email',

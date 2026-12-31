@@ -12,6 +12,7 @@ import Project from '#models/project'
 import Server from '#models/server'
 import { linkedEnv } from '#services/addons'
 import { emit } from '#services/alerts'
+import { wantRecords } from '#services/dns'
 import { applyEdge } from '#services/edge'
 import { runOnServer } from '#services/server_jobs'
 import { meshIps, remoteImage as registryImage, serversOf, shipImage } from '#services/fleet'
@@ -245,6 +246,11 @@ async function route(project: Project, hostname: string, upstream: string, opera
     status: 'pending',
   })
   await domain.save()
+  // A new name of ours. A customer's name is never written into our zones.
+  if (!existing && !project.customerId) {
+    const preview = hostname !== project.productionDomain && project.previewDomain
+    await wantRecords(preview ? `*.${preview}` : hostname)
+  }
   try {
     await applyEdge(project.serverId, operationId)
   } catch (error) {

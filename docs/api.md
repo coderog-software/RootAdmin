@@ -286,6 +286,24 @@ message, or all of a sender.
 project and puts its login in `SMTP_*` variables (and `MAIL_*` for Laravel).
 `mail.project.disconnect` (`{projectId}`) removes them and turns the mailbox off.
 
+## DNS providers
+
+Admins only, with scopes `dns:read` and `dns:write`.
+
+`connection.set` (`{provider, token, keyId?, name?, auto?}`, high risk) connects `cloudflare`,
+`route53`, `digitalocean`, `hetzner` or `porkbun`, after trying the login. `keyId` is for Route
+53 and Porkbun. With `connectionId` it changes one. `connection.check` and `connection.remove`
+take a `connectionId`.
+
+`dns.records.check` (`{domain}`) compares what a site, mail domain or mail server name needs
+with what the provider has. `dns.records.add` (`{domain}`) adds what is missing and lists in
+`left` what exists with another value. `dns.records.replace` (`{domain, record}`, high risk)
+changes one of those (`a`, `mx`, `spf`, `dkim`, `dmarc`, `imaps` or `submissions`) and returns
+the old value in `before`. `domain` must be a name RootAdmin uses.
+
+With `auto` on (the default), a new site, mail domain or mail server asks for
+`dns.records.add` by itself. Projects of hosting customers never do.
+
 ## Hosting customers (M17)
 
 Admins manage these (scopes `customers:read`, `customers:write`; only admins can grant them).

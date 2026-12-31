@@ -47,6 +47,8 @@ export default class extends BaseSchema {
       table.string('catch_all_id', 36).nullable()
       table.text('dkim').nullable()
       table.text('checks').nullable()
+      // When the panel added its records at the DNS provider.
+      table.timestamp('dns_added_at').nullable()
       table.timestamp('created_at').notNullable()
       table.timestamp('updated_at').nullable()
     })

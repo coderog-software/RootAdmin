@@ -6,7 +6,8 @@ import type Server from '#models/server'
 
 /**
  * DNS for mail (M21): the records a domain needs, and whether they are there.
- * The panel only reads DNS; people add the records at their DNS provider.
+ * The panel reads DNS here. People add the records at their DNS provider, or
+ * dns.ts does it for them.
  */
 
 /** Replaceable in tests. */
@@ -93,7 +94,7 @@ export function dnsRecords(domain: string, host: string, dkim: string | null): D
 const NOT_THERE = ['ENOTFOUND', 'ENODATA', 'NXDOMAIN']
 
 /** A lookup's answer, an empty list when there is none, or null when DNS failed. */
-async function look<T>(p: Promise<T[]>): Promise<T[] | null> {
+export async function look<T>(p: Promise<T[]>): Promise<T[] | null> {
   try {
     return await p
   } catch (error) {
@@ -107,7 +108,10 @@ const unknown: RecordCheck = {
   note: 'DNS did not answer. Try again later.',
 }
 
-function checkMx(list: { exchange: string; priority: number }[] | null, host: string): RecordCheck {
+export function checkMx(
+  list: { exchange: string; priority: number }[] | null,
+  host: string
+): RecordCheck {
   if (!list) return unknown
   const found = [...list]
     .sort((a, b) => a.priority - b.priority)
@@ -120,7 +124,7 @@ function checkMx(list: { exchange: string; priority: number }[] | null, host: st
     : { state: 'ok', found }
 }
 
-function checkSpf(txt: string[] | null, host: string, ip: string | null): RecordCheck {
+export function checkSpf(txt: string[] | null, host: string, ip: string | null): RecordCheck {
   if (!txt) return unknown
   const found = txt.filter((t) => /^v=spf1(\s|$)/i.test(t))
   if (!found.length) return { state: 'missing', found }
@@ -138,7 +142,7 @@ function checkSpf(txt: string[] | null, host: string, ip: string | null): Record
     : { state: 'wrong', found, note: 'Add "mx" to this record, right after v=spf1.' }
 }
 
-function checkDkim(txt: string[] | null, dkim: string | null): RecordCheck {
+export function checkDkim(txt: string[] | null, dkim: string | null): RecordCheck {
   if (!txt) return unknown
   const found = txt.filter((t) => /p=/.test(t))
   if (!found.length || !dkim) return { state: 'missing', found }
@@ -147,7 +151,7 @@ function checkDkim(txt: string[] | null, dkim: string | null): RecordCheck {
     : { state: 'wrong', found, note: 'The key is not the one of this server.' }
 }
 
-function checkDmarc(txt: string[] | null): RecordCheck {
+export function checkDmarc(txt: string[] | null): RecordCheck {
   if (!txt) return unknown
   const found = txt.filter((t) => /^v=DMARC1(\s*;|$)/i.test(t))
   if (!found.length) return { state: 'missing', found }
@@ -156,7 +160,11 @@ function checkDmarc(txt: string[] | null): RecordCheck {
     : { state: 'wrong', found, note: 'There must be only one DMARC record.' }
 }
 
-function checkSrv(list: { name: string; port: number }[] | null, host: string, port: number) {
+export function checkSrv(
+  list: { name: string; port: number }[] | null,
+  host: string,
+  port: number
+) {
   if (!list) return unknown
   const found = list.map((s) => `${s.port} ${name(s.name)}`)
   if (!list.length) return { state: 'missing', found } as RecordCheck
@@ -217,7 +225,10 @@ const isPublic4 = (ip: string) => {
  * the address of the panel's name.
  */
 export async function publicAddress(mail: MailServer, server: Server): Promise<string | null> {
-  if (mail.address) return mail.address
+  return mail.address ?? serverAddress(server)
+}
+
+export async function serverAddress(server: Server): Promise<string | null> {
   const ip = server.remoteIp?.replace(/^::ffff:/, '') ?? ''
   if (isPublic4(ip)) return ip
   if (!ip.startsWith('127.') && ip !== '::1') return null

@@ -19,6 +19,7 @@ declare module '@adonisjs/inertia/types' {
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>
     'backups/index': ExtractProps<(typeof import('../../inertia/pages/backups/index.vue'))['default']>
     'catalogue/index': ExtractProps<(typeof import('../../inertia/pages/catalogue/index.vue'))['default']>
+    'connections/index': ExtractProps<(typeof import('../../inertia/pages/connections/index.vue'))['default']>
     'customers/index': ExtractProps<(typeof import('../../inertia/pages/customers/index.vue'))['default']>
     'customers/show': ExtractProps<(typeof import('../../inertia/pages/customers/show.vue'))['default']>
     'databases/index': ExtractProps<(typeof import('../../inertia/pages/databases/index.vue'))['default']>
