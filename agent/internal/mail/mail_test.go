@@ -61,6 +61,10 @@ func TestSame(t *testing.T) {
 	}
 }
 
+func testOptions(host string) Options {
+	return Options{Hostname: host, MailboxHour: 100, DomainHour: 1000, Pause: true}
+}
+
 func testManager(t *testing.T) *Manager {
 	dir := t.TempDir()
 	m := &Manager{BinDir: filepath.Join(dir, "bin"), DataDir: filepath.Join(dir, "mail"), StateDir: filepath.Join(dir, "agent"),
@@ -81,7 +85,7 @@ func TestNotInstalled(t *testing.T) {
 		t.Error("installed")
 	}
 	for _, h := range []string{"example.com", "mail", "mail.example.com\nx", "Mail.example.com"} {
-		if _, err := m.Install(context.Background(), h, io.Discard); err == nil {
+		if _, err := m.Install(context.Background(), testOptions(h), io.Discard); err == nil {
 			t.Errorf("hostname %q accepted", h)
 		}
 	}
@@ -93,7 +97,7 @@ func TestInstallKeepsForeignData(t *testing.T) {
 	_ = os.MkdirAll(m.store(), 0o700)
 	file := filepath.Join(m.store(), "CURRENT")
 	_ = os.WriteFile(file, []byte("x"), 0o600)
-	if _, err := m.Install(context.Background(), "mail.acme.example", io.Discard); err == nil || !strings.Contains(err.Error(), "already holds") {
+	if _, err := m.Install(context.Background(), testOptions("mail.acme.example"), io.Discard); err == nil || !strings.Contains(err.Error(), "already holds") {
 		t.Errorf("install: %v", err)
 	}
 	if _, err := os.Stat(file); err != nil {

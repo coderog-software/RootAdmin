@@ -185,6 +185,7 @@ func NewRunner(cfg *config.Config) *Runner {
 	r.Mail = &mail.Manager{
 		Exec:     mail.Exec(systemExec),
 		BinDir:   "/opt/rootadmin/mail",
+		WebDir:   "/opt/rootadmin/webmail",
 		DataDir:  "/var/lib/rootadmin/mail",
 		StateDir: cfg.DataDir,
 		UnitDir:  "/etc/systemd/system",
@@ -192,7 +193,7 @@ func NewRunner(cfg *config.Config) *Runner {
 		Arch:     runtime.GOARCH,
 	}
 	if cfg.Mail != nil {
-		r.Mail.Base = cfg.Mail.DownloadBase
+		r.Mail.Base, r.Mail.WebBase = cfg.Mail.DownloadBase, cfg.Mail.WebmailBase
 	}
 	r.CPanel = &cpanel.Manager{
 		Pipe:       backup.SystemPipe,
@@ -259,7 +260,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Waker != nil {
 			caddy.WakeAddr = r.Config.Edge.Wake()
 		}
-		out, err := r.Shield.Apply(ctx, caddy, withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.Sites()))
+		out, err := r.Shield.Apply(ctx, caddy, r.withWebmail(withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.Sites())))
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
@@ -271,7 +272,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		}
 		return out, err
 
-	case "mail.install", "mail.status", "mail.apply", "mail.remove", "mail.stop":
+	case "mail.install", "mail.status", "mail.apply", "mail.remove", "mail.stop", "mail.queue", "mail.queue.set":
 		return r.runMail(ctx, j)
 
 	case "edge.bans":

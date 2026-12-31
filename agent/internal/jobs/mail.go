@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/mail"
 )
 
@@ -26,15 +27,13 @@ func (r *Runner) runMail(ctx context.Context, j Job) (any, error) {
 	}
 	switch j.Kind {
 	case "mail.install":
-		var a struct {
-			Hostname string `json:"hostname"`
-		}
+		var a mail.Options
 		if err := strictJSON(j.Args, &a); err != nil {
 			return nil, err
 		}
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 		defer cancel()
-		res, err := r.Mail.Install(ctx, a.Hostname, log)
+		res, err := r.Mail.Install(ctx, a, log)
 		return res, failed(err)
 	case "mail.apply":
 		var d mail.Domain
@@ -57,6 +56,19 @@ func (r *Runner) runMail(ctx context.Context, j Job) (any, error) {
 		defer cancel()
 		res, err := r.Mail.Remove(ctx, a.Domain, a.Mailboxes, log)
 		return res, failed(err)
+	case "mail.queue":
+		ctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		return r.Mail.Queue(ctx)
+	case "mail.queue.set":
+		var c mail.QueueChange
+		if err := strictJSON(j.Args, &c); err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		res, err := r.Mail.ChangeQueue(ctx, c, log)
+		return res, failed(err)
 	case "mail.stop":
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
@@ -65,4 +77,15 @@ func (r *Runner) runMail(ctx context.Context, j Job) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	return r.Mail.Status(ctx)
+}
+
+// withWebmail gives the mail server's name its web client. Without one the
+// route answers with a fixed line, as before.
+func (r *Runner) withWebmail(routes []edge.Route) []edge.Route {
+	for i, rt := range routes {
+		if rt.Mail && rt.Webmail && r.Config.MailManaged() {
+			routes[i].Root, routes[i].MailKey = r.Mail.Webmail(rt.Host)
+		}
+	}
+	return routes
 }

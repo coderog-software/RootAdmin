@@ -18,7 +18,16 @@ type object = map[string]any
 // api talks to the mail engine's management API on loopback.
 type api struct {
 	url, user, secret string
-	client            *http.Client
+	// account is whose objects to work on, for kinds every mailbox has.
+	account string
+	client  *http.Client
+}
+
+// of returns the same API for one mailbox's own objects, such as its rules.
+func (a *api) of(account string) *api {
+	b := *a
+	b.account = account
+	return &b
 }
 
 func newAPI(addr, user, secret string) *api {
@@ -37,6 +46,9 @@ const maxAnswer = 32 << 20
 
 // call runs one method and decodes its answer into out.
 func (a *api) call(ctx context.Context, method string, args object, out any) error {
+	if a.account != "" {
+		args["accountId"] = a.account
+	}
 	body, err := json.Marshal(object{
 		"using":       []string{"urn:ietf:params:jmap:core", "urn:stalwart:jmap"},
 		"methodCalls": []any{[]any{method, args, "0"}},

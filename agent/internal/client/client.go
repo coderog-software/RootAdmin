@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
+	"github.com/coderog-software/rootadmin/agent/internal/mail"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
 	"github.com/coderog-software/rootadmin/agent/internal/traffic"
 )
@@ -337,6 +338,12 @@ var jobID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 // Wake asks the panel to start a sleeping project that got a request (M16).
 func (c *Client) Wake(ctx context.Context, host string) error {
 	return c.do(ctx, http.MethodPost, "/agent/v1/wake", map[string]any{"host": host}, nil)
+}
+
+// MailPaused tells the panel that the agent stopped a mailbox (M21).
+func (c *Client) MailPaused(ctx context.Context, p mail.Pause) error {
+	return c.do(ctx, http.MethodPost, "/agent/v1/mail", map[string]any{"mailbox": p.Mailbox, "reason": p.Reason,
+		"sent": p.Sent, "failed": p.Failed, "at": p.At}, nil)
 }
 
 // Report sends a job's outcome.

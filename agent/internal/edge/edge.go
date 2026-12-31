@@ -58,6 +58,12 @@ type Route struct {
 	// and answers with a fixed line. The mail server itself is not reachable
 	// through it. Upstream is empty then.
 	Mail bool `json:"mail,omitempty"`
+	// Webmail serves the web client on the mail server's name and passes its
+	// requests on to the mail server's API.
+	Webmail bool `json:"webmail,omitempty"`
+	// MailKey proves to the mail server that a request came through Caddy.
+	// Set by the agent only, together with Root.
+	MailKey string `json:"-"`
 	// Root serves files from this folder instead of proxying: a native
 	// static site (M19). Set by the agent only, never by the panel.
 	Root string `json:"-"`
@@ -109,6 +115,9 @@ func Validate(routes []Route) error {
 	for _, r := range routes {
 		if !ValidHost(r.Host) {
 			return fmt.Errorf("invalid hostname %q", r.Host)
+		}
+		if r.Webmail && !r.Mail {
+			return fmt.Errorf("%s: only a mail server name has webmail", r.Host)
 		}
 		if r.Mail {
 			if r.Upstream != "" || len(r.Upstreams) > 0 {
@@ -290,6 +299,9 @@ func buildServer(routes []Route, bans map[string][]string) map[string]any {
 }
 
 func proxy(r Route) map[string]any {
+	if r.Webmail && r.Root != "" && r.MailKey != "" {
+		return webmail(r.Root, r.MailKey)
+	}
 	if r.Mail {
 		return map[string]any{
 			"handler":     "static_response",

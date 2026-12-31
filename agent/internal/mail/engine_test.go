@@ -189,7 +189,7 @@ func TestRealEngine(t *testing.T) {
 	}
 
 	writeCert(t, m.CaddyDir, "mail.host.example", 30)
-	_, err = m.Install(ctx, "mail.host.example", io.Discard)
+	_, err = m.Install(ctx, testOptions("mail.host.example"), io.Discard)
 	must(err)
 	if _, err := os.Stat(m.dropIn()); err == nil {
 		t.Error("the setup drop-in is still there")
@@ -199,7 +199,7 @@ func TestRealEngine(t *testing.T) {
 		t.Error("the setup API still listens")
 	}
 	pid := f.cmd.Process.Pid
-	_, err = m.Install(ctx, "mail.host.example", io.Discard)
+	_, err = m.Install(ctx, testOptions("mail.host.example"), io.Discard)
 	must(err)
 	if f.cmd.Process.Pid != pid {
 		t.Error("installing again without changes restarted the engine")
@@ -357,7 +357,7 @@ func TestRealEngine(t *testing.T) {
 	}
 
 	// A new hostname; mailboxes keep working.
-	_, err = m.Install(ctx, "mx.other.example", io.Discard)
+	_, err = m.Install(ctx, testOptions("mx.other.example"), io.Discard)
 	must(err)
 	must(imapLogin("anna@acme.example", "First-pass-123"))
 	c, err := net.Dial("tcp", "127.0.0.1:25")
@@ -375,7 +375,7 @@ func TestRealEngine(t *testing.T) {
 	if m.Installed() != "" {
 		t.Error("a stopped mail server counts as installed")
 	}
-	_, err = m.Install(ctx, "mx.other.example", io.Discard)
+	_, err = m.Install(ctx, testOptions("mx.other.example"), io.Discard)
 	must(err)
 	must(imapLogin("anna@acme.example", "First-pass-123"))
 

@@ -67,9 +67,15 @@ type Manager struct {
 	UnitDir string
 	// CaddyDir is Caddy's data folder, where certificates are.
 	CaddyDir string
-	// Base is a download mirror, or "" for GitHub.
-	Base string
-	Arch string
+	// Base is a download mirror, or "" for GitHub. WebBase is one for webmail.
+	Base, WebBase string
+	// WebDir holds the webmail's versions; Caddy serves the current one.
+	WebDir string
+	// HookAddr is where the engine reports deliveries (default HookAddr).
+	HookAddr string
+	// Notify tells the panel that a mailbox was paused.
+	Notify func(ctx context.Context, p Pause) error
+	Arch   string
 	// Download writes url to w and returns the sha256 (hex). Nil: HTTPS.
 	Download func(ctx context.Context, url string, w io.Writer) (string, error)
 	// Chown gives a path to the engine's user. Nil: the real thing.
@@ -77,7 +83,8 @@ type Manager struct {
 	// Wait bounds how long a start may take (default 90 seconds).
 	Wait time.Duration
 
-	mu sync.Mutex
+	mu    sync.Mutex
+	guard guard
 }
 
 // state is what the agent remembers about the engine. Mode 0600.
@@ -93,6 +100,18 @@ type state struct {
 	// CertID and CertSum are the certificate the engine serves.
 	CertID  string `json:"cert_id,omitempty"`
 	CertSum string `json:"cert_sum,omitempty"`
+	// Options are the last settings from the panel.
+	Options Options `json:"options"`
+	// EdgeKey is what Caddy shows the engine, HookKey signs its events.
+	EdgeKey string `json:"edge_key,omitempty"`
+	HookKey string `json:"hook_key,omitempty"`
+	// RelaySum is the hash of the relay password the engine has.
+	RelaySum string `json:"relay_sum,omitempty"`
+	// Paused holds mailboxes the agent stopped, by the panel's id. They stay
+	// off until the panel says to resume them.
+	Paused map[string]*Pause `json:"paused,omitempty"`
+	// Forwards are mailboxes that have a forwarding rule of ours.
+	Forwards map[string]bool `json:"forwards,omitempty"`
 }
 
 var (
@@ -265,6 +284,8 @@ type Status struct {
 	// Certificate is "none" until Caddy has one for the hostname.
 	Certificate string `json:"certificate,omitempty"`
 	NotAfter    string `json:"notAfter,omitempty"`
+	// Webmail is the version of the web client, or "" when it is off.
+	Webmail string `json:"webmail,omitempty"`
 }
 
 // Status looks at the engine; it changes nothing but the certificate.
@@ -280,6 +301,9 @@ func (m *Manager) Status(ctx context.Context) (*Status, error) {
 		return nil, err
 	}
 	out.Installed, out.Hostname, out.Version = true, s.Hostname, s.Version
+	if root, _ := m.Webmail(s.Hostname); root != "" {
+		out.Webmail = WebmailVersion
+	}
 	out.Running = m.active(ctx)
 	if !out.Running {
 		return out, nil
@@ -341,7 +365,19 @@ type Mailbox struct {
 	// PasswordHash is only set when the password changes.
 	PasswordHash string   `json:"password_hash,omitempty"`
 	Aliases      []string `json:"aliases,omitempty"`
+	// Forward sends arriving mail on to other addresses.
+	Forward *Forward `json:"forward,omitempty"`
 }
+
+// Forward is a mailbox's forwarding.
+type Forward struct {
+	To []string `json:"to"`
+	// Keep leaves a copy in the mailbox.
+	Keep bool `json:"keep"`
+}
+
+// MaxForwards bounds where one mailbox forwards to.
+const MaxForwards = 10
 
 // Domain is everything the panel knows about one mail domain.
 type Domain struct {
@@ -351,6 +387,8 @@ type Domain struct {
 	CatchAll string `json:"catch_all,omitempty"`
 	// Mailboxes are created or changed to match. Others stay as they are.
 	Mailboxes []Mailbox `json:"mailboxes"`
+	// Resume lets mailboxes work again that the agent paused.
+	Resume []string `json:"resume,omitempty"`
 	// Remove deletes mailboxes by id, with all their mail.
 	Remove []string `json:"remove,omitempty"`
 }
@@ -395,6 +433,16 @@ func (d *Domain) validate() error {
 		if b.PasswordHash != "" && !scryptRe.MatchString(b.PasswordHash) {
 			return fmt.Errorf("%s@%s: the password must be a scrypt hash", b.Name, d.Name)
 		}
+		if f := b.Forward; f != nil {
+			if len(f.To) == 0 || len(f.To) > MaxForwards {
+				return fmt.Errorf("%s@%s: forward to 1 to %d addresses", b.Name, d.Name, MaxForwards)
+			}
+			for _, to := range f.To {
+				if !strings.Contains(to, "@") || !validSender(to) {
+					return fmt.Errorf("%s@%s: cannot forward to %q", b.Name, d.Name, to)
+				}
+			}
+		}
 		for _, al := range b.Aliases {
 			if err := take(al); err != nil {
 				return err
@@ -422,6 +470,8 @@ type Applied struct {
 	Usage   map[string]int64 `json:"usage"`
 	Changed int              `json:"changed"`
 	Removed int              `json:"removed"`
+	// Paused are mailboxes the agent stopped and the panel has not resumed.
+	Paused map[string]*Pause `json:"paused,omitempty"`
 }
 
 // disabled turns a mailbox off at once: open sessions end too.
@@ -458,7 +508,28 @@ func (m *Manager) Apply(ctx context.Context, d Domain, log io.Writer) (*Applied,
 	if d.Name == s.Hostname {
 		return nil, fmt.Errorf("%s is the mail server's own name; use another domain for mailboxes", d.Name)
 	}
-	out := &Applied{Domain: d.Name, Selector: Selector, Usage: map[string]int64{}}
+	out := &Applied{Domain: d.Name, Selector: Selector, Usage: map[string]int64{}, Paused: map[string]*Pause{}}
+	m.guard.forget()
+	resumed := false
+	for _, id := range d.Resume {
+		if s.Paused[id] != nil {
+			delete(s.Paused, id)
+			m.guard.reset(id)
+			resumed = true
+		}
+	}
+	if resumed {
+		if err := m.save(s); err != nil {
+			return nil, err
+		}
+	}
+	d.Mailboxes = slices.Clone(d.Mailboxes)
+	for i, b := range d.Mailboxes {
+		if p := s.Paused[b.ID]; p != nil {
+			d.Mailboxes[i].Enabled = false
+			out.Paused[b.ID] = p
+		}
+	}
 	dom, err := m.domain(ctx, a, d.Name)
 	if err != nil {
 		return nil, err
@@ -540,7 +611,11 @@ func (m *Manager) Apply(ctx context.Context, d Domain, log io.Writer) (*Applied,
 				return nil, fmt.Errorf("mailbox %s does not exist on this server; set a new password to create it again", at(b.Name))
 			}
 			want["@type"], want["name"], want["domainId"], want["externalId"] = "User", b.Name, domID, b.ID
-			if _, err := a.create(ctx, "Account", want); err != nil {
+			id, err := a.create(ctx, "Account", want)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", at(b.Name), err)
+			}
+			if err := m.forward(ctx, a, s, id, b, out); err != nil {
 				return nil, fmt.Errorf("%s: %w", at(b.Name), err)
 			}
 			out.Usage[b.ID] = 0
@@ -550,11 +625,19 @@ func (m *Manager) Apply(ctx context.Context, d Domain, log io.Writer) (*Applied,
 		}
 		used, _ := acc["usedDiskQuota"].(float64)
 		out.Usage[b.ID] = int64(used)
+		if err := m.forward(ctx, a, s, str(acc, "id"), b, out); err != nil {
+			return nil, fmt.Errorf("%s: %w", at(b.Name), err)
+		}
 		if b.PasswordHash == "" && sameAccount(acc, want) {
 			continue
 		}
 		if err := a.update(ctx, "Account", str(acc, "id"), want); err != nil {
 			return nil, fmt.Errorf("%s: %w", at(b.Name), err)
+		}
+		if b.PasswordHash != "" {
+			if err := m.signOut(ctx, a, str(acc, "id")); err != nil {
+				return nil, fmt.Errorf("%s: %w", at(b.Name), err)
+			}
 		}
 		out.Changed++
 		fmt.Fprintf(log, "Changed mailbox %s\n", at(b.Name))
@@ -593,6 +676,87 @@ func (b *Mailbox) want(domID string) object {
 		desc = b.DisplayName
 	}
 	return object{"aliases": aliases, "quotas": quotas, "permissions": perms, "description": desc}
+}
+
+// signOut ends webmail sessions and apps that signed in with an older
+// password: they hold tokens that would go on working.
+func (m *Manager) signOut(ctx context.Context, a *api, account string) error {
+	grants, err := a.find(ctx, "OAuthGrant", object{"accountId": account}, "accountId")
+	if err != nil {
+		return err
+	}
+	for _, g := range grants {
+		if str(g, "accountId") != account {
+			continue
+		}
+		if err := a.destroy(ctx, "OAuthGrant", str(g, "id")); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const forwardRule = "Forwarding set in RootAdmin"
+
+// forward keeps the mailbox's forwarding rule as the panel has it. Rules
+// people make in webmail are not touched.
+func (m *Manager) forward(ctx context.Context, a *api, s *state, account string, b Mailbox, out *Applied) error {
+	if b.Forward == nil && !s.Forwards[b.ID] {
+		return nil
+	}
+	rules, err := a.of(account).get(ctx, "MailRule", nil)
+	if err != nil {
+		return err
+	}
+	var ours object
+	for _, r := range rules {
+		if str(r, "name") == forwardRule {
+			ours = r
+		}
+	}
+	if b.Forward == nil {
+		if ours != nil {
+			if err := a.of(account).destroy(ctx, "MailRule", str(ours, "id")); err != nil {
+				return err
+			}
+			out.Changed++
+		}
+		delete(s.Forwards, b.ID)
+		return m.save(s)
+	}
+	if !s.Forwards[b.ID] {
+		if s.Forwards == nil {
+			s.Forwards = map[string]bool{}
+		}
+		s.Forwards[b.ID] = true
+		if err := m.save(s); err != nil {
+			return err
+		}
+	}
+	to := object{}
+	for _, t := range b.Forward.To {
+		to[t] = true
+	}
+	want := object{"name": forwardRule, "isEnabled": true, "position": 0,
+		// Spam stays here, in Junk: passing it on makes others distrust the
+		// server.
+		"conditions": object{"matchAll": object{}, "matchAny": object{},
+			"matchNone": object{"0": object{"@type": "SpamScore", "percent": 50}}},
+		"actions": object{"redirect": object{"addresses": to, "keepCopy": b.Forward.Keep}}}
+	if ours != nil {
+		r, _ := ours["actions"].(object)
+		red, _ := r["redirect"].(object)
+		have, _ := red["addresses"].(object)
+		if len(have) == len(to) && same(ours, want) {
+			return nil
+		}
+		if err := a.of(account).destroy(ctx, "MailRule", str(ours, "id")); err != nil {
+			return err
+		}
+	}
+	out.Changed++
+	_, err = a.of(account).create(ctx, "MailRule", want)
+	return err
 }
 
 // rename gives accounts the names the panel has for them. A name another

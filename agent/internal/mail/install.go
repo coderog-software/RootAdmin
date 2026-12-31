@@ -93,10 +93,11 @@ func (m *Manager) engineConfig() []byte {
 
 // Install sets the mail server up, or brings an existing one to this
 // agent's engine version, settings and hostname.
-func (m *Manager) Install(ctx context.Context, hostname string, log io.Writer) (*Status, error) {
-	if !ValidHost(hostname) || strings.Count(hostname, ".") < 2 {
-		return nil, fmt.Errorf("%q is not a mail server name; use one like mail.example.com", hostname)
+func (m *Manager) Install(ctx context.Context, o Options, log io.Writer) (*Status, error) {
+	if err := o.validate(); err != nil {
+		return nil, err
 	}
+	hostname := o.Hostname
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, err := m.load()
@@ -131,7 +132,14 @@ func (m *Manager) Install(ctx context.Context, hostname string, log io.Writer) (
 	}
 	a := newAPI(Addr, s.User, s.Secret)
 	fmt.Fprintln(log, "Checking settings")
-	restart, err := m.settings(ctx, a, hostname)
+	if s.EdgeKey == "" {
+		s.EdgeKey, s.HookKey = randomHex(24), randomHex(24)
+	}
+	s.Options = o
+	if err := m.save(s); err != nil {
+		return nil, err
+	}
+	restart, err := m.settings(ctx, a, s, hostname)
 	if err != nil {
 		return nil, err
 	}
@@ -158,6 +166,10 @@ func (m *Manager) Install(ctx context.Context, hostname string, log io.Writer) (
 	if err := m.syncCertificate(ctx, a, s); err != nil {
 		return nil, err
 	}
+	// Last: mail works without it.
+	if err := m.webmail(ctx, s, log); err != nil {
+		return nil, fmt.Errorf("the mail server runs, but not webmail: %w", err)
+	}
 	fmt.Fprintf(log, "The mail server is running as %s\n", hostname)
 	return &Status{Installed: true, Running: true, Hostname: hostname, Version: s.Version, Latest: Version}, nil
 }
@@ -179,29 +191,41 @@ func (m *Manager) fetch(ctx context.Context, log io.Writer) error {
 	if base == "" {
 		base = officialBase
 	}
-	url := base + "/v" + Version + "/" + rel.file
 	fmt.Fprintf(log, "Downloading Stalwart %s\n", Version)
-	tmp, err := os.CreateTemp(m.BinDir, ".download-*")
+	tmp, err := m.pinned(ctx, base+"/v"+Version+"/"+rel.file, rel.sum)
 	if err != nil {
-		return err
+		return fmt.Errorf("the mail server: %w", err)
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
+	return unpack(tmp, bin)
+}
+
+// pinned downloads a file into a temporary one and checks it.
+func (m *Manager) pinned(ctx context.Context, url, want string) (_ *os.File, err error) {
+	tmp, err := os.CreateTemp(m.BinDir, ".download-*")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+		}
+	}()
 	get := m.Download
 	if get == nil {
 		get = download
 	}
 	sum, err := get(ctx, url, tmp)
 	if err != nil {
-		return fmt.Errorf("download the mail server: %w", err)
+		return nil, fmt.Errorf("download: %w", err)
 	}
-	if sum != rel.sum {
-		return errors.New("the mail server download does not match its checksum")
+	if sum != want {
+		return nil, errors.New("the download does not match its checksum")
 	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
-	return unpack(tmp, bin)
+	_, err = tmp.Seek(0, io.SeekStart)
+	return tmp, err
 }
 
 // unpack writes the archive's one file, the binary, to dst.
@@ -388,7 +412,9 @@ func (m *Manager) first(ctx context.Context, a *api, s *state) error {
 	name, _, _ := strings.Cut(s.User, "@")
 	if _, err := a.create(ctx, "Account", object{"@type": "User", "name": name, "domainId": id,
 		"description": "RootAdmin agent", "roles": object{"@type": "Admin"},
-		"credentials": object{"0": object{"@type": "Password", "secret": s.Secret}}}); err != nil {
+		"credentials": object{"0": object{"@type": "Password", "secret": s.Secret,
+			// Webmail makes the sign-in public; this login only works from here.
+			"allowedIps": object{"127.0.0.1": true}}}}); err != nil {
 		return err
 	}
 	for _, l := range listeners {
@@ -482,7 +508,9 @@ const hostedRole = "RootAdmin hosted mailbox"
 // Customers share one engine, so a hosted mailbox may not see when others
 // are busy or give them access to its folders.
 var hostedOff = object{"jmapPrincipalGetAvailability": true, "davCalFreeBusyQuery": true, "imapAclSet": true,
-	"davPrincipalAcl": true, "davFileAcl": true, "davCardAcl": true, "davCalAcl": true}
+	"davPrincipalAcl": true, "davFileAcl": true, "davCardAcl": true, "davCalAcl": true,
+	// Public booking pages, polls and calendar links: nothing serves them here.
+	"calendarBookingPublish": true, "calendarPollPublicLink": true, "calendarPollInvite": true, "calendarLinkPublish": true}
 
 func always(value string) object { return object{"match": object{}, "else": value} }
 
@@ -490,36 +518,16 @@ func rate(count int, per time.Duration) object {
 	return object{"count": count, "period": per.Milliseconds()}
 }
 
-var throttles = []object{
-	{"description": "Sender IP throttle", "enable": true, "key": object{"remoteIp": true},
-		"match": always("true"), "rate": rate(30, time.Second)},
-	// The engine's default of 25 an hour would refuse mail from large senders.
-	{"description": "Sender address to recipient throttle", "enable": true,
-		"key": object{"senderDomain": true, "rcpt": true}, "match": always("true"), "rate": rate(1000, time.Hour)},
-	// A stolen password can send this much at most.
-	{"description": "RootAdmin: sending per mailbox", "enable": true, "key": object{"authenticatedAs": true},
-		"match": always("!is_empty(authenticated_as)"), "rate": rate(300, time.Hour)},
-}
-
 // settings brings the engine's settings to ours. It reports whether the
 // engine must restart for them.
-func (m *Manager) settings(ctx context.Context, a *api, hostname string) (restart bool, err error) {
-	singles := []struct {
-		kind    string
-		want    object
-		restart bool
-	}{
-		{"Sharing", object{"allowDirectoryQueries": false, "maxShares": 1, "listMailingLists": false}, false},
-		// Tables of who owns which address, tens of MB from GitHub every day.
-		{"Asn", object{"@type": "Disabled"}, true},
-		// Do not tell signed-in people which addresses other customers have.
-		{"MtaExtensions", object{"vrfy": always("false"), "expn": always("false")}, true},
-		// The engine blocks addresses that guess passwords, for good by
-		// default: an office with one wrong password would stay locked out.
-		{"Security", object{"authBanPeriod": time.Hour.Milliseconds(), "abuseBanPeriod": (24 * time.Hour).Milliseconds(),
-			"loiterBanPeriod": time.Hour.Milliseconds(), "scanBanPeriod": (24 * time.Hour).Milliseconds()}, true},
+func (m *Manager) settings(ctx context.Context, a *api, s *state, hostname string) (restart bool, err error) {
+	// The route to a new relay must be there before the strategy names it.
+	if s.Options.Relay != nil {
+		if restart, err = m.relay(ctx, a, s); err != nil {
+			return false, err
+		}
 	}
-	for _, x := range singles {
+	for _, x := range s.singles() {
 		have, err := a.singleton(ctx, x.kind)
 		if err != nil {
 			return false, err
@@ -539,24 +547,28 @@ func (m *Manager) settings(ctx context.Context, a *api, hostname string) (restar
 	if err != nil {
 		return false, err
 	}
-	for _, want := range throttles {
-		var cur object
-		for _, t := range have {
-			if str(t, "description") == str(want, "description") {
-				cur = t
-			}
-		}
-		if cur == nil {
-			_, err = a.create(ctx, "MtaInboundThrottle", want)
-		} else if !same(cur, want) {
-			err = a.update(ctx, "MtaInboundThrottle", str(cur, "id"), want)
-		} else {
-			continue
-		}
+	for _, want := range s.throttles() {
+		c, err := a.ensure(ctx, "MtaInboundThrottle", "description", have, want)
 		if err != nil {
 			return false, err
 		}
-		restart = true
+		restart = restart || c
+	}
+	for _, step := range []func() (bool, error){
+		func() (bool, error) { return m.hook(ctx, a, s) },
+		func() (bool, error) { return m.spam(ctx, a, s.Options) },
+		func() (bool, error) {
+			if s.Options.Relay != nil {
+				return false, nil
+			}
+			return m.relay(ctx, a, s)
+		},
+	} {
+		c, err := step()
+		if err != nil {
+			return false, err
+		}
+		restart = restart || c
 	}
 
 	changed, err := m.role(ctx, a)

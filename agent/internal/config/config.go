@@ -118,6 +118,8 @@ type Mail struct {
 	Manage bool `json:"manage"`
 	// DownloadBase is a mirror laid out as <base>/v<version>/<file>.
 	DownloadBase string `json:"download_base,omitempty"`
+	// WebmailBase is a mirror for the webmail, laid out as <base>/<version>/<file>.
+	WebmailBase string `json:"webmail_base,omitempty"`
 	// CaddyDir is Caddy's data folder, whose certificate for the mail
 	// server's name is used. Default /var/lib/rootadmin/caddy/caddy.
 	CaddyDir string `json:"caddy_dir,omitempty"`
@@ -297,6 +299,9 @@ func (c *Config) Validate() error {
 	if c.Mail != nil {
 		if base := c.Mail.DownloadBase; base != "" && !validMirror(base) {
 			return fmt.Errorf("mail.download_base %q must be an https URL", base)
+		}
+		if base := c.Mail.WebmailBase; base != "" && !validMirror(base) {
+			return fmt.Errorf("mail.webmail_base %q must be an https URL", base)
 		}
 		if c.Mail.CaddyDir != "" && !filepath.IsAbs(c.Mail.CaddyDir) {
 			return errors.New("mail.caddy_dir must be an absolute path")

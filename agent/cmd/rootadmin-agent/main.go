@@ -136,6 +136,12 @@ func run(log *slog.Logger, args []string) error {
 	if cfg.MailManaged() {
 		a.Mail = func() (string, string) { return runner.Mail.Installed(), mail.Version }
 		go runner.Mail.Watch(ctx, 10*time.Minute, func(err error) { log.Warn("mail certificate", "err", err) })
+		runner.Mail.Notify = c.MailPaused
+		go func() {
+			if err := runner.Mail.Guard(ctx, log); err != nil {
+				log.Warn("mail watch stopped", "err", err)
+			}
+		}()
 	}
 	if a.Native {
 		if err := runner.Native.CleanPublished(); err != nil {
