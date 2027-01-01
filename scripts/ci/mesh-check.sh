@@ -59,27 +59,23 @@ use_fleet one
 wait_for 60 "the panel through Caddy" on one curl -fsk -o /dev/null https://panel.internal/login
 # A Git server on it, with a certificate it trusts.
 on one sh -eu -c '
-  mkdir -p /srv/git/cgi-bin /tmp/web
+  mkdir -p /srv/git /tmp/web
   echo "<h1>I run on two servers</h1>" > /tmp/web/index.html
   cd /tmp/web
   git init -q -b main . && git add . && git -c user.name=Check -c user.email=check@example.com commit -q -m Site
   git clone -q --bare . /srv/git/web.git
-  chown -R nobody /srv/git/web.git
-  printf "%s\n" "#!/bin/sh" "GIT_PROJECT_ROOT=/srv/git GIT_HTTP_EXPORT_ALL=1 exec git http-backend" > /srv/git/cgi-bin/git
-  chmod 755 /srv/git/cgi-bin/git
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=git.internal -addext subjectAltName=DNS:git.internal \
     -keyout /srv/git.key -out /usr/local/share/ca-certificates/git.crt 2> /dev/null
   update-ca-certificates > /dev/null
   cat > /etc/systemd/system/git-server.service <<EOF
 [Service]
-WorkingDirectory=/srv/git
-ExecStart=/usr/bin/python3 -c "import http.server as h, ssl; s = h.ThreadingHTTPServer((\"127.0.0.1\", 8443), h.CGIHTTPRequestHandler); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(\"/usr/local/share/ca-certificates/git.crt\", \"/srv/git.key\"); s.socket = c.wrap_socket(s.socket, server_side=True); s.serve_forever()"
+ExecStart=/usr/bin/python3 /repo/scripts/ci/git-server.py /srv/git /usr/local/share/ca-certificates/git.crt /srv/git.key
 [Install]
 WantedBy=multi-user.target
 EOF
   systemctl enable -q --now git-server
 '
-wait_for 20 "the Git server" on one git ls-remote https://git.internal:8443/cgi-bin/git/web.git
+wait_for 20 "the Git server" on one git ls-remote https://git.internal:8443/web.git
 
 echo "== The other server joins the panel"
 start two "$TWO"

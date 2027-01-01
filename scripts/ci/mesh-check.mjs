@@ -64,7 +64,7 @@ if (what === 'set-up') {
   step('A project on both servers')
   const { projectId } = await run(web, 'project.create', {
     name: 'Web',
-    repoUrl: 'https://git.internal:8443/cgi-bin/git/web.git',
+    repoUrl: 'https://git.internal:8443/web.git',
     branch: 'main',
     serverId: one,
   })
