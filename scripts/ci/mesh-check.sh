@@ -93,7 +93,8 @@ on one "$NODE" scripts/ci/mesh-check.mjs set-up "$ONE:51888"
 echo "== The registry answers only on the mesh, and only with a certificate"
 on one sh -c 'ss -Hltn "sport = :5443"'
 [ "$(on one sh -c 'ss -Hltn "sport = :5443"' | awk '{print $4}')" = 10.88.0.1:5443 ]
-certs=/etc/docker/certs.d/10.88.0.1:5443
+certs=/root/registry # curl would take what follows a colon as a passphrase
+on two ln -s /etc/docker/certs.d/10.88.0.1:5443 $certs
 on two curl -fsS -o /dev/null --cacert "$certs/ca.crt" --cert "$certs/client.cert" --key "$certs/client.key" https://10.88.0.1:5443/v2/
 if on two curl -fsS -o /dev/null --cacert "$certs/ca.crt" https://10.88.0.1:5443/v2/; then
   echo "It answered without a certificate"; exit 1
