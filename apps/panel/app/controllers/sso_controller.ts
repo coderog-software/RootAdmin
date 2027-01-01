@@ -33,8 +33,8 @@ export default class SsoController {
     }
   }
 
-  /** GET /login/sso/callback: back from the provider with a code. */
-  async callback(ctx: HttpContext) {
+  /** GET /login/sso/finish: back from the provider with a code, by way of landing_middleware. */
+  async finish(ctx: HttpContext) {
     const { request, response, session } = ctx
     const c = await ssoConfig()
     if (!c.enabled) return response.redirect().withQs(false).toRoute('session.create')
