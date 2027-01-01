@@ -8,92 +8,12 @@
 //
 // Data made in the old release must come through all three, and an agent on
 // "another server" must follow the panel by itself.
-import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { setTimeout as sleep } from 'node:timers/promises'
-import { DatabaseSync } from 'node:sqlite'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { PANEL, login, read, settled, setUpOwner, sh, step, waitFor } from './panel.mjs'
 
 const { NEW, NEXT, BROKEN } = process.env
-const PANEL = 'http://127.0.0.1:3333'
-const DB = '/var/lib/rootadmin/panel/db.sqlite3'
-const EMAIL = 'owner@example.com'
-const PASSWORD = 'a-long-passphrase-for-the-upgrade-check'
-const step = (text) => console.log(`\n== ${text}`)
-
-function sh(command, { fails = false } = {}) {
-  const r = spawnSync('sh', ['-c', command], { encoding: 'utf8' })
-  process.stdout.write(r.stdout + r.stderr)
-  assert.equal(r.status !== 0, fails, `${command} exited with ${r.status}`)
-  return r.stdout.trim()
-}
 const installed = () => /^VERSION=(.*)$/m.exec(readFileSync('/etc/rootadmin/release', 'utf8'))[1]
-
-async function waitFor(what, seconds, check) {
-  for (let i = 0; i < seconds; i++) {
-    const found = await check().catch(() => null)
-    if (found) return found
-    await sleep(1000)
-  }
-  throw new Error(`Timed out waiting for ${what}`)
-}
-
-/** A browser session, just enough for forms and Inertia pages. */
-function browser() {
-  const jar = new Map()
-  const call = async (method, path, body) => {
-    const res = await fetch(PANEL + path, {
-      method,
-      redirect: 'manual',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Cookie': [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
-        'X-XSRF-TOKEN': decodeURIComponent(jar.get('XSRF-TOKEN') ?? ''),
-      },
-      body: body && JSON.stringify(body),
-    })
-    for (const c of res.headers.getSetCookie()) {
-      const [pair] = c.split(';')
-      jar.set(pair.slice(0, pair.indexOf('=')), pair.slice(pair.indexOf('=') + 1))
-    }
-    return { status: res.status, location: res.headers.get('location'), text: await res.text() }
-  }
-  return call
-}
-async function login() {
-  const call = browser()
-  await call('GET', '/login')
-  const res = await call('POST', '/login', { email: EMAIL, password: PASSWORD })
-  assert.equal(res.status, 302, 'the owner can sign in')
-  assert.ok(!res.location.endsWith('/login'), 'the owner can sign in')
-  return call
-}
-
-/** Read from a copy, so the running panel is never in the way. */
-function read(fn) {
-  const copy = '/tmp/upgrade-check.sqlite3'
-  copyFileSync(DB, copy)
-  if (existsSync(`${DB}-journal`)) copyFileSync(`${DB}-journal`, `${copy}-journal`)
-  const db = new DatabaseSync(copy)
-  try {
-    return fn(db)
-  } finally {
-    db.close()
-    rmSync(copy, { force: true })
-    rmSync(`${copy}-journal`, { force: true })
-  }
-}
-const operation = (name) =>
-  read((db) =>
-    db.prepare('select * from operations where name = ? order by created_at desc').get(name)
-  )
-async function settled(name, seconds) {
-  return waitFor(`${name} to finish`, seconds, async () => {
-    const op = operation(name)
-    return op && !['queued', 'running'].includes(op.status) ? op : null
-  })
-}
 
 // Rows people made. What they hold may gain columns, never lose or change values.
 const TABLES = ['users', 'projects', 'secrets', 'audit_events', 'servers']
@@ -138,17 +58,7 @@ const OLD = installed()
 const HOST = sh('hostname')
 
 step(`Make data in ${OLD}`)
-const token = /^SETUP_TOKEN=(.*)$/m.exec(readFileSync('/etc/rootadmin/panel.env', 'utf8'))[1]
-const setup = browser()
-await setup('GET', `/setup?token=${token}`)
-const made = await setup('POST', '/setup', {
-  fullName: 'Owner',
-  email: EMAIL,
-  password: PASSWORD,
-  password_confirmation: PASSWORD,
-  setupToken: token,
-})
-assert.equal(made.status, 302, 'setup')
+const setup = await setUpOwner()
 const { id: serverId } = read((db) => db.prepare('select id from servers').get())
 for (const [name, input] of [
   ['secret.set', { name: 'UPGRADE_CHECK', value: 'kept-secret' }],

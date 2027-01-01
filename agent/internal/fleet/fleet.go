@@ -57,8 +57,13 @@ type Manager struct {
 	Dial func(ctx context.Context, addr string) error
 }
 
+// state is what Restore needs after a reboot: the kernel forgets the
+// interface. Port is 0 in a file from before it was kept here.
 type state struct {
 	Address string `json:"address"`
+	Bits    int    `json:"bits,omitempty"`
+	Port    int    `json:"port,omitempty"`
+	Peers   []Peer `json:"peers,omitempty"`
 }
 
 func (m *Manager) run(ctx context.Context, name string, args ...string) (string, error) {
@@ -73,20 +78,22 @@ func (m *Manager) run(ctx context.Context, name string, args ...string) (string,
 }
 
 // Address is this server's mesh address, or "" before it joined.
-func (m *Manager) Address() string {
-	raw, err := os.ReadFile(filepath.Join(m.Dir, "state.json"))
-	if err != nil {
-		return ""
-	}
+func (m *Manager) Address() string { return m.load().Address }
+
+func (m *Manager) load() state {
 	var s state
-	if json.Unmarshal(raw, &s) != nil {
-		return ""
+	raw, err := os.ReadFile(filepath.Join(m.Dir, "state.json"))
+	if err != nil || json.Unmarshal(raw, &s) != nil {
+		return state{}
 	}
-	return s.Address
+	return s
 }
 
-func (m *Manager) saveAddress(addr string) error {
-	raw, _ := json.Marshal(state{Address: addr})
+func (m *Manager) save(s state) error {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
 	return writePrivate(filepath.Join(m.Dir, "state.json"), raw)
 }
 
@@ -182,35 +189,150 @@ func (m *Manager) MeshInit(ctx context.Context, a InitArgs) (map[string]any, err
 	if err := os.MkdirAll(m.Dir, 0o700); err != nil {
 		return nil, err
 	}
-	keyPath, pub, err := m.privateKey()
+	s := m.load() // joining again keeps the peers
+	s.Address, s.Port = ip.String(), a.ListenPort
+	s.Bits, _ = n.Mask.Size()
+	pub, err := m.up(ctx, s)
 	if err != nil {
 		return nil, err
 	}
+	if err := m.save(s); err != nil {
+		return nil, err
+	}
+	return map[string]any{"publicKey": pub, "address": s.Address, "listenPort": s.Port}, nil
+}
+
+// up makes the interface if it is missing and gives it its key and address.
+func (m *Manager) up(ctx context.Context, s state) (public string, err error) {
+	keyPath, pub, err := m.privateKey()
+	if err != nil {
+		return "", err
+	}
 	if _, err := m.run(ctx, "ip", "link", "show", "dev", Interface); err != nil {
 		if _, err := m.run(ctx, "ip", "link", "add", "dev", Interface, "type", "wireguard"); err != nil {
-			return nil, fmt.Errorf("cannot create the WireGuard interface (is wireguard-tools installed and the kernel module available?): %w", err)
+			return "", fmt.Errorf("cannot create the WireGuard interface (is wireguard-tools installed and the kernel module available?): %w", err)
 		}
 	}
-	if _, err := m.run(ctx, "wg", "set", Interface, "listen-port", strconv.Itoa(a.ListenPort), "private-key", keyPath); err != nil {
+	for _, args := range [][]string{
+		{"wg", "set", Interface, "listen-port", strconv.Itoa(s.Port), "private-key", keyPath},
+		{"ip", "address", "replace", fmt.Sprintf("%s/%d", s.Address, s.Bits), "dev", Interface},
+		{"ip", "link", "set", "up", "dev", Interface},
+	} {
+		if _, err := m.run(ctx, args[0], args[1:]...); err != nil {
+			return "", err
+		}
+	}
+	return pub, nil
+}
+
+// Restore brings the mesh back when the agent starts: after a reboot the
+// interface is gone. Does nothing on a server that never joined.
+func (m *Manager) Restore(ctx context.Context) error {
+	s := m.load()
+	if s.Address == "" {
+		return nil
+	}
+	if s.Port == 0 {
+		// Joined with an older agent: keep what the running interface has.
+		out, err := m.run(ctx, "wg", "show", Interface, "dump")
+		if err != nil {
+			return fmt.Errorf("the mesh has to be joined again from the panel: %w", err)
+		}
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		own := strings.Split(lines[0], "\t")
+		if len(own) < 3 {
+			return errors.New("the mesh has to be joined again from the panel")
+		}
+		s.Bits = 16
+		if s.Port, err = strconv.Atoi(own[2]); err != nil {
+			return err
+		}
+		for _, line := range lines[1:] {
+			if f := strings.Split(line, "\t"); len(f) >= 4 {
+				p := Peer{PublicKey: f[0], Endpoint: f[2], Address: strings.TrimSuffix(f[3], "/32")}
+				if ValidPeer(p) == nil {
+					s.Peers = append(s.Peers, p)
+				}
+			}
+		}
+		if err := m.save(s); err != nil {
+			return err
+		}
+	}
+	if _, err := m.up(ctx, s); err != nil {
+		return err
+	}
+	_, err := m.MeshApply(ctx, s.Peers)
+	return err
+}
+
+// StartStranded starts the containers Docker could not start at boot because
+// the mesh address they publish on did not exist yet; Docker does not try
+// again. Containers that were stopped on purpose stay stopped. It waits for
+// Docker, and returns the names of the ones it started.
+func (m *Manager) StartStranded(ctx context.Context) ([]string, error) {
+	addr := m.Address()
+	if addr == "" {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	var out string
+	for {
+		var err error
+		if out, err = m.run(ctx, "docker", "ps", "--all", "--quiet", "--filter", "label=rootadmin.managed=true",
+			"--filter", "status=exited", "--filter", "status=created"); err == nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(5 * time.Second):
+		}
+	}
+	ids := strings.Fields(out)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	out, err := m.run(ctx, "docker", append([]string{"inspect", "--format",
+		`{"name":{{json .Name}},"error":{{json .State.Error}},"ports":{{json .HostConfig.PortBindings}}}`, "--"}, ids...)...)
+	if err != nil {
 		return nil, err
 	}
-	ones, _ := n.Mask.Size()
-	cidr := fmt.Sprintf("%s/%d", ip.String(), ones)
-	if _, err := m.run(ctx, "ip", "address", "replace", cidr, "dev", Interface); err != nil {
-		return nil, err
+	var started []string
+	var failed error
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		var c struct {
+			Name  string
+			Error string
+			Ports map[string][]struct{ HostIp string }
+		}
+		if json.Unmarshal([]byte(line), &c) != nil || c.Error == "" {
+			continue
+		}
+		onMesh := false
+		for _, bindings := range c.Ports {
+			for _, b := range bindings {
+				onMesh = onMesh || b.HostIp == addr
+			}
+		}
+		if !onMesh {
+			continue
+		}
+		name := strings.TrimPrefix(c.Name, "/")
+		if _, err := m.run(ctx, "docker", "start", "--", name); err != nil {
+			failed = errors.Join(failed, err)
+			continue
+		}
+		started = append(started, name)
 	}
-	if _, err := m.run(ctx, "ip", "link", "set", "up", "dev", Interface); err != nil {
-		return nil, err
-	}
-	if err := m.saveAddress(ip.String()); err != nil {
-		return nil, err
-	}
-	return map[string]any{"publicKey": pub, "address": ip.String(), "listenPort": a.ListenPort}, nil
+	return started, failed
 }
 
 // MeshApply makes the peer list exactly the one given.
 func (m *Manager) MeshApply(ctx context.Context, peers []Peer) (map[string]any, error) {
-	if m.Address() == "" {
+	s := m.load()
+	if s.Address == "" {
 		return nil, errors.New("this server has not joined the mesh yet")
 	}
 	if len(peers) > MaxPeers {
@@ -241,6 +363,10 @@ func (m *Manager) MeshApply(ctx context.Context, peers []Peer) (map[string]any, 
 			"endpoint", p.Endpoint, "allowed-ips", p.Address+"/32", "persistent-keepalive", "25"); err != nil {
 			return nil, err
 		}
+	}
+	s.Peers = peers
+	if err := m.save(s); err != nil {
+		return nil, err
 	}
 	return map[string]any{"peers": len(peers), "removed": removed}, nil
 }

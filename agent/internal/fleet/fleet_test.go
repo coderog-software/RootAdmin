@@ -271,3 +271,68 @@ func TestImagesStayPrivate(t *testing.T) {
 		t.Fatal("pulls are only from the private registry")
 	}
 }
+
+func TestRestoreAfterReboot(t *testing.T) {
+	ctx := context.Background()
+	m, f := newManager(t)
+	if err := m.Restore(ctx); err != nil || len(f.calls) != 0 {
+		t.Fatalf("a server that never joined: %v %v", err, f.calls)
+	}
+	if _, err := m.MeshInit(ctx, InitArgs{Address: "10.88.0.1/16", ListenPort: 51900}); err != nil {
+		t.Fatal(err)
+	}
+	peer := key(t)
+	if _, err := m.MeshApply(ctx, []Peer{{PublicKey: peer, Endpoint: "203.0.113.7:51888", Address: "10.88.0.2"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.MeshInit(ctx, InitArgs{Address: "10.88.0.1/16", ListenPort: 51900}); err != nil {
+		t.Fatal(err) // joining again keeps the peers
+	}
+	restored := func() {
+		t.Helper()
+		f.calls = nil
+		if err := m.Restore(ctx); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"wg set ra-mesh listen-port 51900 private-key",
+			"ip address replace 10.88.0.1/16 dev ra-mesh",
+			"ip link set up dev ra-mesh",
+			"wg set ra-mesh peer " + peer + " endpoint 203.0.113.7:51888 allowed-ips 10.88.0.2/32",
+		} {
+			if !f.ran(want) {
+				t.Fatalf("missing %q in %v", want, f.calls)
+			}
+		}
+	}
+	restored()
+
+	// Joined with an older agent, which kept only the address.
+	if err := os.WriteFile(filepath.Join(m.Dir, "state.json"), []byte(`{"address":"10.88.0.1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Restore(ctx); err == nil {
+		t.Fatal("without an interface there is nothing to restore from")
+	}
+	f.out["wg show ra-mesh dump"] = "priv\tpub\t51900\toff\n" + peer + "\t(none)\t203.0.113.7:51888\t10.88.0.2/32\t0\t0\t0\t25\n"
+	restored()
+	delete(f.out, "wg show ra-mesh dump")
+	restored()
+}
+
+func TestStartStrandedLeavesStoppedContainers(t *testing.T) {
+	ctx := context.Background()
+	m, f := newManager(t)
+	if _, err := m.MeshInit(ctx, InitArgs{Address: "10.88.0.1/16", ListenPort: 51888}); err != nil {
+		t.Fatal(err)
+	}
+	f.out["docker ps"] = "a\nb\nc\n"
+	f.out["docker inspect"] = `{"name":"/ra-registry","error":"failed to bind host port 10.88.0.1:5443/tcp","ports":{"5000/tcp":[{"HostIp":"10.88.0.1","HostPort":"5443"}]}}
+{"name":"/stopped","error":"","ports":{"80/tcp":[{"HostIp":"10.88.0.1","HostPort":"20001"}]}}
+{"name":"/local","error":"port is already allocated","ports":{"80/tcp":[{"HostIp":"127.0.0.1","HostPort":"20002"}]}}
+`
+	started, err := m.StartStranded(ctx)
+	if err != nil || strings.Join(started, " ") != "ra-registry" || f.ran("docker start -- stopped") || f.ran("docker start -- local") {
+		t.Fatalf("%v %v %v", started, err, f.calls)
+	}
+}
