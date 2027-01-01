@@ -38,9 +38,10 @@ async function connected(web) {
     await new Promise((r) => setTimeout(r, 5000))
   }
 }
+/** Build, which also deploys: auto-deploy is on. */
 async function build(web, projectId) {
-  await run(web, 'project.build', { projectId })
-  return row('select * from builds where project_id = ? order by number desc', projectId)
+  const { deployment } = await run(web, 'project.build', { projectId })
+  assert.ok(deployment?.id, 'the build was deployed')
 }
 
 if (what === 'set-up') {
@@ -69,14 +70,15 @@ if (what === 'set-up') {
     serverId: one,
   })
   // This server can build it without Docker, and does while it is the only one.
-  const alone = await build(web, projectId)
+  await build(web, projectId)
   await run(web, 'project.configure', { projectId, productionDomain: 'web.internal' })
   await run(web, 'project.servers.set', { projectId, serverIds: [two] })
-  await run(web, 'project.scale', { projectId, replicas: 2 })
-  const early = { projectId, buildId: alone.id, environment: 'production' }
-  assert.match(await run(web, 'project.deploy', early, { fails: true }), /build the project again/)
-  const { id: buildId } = await build(web, projectId)
-  await run(web, 'project.deploy', { projectId, buildId, environment: 'production' })
+  const twoCopies = { projectId, replicas: 2 }
+  const tooEarly = await run(web, 'project.scale', twoCopies, { fails: true })
+  assert.match(tooEarly, /build the project again/)
+  assert.equal(row('select replicas from projects').replicas, 1, 'a failed scale changes nothing')
+  await build(web, projectId)
+  await run(web, 'project.scale', twoCopies)
 } else if (what === 'after-restart') {
   const web = await login()
   await online('one')
@@ -84,8 +86,7 @@ if (what === 'set-up') {
   await connected(web)
   step('Deploying again still reaches both servers')
   const { id: projectId } = row('select id from projects')
-  const { id: buildId } = await build(web, projectId)
-  await run(web, 'project.deploy', { projectId, buildId, environment: 'production' })
+  await build(web, projectId)
   sh('docker ps')
 } else {
   throw new Error(`Unknown step ${what}`)
