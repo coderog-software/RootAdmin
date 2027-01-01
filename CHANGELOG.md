@@ -9,6 +9,10 @@ after its version as its notes, and panels show them under **Settings, Updates**
 
 - On every supported system, a native project can no longer listen on another project's port or the panel's. In 0.1.0-beta.6 this only worked on Debian 13 and Ubuntu 26.04. Deploy native projects once more to apply it.
 
+### Fixed
+
+- Single sign-on did not work in browsers: coming back from the provider, the panel said the sign-in link had expired. Nothing needs to change at your provider.
+
 ## 0.1.0-beta.6
 
 ### Security

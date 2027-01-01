@@ -13,7 +13,7 @@ export interface ApiDefinition {
   }
   sso: {
     start: typeof routes['sso.start']
-    callback: typeof routes['sso.callback']
+    finish: typeof routes['sso.finish']
   }
   mfa: {
     challenge: typeof routes['mfa.challenge']

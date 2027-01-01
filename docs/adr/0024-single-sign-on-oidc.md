@@ -16,6 +16,11 @@ OIDC providers use.
 - **Authorization code flow with PKCE (S256), state and nonce**, all random per sign-in and
   held in the server-side session for 10 minutes. The client secret goes in the
   `Authorization: Basic` header (client_secret_basic); public clients send no secret.
+- **A landing page on the way back.** The session cookie is `SameSite=Strict`, so browsers
+  leave it out when the provider sends the person back. `/login/sso/callback` therefore
+  answers before the session is read, with a small page that moves on to
+  `/login/sso/finish`, where the cookie is sent and the checks above run. This keeps the
+  cookie strict everywhere. The callback URL registered at the provider does not change.
 - **Hand-written verification with `node:crypto`.** Discovery is checked (issuer must
   match, endpoints must be https) and cached for an hour; signing keys come from the JWKS
   and are re-fetched once when an unknown `kid` appears. ID tokens must be RS/PS/ES

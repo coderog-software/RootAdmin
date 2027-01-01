@@ -73,17 +73,17 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['start']>>>
     }
   }
-  'sso.callback': {
+  'sso.finish': {
     methods: ["GET","HEAD"]
-    pattern: '/login/sso/callback'
+    pattern: '/login/sso/finish'
     types: {
       body: {}
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['callback']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['finish']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['finish']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sso_controller').default['finish']>>>
     }
   }
   'mfa.challenge': {

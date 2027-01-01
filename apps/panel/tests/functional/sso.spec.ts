@@ -80,16 +80,24 @@ function fakeProvider() {
   return state
 }
 
-/** A browser: keeps cookies, never follows redirects. */
+/**
+ * A browser: keeps cookies, never follows redirects. With fromAnotherSite it
+ * leaves SameSite=Strict cookies out, as browsers do when another site sends
+ * someone here.
+ */
 function browser() {
   const jar = new Map<string, string>()
-  return async (path: string, init: RequestInit = {}) => {
+  const strict = new Set<string>()
+  return async (path: string, init: RequestInit = {}, fromAnotherSite = false) => {
     const res = await fetch(path.startsWith('http') ? path : `${base()}${path}`, {
       ...init,
       redirect: 'manual',
       headers: {
         ...(init.headers as Record<string, string>),
-        Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+        Cookie: [...jar]
+          .filter(([k]) => !fromAnotherSite || !strict.has(k))
+          .map(([k, v]) => `${k}=${v}`)
+          .join('; '),
         ...(jar.has('XSRF-TOKEN')
           ? { 'X-XSRF-TOKEN': decodeURIComponent(jar.get('XSRF-TOKEN')!) }
           : {}),
@@ -99,6 +107,8 @@ function browser() {
       const [pair] = c.split(';')
       const i = pair.indexOf('=')
       jar.set(pair.slice(0, i), pair.slice(i + 1))
+      if (/;\s*samesite=strict/i.test(c)) strict.add(pair.slice(0, i))
+      else strict.delete(pair.slice(0, i))
     }
     return res
   }
@@ -119,6 +129,15 @@ async function configure(by: User, extra: Record<string, unknown> = {}) {
   return operation
 }
 
+/** Back from the provider: the landing page, then the step it moves on to. */
+async function comeBack(go: ReturnType<typeof browser>, query: string) {
+  const landing = await go(`/login/sso/callback?${query}`, {}, true)
+  const html = await landing.text()
+  const next = html.match(/http-equiv="refresh" content="0;url=([^"]*)"/)?.[1]
+  if (!next) throw new Error(`no landing page (HTTP ${landing.status})`)
+  return { landing, next, back: await go(next.replaceAll('&amp;', '&')) }
+}
+
 /** Runs the whole sign-in: start, provider, callback. Returns where it ended. */
 async function signInWith(
   provider: ReturnType<typeof fakeProvider>,
@@ -132,7 +151,7 @@ async function signInWith(
   provider.challenge = to.searchParams.get('code_challenge')!
   provider.nonce = to.searchParams.get('nonce')!
   provider.claims = claims
-  const back = await go(`/login/sso/callback?code=${code}&state=${to.searchParams.get('state')}`)
+  const { back } = await comeBack(go, `code=${code}&state=${to.searchParams.get('state')}`)
   return { go, to, location: back.headers.get('location') ?? '', status: back.status }
 }
 
@@ -275,8 +294,24 @@ test.group('Single sign-on', (group) => {
     const go = browser()
     await go('/login')
     await go('/login/sso')
-    const res = await go('/login/sso/callback?code=good-code&state=forged')
-    assert.equal(res.headers.get('location'), '/login')
+    const { back } = await comeBack(go, 'code=good-code&state=forged')
+    assert.equal(back.headers.get('location'), '/login')
+  })
+
+  test('the page the provider returns to leaves the session alone', async ({ assert }) => {
+    fakeProvider()
+    await configure(await user())
+    const go = browser()
+    await go('/login')
+    await go('/login/sso')
+    const { landing, next } = await comeBack(go, 'code=a%22%3E%3Cscript%3Ex&state=%26%27b')
+    assert.equal(landing.status, 200)
+    assert.lengthOf(landing.headers.getSetCookie(), 0)
+    assert.equal(landing.headers.get('cache-control'), 'no-store')
+    assert.equal(landing.headers.get('referrer-policy'), 'no-referrer')
+    assert.match(landing.headers.get('content-security-policy')!, /default-src 'none'/)
+    // Only our own address, with the query unable to leave the attribute.
+    assert.equal(next, '/login/sso/finish?code=a%22%3E%3Cscript%3Ex&amp;state=%26%27b')
   })
 
   test('accounts can be created on first sign-in, with roles from groups', async ({ assert }) => {

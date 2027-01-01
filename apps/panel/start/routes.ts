@@ -36,10 +36,8 @@ router
     router.get('login', [controllers.Session, 'create']).as('session.create')
     router.post('login', [controllers.Session, 'store']).as('session.store').use(authThrottle)
     router.get('login/sso', [controllers.Sso, 'start']).as('sso.start').use(ssoThrottle)
-    router
-      .get('login/sso/callback', [controllers.Sso, 'callback'])
-      .as('sso.callback')
-      .use(ssoThrottle)
+    // The provider sends people to /login/sso/callback, which landing_middleware answers.
+    router.get('login/sso/finish', [controllers.Sso, 'finish']).as('sso.finish').use(ssoThrottle)
     router.get('login/verify', [controllers.Session, 'challenge']).as('mfa.challenge')
     router
       .post('login/verify', [controllers.Session, 'verify'])

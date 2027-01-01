@@ -38,11 +38,11 @@ const routes = {
     tokens: [[0,"login"],[0,"sso"]],
     types: placeholder as Registry['sso.start']['types'],
   },
-  'sso.callback': {
+  'sso.finish': {
     methods: ["GET","HEAD"],
-    pattern: '/login/sso/callback',
-    tokens: [[0,"login"],[0,"sso"],[0,"callback"]],
-    types: placeholder as Registry['sso.callback']['types'],
+    pattern: '/login/sso/finish',
+    tokens: [[0,"login"],[0,"sso"],[0,"finish"]],
+    types: placeholder as Registry['sso.finish']['types'],
   },
   'mfa.challenge': {
     methods: ["GET","HEAD"],
