@@ -23,6 +23,8 @@ export type ScannedRoutes = {
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.index': { paramsTuple?: []; params?: {} }
     'servers.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'domains.index': { paramsTuple?: []; params?: {} }
@@ -57,6 +59,10 @@ export type ScannedRoutes = {
     'settings.tokens': { paramsTuple?: []; params?: {} }
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
     'settings.tokens.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.connections': { paramsTuple?: []; params?: {} }
+    'settings.connections.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'oauth.consent': { paramsTuple?: []; params?: {} }
+    'oauth.decide': { paramsTuple?: []; params?: {} }
     'copilot.state': { paramsTuple?: []; params?: {} }
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'copilot.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -81,8 +87,6 @@ export type ScannedRoutes = {
     'settings.sso': { paramsTuple?: []; params?: {} }
     'audit.index': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
-    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.index': { paramsTuple?: []; params?: {} }
     'agents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'approvals.index': { paramsTuple?: []; params?: {} }
@@ -141,6 +145,10 @@ export type ScannedRoutes = {
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'oauth.resource': { paramsTuple?: []; params?: {} }
+    'oauth.resource.mcp': { paramsTuple?: []; params?: {} }
+    'oauth.server': { paramsTuple?: []; params?: {} }
+    'oauth.token': { paramsTuple?: []; params?: {} }
     'mcp': { paramsTuple?: []; params?: {} }
     'mcp.get': { paramsTuple?: []; params?: {} }
     'mcp.delete': { paramsTuple?: []; params?: {} }
@@ -180,6 +188,8 @@ export type ScannedRoutes = {
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
+    'settings.connections': { paramsTuple?: []; params?: {} }
+    'oauth.consent': { paramsTuple?: []; params?: {} }
     'copilot.state': { paramsTuple?: []; params?: {} }
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
@@ -225,6 +235,9 @@ export type ScannedRoutes = {
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'oauth.resource': { paramsTuple?: []; params?: {} }
+    'oauth.resource.mcp': { paramsTuple?: []; params?: {} }
+    'oauth.server': { paramsTuple?: []; params?: {} }
     'mcp.get': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
@@ -262,6 +275,8 @@ export type ScannedRoutes = {
     'settings.profile': { paramsTuple?: []; params?: {} }
     'settings.security': { paramsTuple?: []; params?: {} }
     'settings.tokens': { paramsTuple?: []; params?: {} }
+    'settings.connections': { paramsTuple?: []; params?: {} }
+    'oauth.consent': { paramsTuple?: []; params?: {} }
     'copilot.state': { paramsTuple?: []; params?: {} }
     'copilot.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team': { paramsTuple?: []; params?: {} }
@@ -307,6 +322,9 @@ export type ScannedRoutes = {
     'api.operations.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs': { paramsTuple?: []; params?: {} }
     'agent.imports.archive': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'oauth.resource': { paramsTuple?: []; params?: {} }
+    'oauth.resource.mcp': { paramsTuple?: []; params?: {} }
+    'oauth.server': { paramsTuple?: []; params?: {} }
     'mcp.get': { paramsTuple?: []; params?: {} }
   }
   POST: {
@@ -317,6 +335,8 @@ export type ScannedRoutes = {
     'login_link.store': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
     'operations.store': { paramsTuple?: []; params?: {} }
     'operations.cancel': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'imports.preview': { paramsTuple?: []; params?: {} }
     'imports.cpanel': { paramsTuple?: []; params?: {} }
     'imports.cpanel.fetch': { paramsTuple?: []; params?: {} }
@@ -325,6 +345,7 @@ export type ScannedRoutes = {
     'settings.mfa.confirm': { paramsTuple?: []; params?: {} }
     'settings.mfa.recovery': { paramsTuple?: []; params?: {} }
     'settings.tokens.store': { paramsTuple?: []; params?: {} }
+    'oauth.decide': { paramsTuple?: []; params?: {} }
     'copilot.chat': { paramsTuple?: []; params?: {} }
     'copilot.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'copilot.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -337,8 +358,6 @@ export type ScannedRoutes = {
     'backups.key': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.updates.store': { paramsTuple?: []; params?: {} }
     'audit.verify': { paramsTuple?: []; params?: {} }
-    'operations.approve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'operations.reject': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'customers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'resellers.invite': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agents.store': { paramsTuple?: []; params?: {} }
@@ -359,6 +378,7 @@ export type ScannedRoutes = {
     'agent.jobs.result': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.jobs.log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'hooks.git': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'oauth.token': { paramsTuple?: []; params?: {} }
     'mcp': { paramsTuple?: []; params?: {} }
   }
   PUT: {
@@ -369,6 +389,7 @@ export type ScannedRoutes = {
   DELETE: {
     'settings.mfa.disable': { paramsTuple?: []; params?: {} }
     'settings.tokens.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.connections.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'copilot.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.team.invite.revoke': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'servers.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

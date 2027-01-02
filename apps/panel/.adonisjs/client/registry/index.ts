@@ -122,6 +122,18 @@ const routes = {
     tokens: [[0,"operations"],[1,"id"],[0,"cancel"]],
     types: placeholder as Registry['operations.cancel']['types'],
   },
+  'operations.approve': {
+    methods: ["POST"],
+    pattern: '/operations/:id/approve',
+    tokens: [[0,"operations"],[1,"id"],[0,"approve"]],
+    types: placeholder as Registry['operations.approve']['types'],
+  },
+  'operations.reject': {
+    methods: ["POST"],
+    pattern: '/operations/:id/reject',
+    tokens: [[0,"operations"],[1,"id"],[0,"reject"]],
+    types: placeholder as Registry['operations.reject']['types'],
+  },
   'servers.index': {
     methods: ["GET","HEAD"],
     pattern: '/servers',
@@ -326,6 +338,30 @@ const routes = {
     tokens: [[0,"settings"],[0,"tokens"],[1,"id"]],
     types: placeholder as Registry['settings.tokens.destroy']['types'],
   },
+  'settings.connections': {
+    methods: ["GET","HEAD"],
+    pattern: '/settings/connections',
+    tokens: [[0,"settings"],[0,"connections"]],
+    types: placeholder as Registry['settings.connections']['types'],
+  },
+  'settings.connections.destroy': {
+    methods: ["DELETE"],
+    pattern: '/settings/connections/:id',
+    tokens: [[0,"settings"],[0,"connections"],[1,"id"]],
+    types: placeholder as Registry['settings.connections.destroy']['types'],
+  },
+  'oauth.consent': {
+    methods: ["GET","HEAD"],
+    pattern: '/oauth/consent',
+    tokens: [[0,"oauth"],[0,"consent"]],
+    types: placeholder as Registry['oauth.consent']['types'],
+  },
+  'oauth.decide': {
+    methods: ["POST"],
+    pattern: '/oauth/consent',
+    tokens: [[0,"oauth"],[0,"consent"]],
+    types: placeholder as Registry['oauth.decide']['types'],
+  },
   'copilot.state': {
     methods: ["GET","HEAD"],
     pattern: '/copilot/state',
@@ -469,18 +505,6 @@ const routes = {
     pattern: '/audit/verify',
     tokens: [[0,"audit"],[0,"verify"]],
     types: placeholder as Registry['audit.verify']['types'],
-  },
-  'operations.approve': {
-    methods: ["POST"],
-    pattern: '/operations/:id/approve',
-    tokens: [[0,"operations"],[1,"id"],[0,"approve"]],
-    types: placeholder as Registry['operations.approve']['types'],
-  },
-  'operations.reject': {
-    methods: ["POST"],
-    pattern: '/operations/:id/reject',
-    tokens: [[0,"operations"],[1,"id"],[0,"reject"]],
-    types: placeholder as Registry['operations.reject']['types'],
   },
   'agents.index': {
     methods: ["GET","HEAD"],
@@ -829,6 +853,30 @@ const routes = {
     pattern: '/hooks/git/:id',
     tokens: [[0,"hooks"],[0,"git"],[1,"id"]],
     types: placeholder as Registry['hooks.git']['types'],
+  },
+  'oauth.resource': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-protected-resource',
+    tokens: [[0,".well-known"],[0,"oauth-protected-resource"]],
+    types: placeholder as Registry['oauth.resource']['types'],
+  },
+  'oauth.resource.mcp': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-protected-resource/mcp',
+    tokens: [[0,".well-known"],[0,"oauth-protected-resource"],[0,"mcp"]],
+    types: placeholder as Registry['oauth.resource.mcp']['types'],
+  },
+  'oauth.server': {
+    methods: ["GET","HEAD"],
+    pattern: '/.well-known/oauth-authorization-server',
+    tokens: [[0,".well-known"],[0,"oauth-authorization-server"]],
+    types: placeholder as Registry['oauth.server']['types'],
+  },
+  'oauth.token': {
+    methods: ["POST"],
+    pattern: '/oauth/token',
+    tokens: [[0,"oauth"],[0,"token"]],
+    types: placeholder as Registry['oauth.token']['types'],
   },
   'mcp': {
     methods: ["POST"],

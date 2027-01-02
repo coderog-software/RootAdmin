@@ -162,6 +162,7 @@ export class OperationEngine {
       actorKind: actor.kind,
       actorName: actor.name,
       via: actor.via,
+      connectionId: actor.connectionId ?? null,
       idempotencyKey: key && actor.id !== null ? key : null,
       requiresApproval: approval,
       attempts: 0,
@@ -193,7 +194,13 @@ export class OperationEngine {
       .whereIn('role', ['owner', 'admin'])
       .whereNull('disabled_at')
       .count('* as total')
-    const denied = denyDecision(def, op.actorId, approver, Number(admins[0].$extras.total))
+    const denied = denyDecision(
+      def,
+      op.actorId,
+      approver,
+      Number(admins[0].$extras.total),
+      op.connectionId !== null
+    )
     if (denied) throw new OperationError('forbidden', denied)
 
     // Conditional update: two admins deciding at once cannot both win.

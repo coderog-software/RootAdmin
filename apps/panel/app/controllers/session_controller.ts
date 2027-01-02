@@ -5,7 +5,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { errors } from '@adonisjs/auth'
 import { audit } from '#services/audit_log'
 import { actorFromUser } from '#services/actor'
-import { PENDING_KEY, completeSignIn, holdForMfa } from '#services/sign_in'
+import { PENDING_KEY, completeSignIn, holdForMfa, redirectAfterSignIn } from '#services/sign_in'
 import { publicSsoConfig, ssoConfig } from '#services/oidc'
 
 const PENDING_TTL_MS = 5 * 60 * 1000
@@ -51,7 +51,7 @@ export default class SessionController {
       return response.redirect().toRoute('mfa.challenge')
     }
     await completeSignIn(user, ctx, 'password')
-    return response.redirect().toRoute(user.homeRoute)
+    return redirectAfterSignIn(ctx, user)
   }
 
   async challenge({ inertia, session, response }: HttpContext) {
@@ -78,7 +78,7 @@ export default class SessionController {
     }
     session.forget(PENDING_KEY)
     await completeSignIn(user, ctx, pending.method ?? 'password')
-    return response.redirect().toRoute(user.homeRoute)
+    return redirectAfterSignIn(ctx, user)
   }
 
   async destroy(ctx: HttpContext) {

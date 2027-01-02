@@ -255,6 +255,32 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['cancel']>>>
     }
   }
+  'operations.approve': {
+    methods: ["POST"]
+    pattern: '/operations/:id/approve'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'operations.reject': {
+    methods: ["POST"]
+    pattern: '/operations/:id/reject'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'servers.index': {
     methods: ["GET","HEAD"]
     pattern: '/servers'
@@ -697,6 +723,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/tokens_controller').default['destroy']>>>
     }
   }
+  'settings.connections': {
+    methods: ["GET","HEAD"]
+    pattern: '/settings/connections'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['index']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['index']>>>
+    }
+  }
+  'settings.connections.destroy': {
+    methods: ["DELETE"]
+    pattern: '/settings/connections/:id'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { id: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/settings/connections_controller').default['destroy']>>>
+    }
+  }
+  'oauth.consent': {
+    methods: ["GET","HEAD"]
+    pattern: '/oauth/consent'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['show']>>>
+    }
+  }
+  'oauth.decide': {
+    methods: ["POST"]
+    pattern: '/oauth/consent'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/oauth').oauthDecisionValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/oauth').oauthDecisionValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['decide']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['decide']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['decide']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
   'copilot.state': {
     methods: ["GET","HEAD"]
     pattern: '/copilot/state'
@@ -1007,32 +1085,6 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/audit_controller').default['verify']>>>
-    }
-  }
-  'operations.approve': {
-    methods: ["POST"]
-    pattern: '/operations/:id/approve'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
-      paramsTuple: [ParamValue]
-      params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['approve']>>> | { status: 422; response: { errors: SimpleError[] } }
-    }
-  }
-  'operations.reject': {
-    methods: ["POST"]
-    pattern: '/operations/:id/reject'
-    types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/operation').decisionValidator)>>
-      paramsTuple: [ParamValue]
-      params: { id: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/operation').decisionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/operations_controller').default['reject']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'agents.index': {
@@ -1787,6 +1839,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/git_hooks_controller').default['push']>>>
+    }
+  }
+  'oauth.resource': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-protected-resource'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+    }
+  }
+  'oauth.resource.mcp': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-protected-resource/mcp'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['resourceMetadata']>>>
+    }
+  }
+  'oauth.server': {
+    methods: ["GET","HEAD"]
+    pattern: '/.well-known/oauth-authorization-server'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['serverMetadata']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['serverMetadata']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['serverMetadata']>>>
+    }
+  }
+  'oauth.token': {
+    methods: ["POST"]
+    pattern: '/oauth/token'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['token']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['token']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/oauth_controller').default['token']>>>
     }
   }
   'mcp': {

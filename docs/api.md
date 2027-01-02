@@ -75,6 +75,42 @@ and the initialize-based **2025-11-25**, **2025-06-18** and **2025-03-26** revis
   return a link and wait for a human admin's approval; check later with `get_operation`.
 - Requests with a foreign `Origin` header are refused (DNS-rebinding protection).
 
+### Connect with a browser sign-in
+
+Give the app one address and sign in in the browser. **Settings, Connected apps** shows it
+for your panel.
+
+```bash
+claude mcp add --transport http rootadmin https://panel.example.com/mcp
+# then type /mcp in Claude Code and choose rootadmin
+```
+
+For Claude on the web, desktop and mobile, add the address as a custom connector. Claude
+reaches it from the internet, so the panel must be public with HTTPS there.
+
+RootAdmin asks what the app may do:
+
+| Level | What it allows |
+| --- | --- |
+| Read only | What a viewer can see |
+| Deploy and operate | What a member can do, except saving secrets and calling outside tools |
+| Everything my role allows | All you can do |
+
+It never gets more than your role has at that moment, also after your role changes. High-risk
+operations, and those that take a command to run (workers and cron jobs), wait for you to
+approve them in the panel. Critical ones follow the usual rule and need a second admin when
+there is one. The audit log shows "Ann via Claude Code". End a connection under **Settings,
+Connected apps**; admins can end anyone's. A connection that is not used for 60 days ends.
+
+Any client that supports OAuth 2.1 with PKCE and Client ID Metadata Documents can connect
+(ADR 0052). Its tokens work on `/mcp` only, not on the REST API. Hosting customers and
+resellers cannot connect apps.
+
+### Connect with an API token
+
+For AI agent accounts, scripts and clients without a browser. High-risk operations of a
+person's own token run at once, so prefer the sign-in for AI apps.
+
 ```bash
 claude mcp add --transport http rootadmin https://panel.example.com/mcp \
   --header "Authorization: Bearer ra_..."

@@ -15,6 +15,7 @@ import {
   agentThrottle,
   enrollThrottle,
   hookThrottle,
+  oauthThrottle,
 } from '#start/limiter'
 
 router.get('/', ({ response }) => response.redirect().toRoute('overview'))
@@ -69,7 +70,7 @@ router
   .group(() => {
     router.get('/overview', [controllers.Overview, 'index']).as('overview')
 
-    // Operations centre (M3). Approving is admin-only and checked again by the engine.
+    // Operations centre (M3). Approving rules are checked by the engine.
     router.get('/operations', [controllers.Operations, 'index']).as('operations.index')
     router.post('/operations', [controllers.Operations, 'store']).as('operations.store')
     router
@@ -79,6 +80,16 @@ router
     router
       .post('/operations/:id/cancel', [controllers.Operations, 'cancel'])
       .as('operations.cancel')
+      .where('id', router.matchers.uuid())
+
+    // The engine decides who may approve: admins, or a person for their own connected app.
+    router
+      .post('/operations/:id/approve', [controllers.Operations, 'approve'])
+      .as('operations.approve')
+      .where('id', router.matchers.uuid())
+    router
+      .post('/operations/:id/reject', [controllers.Operations, 'reject'])
+      .as('operations.reject')
       .where('id', router.matchers.uuid())
 
     // Servers (M4): everyone can view; admins add, re-enroll and remove.
@@ -180,6 +191,17 @@ router
       .delete('/settings/tokens/:id', [controllers.settings.Tokens, 'destroy'])
       .as('settings.tokens.destroy')
 
+    // Apps connected over MCP (ADR 0052).
+    router
+      .get('/settings/connections', [controllers.settings.Connections, 'index'])
+      .as('settings.connections')
+    router
+      .delete('/settings/connections/:id', [controllers.settings.Connections, 'destroy'])
+      .as('settings.connections.destroy')
+      .where('id', router.matchers.uuid())
+    router.get('/oauth/consent', [controllers.Oauth, 'show']).as('oauth.consent')
+    router.post('/oauth/consent', [controllers.Oauth, 'decide']).as('oauth.decide')
+
     // AI copilot (M13): JSON endpoints behind the assistant drawer.
     router.get('/copilot/state', [controllers.Copilot, 'state']).as('copilot.state')
     router
@@ -255,14 +277,6 @@ router
 
         router.get('/audit', [controllers.Audit, 'index']).as('audit.index')
         router.post('/audit/verify', [controllers.Audit, 'verify']).as('audit.verify')
-        router
-          .post('/operations/:id/approve', [controllers.Operations, 'approve'])
-          .as('operations.approve')
-          .where('id', router.matchers.uuid())
-        router
-          .post('/operations/:id/reject', [controllers.Operations, 'reject'])
-          .as('operations.reject')
-          .where('id', router.matchers.uuid())
 
         router.get('/agents', [controllers.Agents, 'index']).as('agents.index')
         router
@@ -466,7 +480,20 @@ router
   .where('id', router.matchers.uuid())
   .use(hookThrottle)
 
-// MCP server (M5) for AI clients. Bearer API tokens; same permissions and approvals as the UI.
+// Browser sign-in for MCP clients (ADR 0052). GET /oauth/authorize is answered by
+// landing_middleware, before the session.
+router
+  .get('/.well-known/oauth-protected-resource', [controllers.Oauth, 'resourceMetadata'])
+  .as('oauth.resource')
+router
+  .get('/.well-known/oauth-protected-resource/mcp', [controllers.Oauth, 'resourceMetadata'])
+  .as('oauth.resource.mcp')
+router
+  .get('/.well-known/oauth-authorization-server', [controllers.Oauth, 'serverMetadata'])
+  .as('oauth.server')
+router.post('/oauth/token', [controllers.Oauth, 'token']).as('oauth.token').use(oauthThrottle)
+
+// MCP server (M5) for AI clients. Bearer API tokens or a browser sign-in; same permissions and approvals as the UI.
 router.post('/mcp', [controllers.Mcp, 'handle']).as('mcp').use(apiThrottle)
 router.get('/mcp', [controllers.Mcp, 'notAllowed']).as('mcp.get')
 router.delete('/mcp', [controllers.Mcp, 'notAllowed']).as('mcp.delete')

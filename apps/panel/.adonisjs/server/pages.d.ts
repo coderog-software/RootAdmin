@@ -29,6 +29,8 @@ declare module '@adonisjs/inertia/types' {
     'imports/index': ExtractProps<(typeof import('../../inertia/pages/imports/index.vue'))['default']>
     'mcp_servers/index': ExtractProps<(typeof import('../../inertia/pages/mcp_servers/index.vue'))['default']>
     'monitoring/index': ExtractProps<(typeof import('../../inertia/pages/monitoring/index.vue'))['default']>
+    'oauth/consent': ExtractProps<(typeof import('../../inertia/pages/oauth/consent.vue'))['default']>
+    'oauth/invalid': ExtractProps<(typeof import('../../inertia/pages/oauth/invalid.vue'))['default']>
     'operations/audit': ExtractProps<(typeof import('../../inertia/pages/operations/audit.vue'))['default']>
     'operations/index': ExtractProps<(typeof import('../../inertia/pages/operations/index.vue'))['default']>
     'operations/show': ExtractProps<(typeof import('../../inertia/pages/operations/show.vue'))['default']>
@@ -54,6 +56,7 @@ declare module '@adonisjs/inertia/types' {
     'servers/show': ExtractProps<(typeof import('../../inertia/pages/servers/show.vue'))['default']>
     'settings/ai': ExtractProps<(typeof import('../../inertia/pages/settings/ai.vue'))['default']>
     'settings/branding': ExtractProps<(typeof import('../../inertia/pages/settings/branding.vue'))['default']>
+    'settings/connections': ExtractProps<(typeof import('../../inertia/pages/settings/connections.vue'))['default']>
     'settings/profile': ExtractProps<(typeof import('../../inertia/pages/settings/profile.vue'))['default']>
     'settings/security': ExtractProps<(typeof import('../../inertia/pages/settings/security.vue'))['default']>
     'settings/sso': ExtractProps<(typeof import('../../inertia/pages/settings/sso.vue'))['default']>

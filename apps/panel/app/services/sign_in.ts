@@ -14,6 +14,25 @@ export function holdForMfa(session: HttpContext['session'], user: User, method: 
   session.put(PENDING_KEY, { id: user.id, at: Date.now(), method })
 }
 
+const NEXT_KEY = 'signin_next'
+const NEXT_TTL_MS = 10 * 60 * 1000
+
+/** Come back to the app that asked to connect (ADR 0052) once signed in. */
+export function rememberConsent(ctx: HttpContext) {
+  ctx.session.put(NEXT_KEY, { qs: ctx.request.parsedUrl.query ?? '', at: Date.now() })
+}
+
+/** After signing in: the waiting consent page, or the person's own home. */
+export function redirectAfterSignIn(ctx: HttpContext, user: User) {
+  const next = ctx.session.pull(NEXT_KEY) as { qs: string; at: number } | undefined
+  const redirect = ctx.response.redirect().withQs(false)
+  // The path is fixed here, so this can never send anyone to another site.
+  if (next && Date.now() - next.at < NEXT_TTL_MS && !user.isTenant) {
+    return redirect.toPath(`/oauth/consent?${next.qs}`)
+  }
+  return redirect.toRoute(user.homeRoute)
+}
+
 export async function completeSignIn(user: User, ctx: HttpContext, method: string) {
   const { session, auth } = ctx
   // Rotate the session id on login to prevent session fixation.

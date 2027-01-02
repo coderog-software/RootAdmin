@@ -149,7 +149,7 @@ export function listTools(actor: Actor, policy?: AgentPolicy) {
     .map((d) => {
       const info = describe(d)
       const approval = needsApproval(d, actor, policy)
-        ? ' Needs approval by a RootAdmin admin before it runs.'
+        ? ' Needs approval by a person in RootAdmin before it runs.'
         : ''
       return {
         name: toolName(d.name),
@@ -202,7 +202,8 @@ export async function callTool(
         return text(JSON.stringify(data.result, null, 2), data)
       case 'awaiting_approval':
         return text(
-          `Requested. A RootAdmin admin must approve it before it runs: ${link(op.id)} ` +
+          `Requested. ${actor.connectionId && op.risk !== 'critical' ? 'You' : 'A RootAdmin admin'} ` +
+            `must approve it before it runs: ${link(op.id)} ` +
             `Check later with get_operation id=${op.id}.`,
           data
         )

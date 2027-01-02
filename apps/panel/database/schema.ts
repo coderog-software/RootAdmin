@@ -748,8 +748,54 @@ export class MetricSampleSchema extends BaseModel {
   declare serverId: string
 }
 
+export class OauthConnectionSchema extends BaseModel {
+  static $columns = ['activatedAt', 'clientId', 'clientName', 'createdAt', 'id', 'lastUsedAt', 'level', 'revokedAt', 'userId'] as const
+  $columns = OauthConnectionSchema.$columns
+  @column.dateTime()
+  declare activatedAt: DateTime | null
+  @column()
+  declare clientId: string
+  @column()
+  declare clientName: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column.dateTime()
+  declare lastUsedAt: DateTime | null
+  @column()
+  declare level: string
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
+export class OauthTokenSchema extends BaseModel {
+  static $columns = ['codeChallenge', 'connectionId', 'createdAt', 'expiresAt', 'hash', 'id', 'kind', 'redirectUri', 'usedAt'] as const
+  $columns = OauthTokenSchema.$columns
+  @column()
+  declare codeChallenge: string | null
+  @column()
+  declare connectionId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column()
+  declare hash: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare kind: string
+  @column()
+  declare redirectUri: string | null
+  @column.dateTime()
+  declare usedAt: DateTime | null
+}
+
 export class OperationSchema extends BaseModel {
-  static $columns = ['actorId', 'actorKind', 'actorName', 'attempts', 'createdAt', 'decidedAt', 'decidedById', 'decisionNote', 'error', 'finishedAt', 'id', 'idempotencyKey', 'input', 'inputHash', 'maxAttempts', 'name', 'requiresApproval', 'result', 'risk', 'runAfter', 'startedAt', 'status', 'updatedAt', 'version', 'via'] as const
+  static $columns = ['actorId', 'actorKind', 'actorName', 'attempts', 'connectionId', 'createdAt', 'decidedAt', 'decidedById', 'decisionNote', 'error', 'finishedAt', 'id', 'idempotencyKey', 'input', 'inputHash', 'maxAttempts', 'name', 'requiresApproval', 'result', 'risk', 'runAfter', 'startedAt', 'status', 'updatedAt', 'version', 'via'] as const
   $columns = OperationSchema.$columns
   @column()
   declare actorId: number | null
@@ -759,6 +805,8 @@ export class OperationSchema extends BaseModel {
   declare actorName: string | null
   @column()
   declare attempts: number
+  @column()
+  declare connectionId: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column.dateTime()

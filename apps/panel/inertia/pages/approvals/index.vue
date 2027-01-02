@@ -34,8 +34,8 @@ const hasInput = (op: OperationView) => Object.keys(op.input ?? {}).length > 0
       <div>
         <h1 class="cr-h1">Approvals</h1>
         <div class="cr-page-header__meta ra-wrap-line">
-          Requests waiting for an admin: critical operations, and what AI agents may not run on
-          their own under their policy.
+          Requests waiting for a person: critical operations, what AI agents may not run on their
+          own under their policy, and high-risk requests from connected apps.
         </div>
       </div>
     </div>
@@ -56,8 +56,8 @@ const hasInput = (op: OperationView) => Object.keys(op.input ?? {}).length > 0
         </template>
         <div class="cr-card__section cr-stack">
           <div class="cr-inline cr-text-secondary cr-text-sm">
-            <CrBadge :tone="op.actor.kind === 'agent' ? 'magic' : undefined">{{
-              op.actor.kind === 'agent' ? 'AI agent' : 'Person'
+            <CrBadge :tone="op.actor.kind === 'agent' || op.fromApp ? 'magic' : undefined">{{
+              op.actor.kind === 'agent' ? 'AI agent' : op.fromApp ? 'Connected app' : 'Person'
             }}</CrBadge>
             <Link
               v-if="op.actor.kind === 'agent' && op.actor.id"

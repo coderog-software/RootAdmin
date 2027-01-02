@@ -55,6 +55,22 @@ test.group('Operation policy', () => {
     assert.isNull(denyRequest(def('low'), agent()))
   })
 
+  test('an app a person connected waits where the person would not', ({ assert }) => {
+    const app: Actor = { ...human('member'), via: 'mcp', connectionId: 'c1' }
+    const command = { ...def('medium'), takesCommand: true }
+    assert.isFalse(needsApproval(def('medium'), app))
+    assert.isTrue(needsApproval(def('high'), app))
+    assert.isTrue(needsApproval(command, app))
+    assert.isFalse(needsApproval(command, human('member')))
+    // The person confirms their own app's request, up to their role and never critical.
+    assert.isNull(denyDecision(def('high'), 1, human('member'), 2, true))
+    assert.isNotNull(denyDecision(def('high'), 1, human('member'), 2))
+    assert.isNotNull(denyDecision(def('high'), 1, human('member', 2), 2, true))
+    assert.isNotNull(denyDecision(def('high', 'admin'), 1, human('member'), 2, true))
+    assert.isNotNull(denyDecision(def('critical'), 1, human('admin'), 2, true))
+    assert.isNotNull(denyDecision(def('high'), 1, app, 2, true))
+  })
+
   test('agents need approval for high risk, everyone for critical', ({ assert }) => {
     assert.isFalse(needsApproval(def('medium'), agent()))
     assert.isFalse(needsApproval(def('high'), human()))

@@ -114,6 +114,9 @@ export interface ApiDefinition {
       store: typeof routes['settings.tokens.store']
       destroy: typeof routes['settings.tokens.destroy']
     }
+    connections: typeof routes['settings.connections'] & {
+      destroy: typeof routes['settings.connections.destroy']
+    }
     team: typeof routes['settings.team'] & {
       invite: typeof routes['settings.team.invite'] & {
         revoke: typeof routes['settings.team.invite.revoke']
@@ -128,6 +131,15 @@ export interface ApiDefinition {
     }
     sso: typeof routes['settings.sso']
     branding: typeof routes['settings.branding']
+  }
+  oauth: {
+    consent: typeof routes['oauth.consent']
+    decide: typeof routes['oauth.decide']
+    resource: typeof routes['oauth.resource'] & {
+      mcp: typeof routes['oauth.resource.mcp']
+    }
+    server: typeof routes['oauth.server']
+    token: typeof routes['oauth.token']
   }
   copilot: {
     state: typeof routes['copilot.state']

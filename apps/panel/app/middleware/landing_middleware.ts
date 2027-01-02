@@ -4,6 +4,7 @@ import type { NextFn } from '@adonisjs/core/types/http'
 /** Pages other sites send people to, and where each one continues. */
 const LANDINGS: Record<string, string> = {
   '/login/sso/callback': '/login/sso/finish',
+  '/oauth/authorize': '/oauth/consent',
 }
 
 /**
