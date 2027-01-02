@@ -38,6 +38,12 @@ server or relying on an existing private network.
   the agent uses the standard library plus the `ip`, `wg` and `docker` commands.
 
 ## Consequences
+- A restart removes the WireGuard interface, and Docker does not retry containers whose
+  address is missing at boot. The agent keeps its address, port and peers in its data folder,
+  and at start makes the interface again and starts those containers (added 2027-01-01).
+- Other servers run the project's image, so a project on several servers always builds with
+  Docker, also where its server could build it natively (added 2027-01-01).
+- `scripts/ci/mesh-check.sh` runs all of this on two servers for every release.
 - Each server needs `wireguard-tools` and the WireGuard UDP port open between servers.
 - Losing the registry server stops new deploys to other servers, not running copies.
 

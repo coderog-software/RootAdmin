@@ -9,7 +9,7 @@ export type ScannedRoutes = {
     'session.create': { paramsTuple?: []; params?: {} }
     'session.store': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
-    'sso.callback': { paramsTuple?: []; params?: {} }
+    'sso.finish': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'mfa.verify': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
@@ -155,7 +155,7 @@ export type ScannedRoutes = {
     'brand.reseller_logo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.create': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
-    'sso.callback': { paramsTuple?: []; params?: {} }
+    'sso.finish': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }
@@ -241,7 +241,7 @@ export type ScannedRoutes = {
     'brand.reseller_logo': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'session.create': { paramsTuple?: []; params?: {} }
     'sso.start': { paramsTuple?: []; params?: {} }
-    'sso.callback': { paramsTuple?: []; params?: {} }
+    'sso.finish': { paramsTuple?: []; params?: {} }
     'mfa.challenge': { paramsTuple?: []; params?: {} }
     'setup.create': { paramsTuple?: []; params?: {} }
     'invite.show': { paramsTuple: [ParamValue]; params: {'token': ParamValue} }

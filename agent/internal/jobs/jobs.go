@@ -707,6 +707,9 @@ func (r *Runner) runFleet(ctx context.Context, j Job) (any, error) {
 		log := r.openLog(j.ID)
 		defer log.Close()
 		if j.Kind == "image.push" {
+			if _, ok := r.Native.Lookup(a.Image); ok {
+				return nil, errors.New("this build was made without Docker, so other servers cannot run it: build the project again")
+			}
 			return r.Fleet.Push(ctx, a.Image, a.Target, log)
 		}
 		return r.Fleet.Pull(ctx, a.Image, log)

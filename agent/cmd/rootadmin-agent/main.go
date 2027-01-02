@@ -163,6 +163,21 @@ func run(log *slog.Logger, args []string) error {
 			log.Warn("could not check published sites for unsafe links", "err", err)
 		}
 	}
+	if cfg.FleetEnabled() {
+		if err := runner.Fleet.Restore(ctx); err != nil {
+			log.Error("could not bring the mesh between servers back", "err", err)
+		} else if dockerErr == nil {
+			go func() {
+				started, err := runner.Fleet.StartStranded(ctx)
+				if len(started) > 0 {
+					log.Info("started containers that waited for the mesh", "containers", started)
+				}
+				if err != nil {
+					log.Error("could not start containers on the mesh address", "err", err)
+				}
+			}()
+		}
+	}
 	if !trial {
 		// While on trial the previous agent may come back, and it does not
 		// know the socket: then this waits for the update to be confirmed.

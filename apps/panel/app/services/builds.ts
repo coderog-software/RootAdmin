@@ -134,9 +134,10 @@ export async function runBuild(
         token: project.revealGitToken() ?? '',
         rootDir: project.rootDir,
         image,
-        // A customer isolated in containers always builds with Docker.
+        // A customer isolated in containers always builds with Docker, and so
+        // does a project on several servers: they pull its image.
         engine:
-          !isCompose(project) && (await inContainers(project.customerId))
+          !isCompose(project) && (project.nodes || (await inContainers(project.customerId)))
             ? 'docker'
             : engineFor(project),
         ...(isCompose(project)

@@ -44,7 +44,7 @@ defineOperation({
       label: 'Endpoint',
       type: 'text',
       optional: true,
-      help: 'e.g. 203.0.113.7:51888',
+      help: "e.g. 203.0.113.7:51888. The panel's own server always needs it.",
     },
   ],
   idempotent: true,
