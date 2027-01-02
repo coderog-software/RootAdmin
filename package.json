@@ -19,7 +19,9 @@
     "lint": "npm run lint -w @rootadmin/panel",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "agent:build": "cd agent && go build -trimpath -ldflags='-s -w' -o ../dist/rootadmin-agent ./cmd/rootadmin-agent",
-    "agent:test": "cd agent && go vet ./... && go test ./..."
+    "agent:test": "cd agent && go vet ./... && go test ./...",
+    "website:build": "node apps/website/build.mjs",
+    "website:check": "node apps/website/check.mjs"
   },
   "allowScripts": {
     "@swc/core": true,
