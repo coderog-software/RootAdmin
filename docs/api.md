@@ -102,7 +102,8 @@ Uptime checks and alerts are operations with the `monitoring:write` scope:
 (both admin only), `alert.channel.test`, `alert.rule.set` and `alert.rule.remove`.
 Channel kinds: `slack`, `discord`, `webhook` and `email` (the `url` input is then one
 email address; the panel needs `SMTP_HOST` and `SMTP_FROM`). Rule events: `server.offline`, `server.cpu`, `server.memory`, `server.disk` (with a
-`threshold` percent), `uptime.down`, `deploy.failed` and `cron.failed`.
+`threshold` percent), `uptime.down`, `deploy.failed`, `cron.failed` and
+`mail.paused`.
 
 Generic webhook channels receive JSON
 `{"event", "subject", "state": "firing" | "resolved" | "test", "message", "at"}` with the
@@ -244,6 +245,64 @@ Several panels (ADR 0029): set `DB_CONNECTION=pg`, `DATABASE_URL`, the same `APP
 `LIMITER_STORE=database` on every process. Only one process runs the scheduler at a time
 (lease in `panel_leases`). Agents list the other panels in `fallback_urls`. The built-in
 panel backup covers SQLite only; on Postgres, use `pg_dump`.
+
+## Email (M21, beta)
+
+Admins only, with scopes `mail:read` and `mail:write`.
+
+`mail.server.install` (`{serverId, hostname, address?}`, high risk) puts a mail server on a
+server or updates it; `mail.server.check` (`{serverId}`) looks at it, its DNS and outgoing
+port 25; `mail.server.stop` (`{serverId}`, high risk) turns it off and keeps all mail.
+
+`mail.domain.add` (`{serverId, domain}`) returns the DNS records to add. The domain starts
+when `mail.domain.check` (`{domain}`) finds its MX record pointing here.
+`mail.domain.set` (`{domain, active?, catchAll?}`) turns it on or off by hand and sets where
+mail for unknown addresses goes (`null`: refused). `mail.domain.remove` (`{domain}`, high
+risk) needs its mailboxes deleted first.
+
+`mail.mailbox.create` (`{address, password, displayName?, quotaMb?}`), `mail.mailbox.set`
+(`{address, enabled?, displayName?, quotaMb?}`) and `mail.mailbox.password` (`{address,
+password}`, high risk). A password is turned into a hash when the request comes in and is
+never stored. `mail.mailbox.delete` (`{address}`, high risk) keeps the mail for 14 days;
+`mail.mailbox.restore` and `mail.mailbox.purge` take the `mailboxId` it returns.
+`mail.mailbox.forward` (`{address, to?, keep?}`, high risk) passes new mail that is not spam
+on to up to 10 addresses. Rules the person made in webmail are off meanwhile. `mail.alias.set` (`{alias, mailbox}`) and `mail.alias.remove` (`{alias}`). `mail.list`
+(`{domain?}`) returns servers and domains, and with `domain` its records, mailboxes and
+aliases.
+
+`mail.server.set` (`{serverId, webmail?, mailboxHour?, domainHour?, pause?}`) turns webmail
+on and sets the sending limits. A mailbox that reaches `mailboxHour` receivers in an hour, or
+has at least 20 refused and a quarter of all, is paused: `mail.mailbox.set` with
+`enabled: true` turns it on again. The alert rule event is `mail.paused`.
+`mail.senders.set` (`{serverId, allow?, block?}`) replaces the lists of trusted and refused
+senders. `mail.relay.set` (`{serverId, host?, port?, username?, password?}`, high risk) sends
+all outgoing mail through an SMTP service; without `host` it goes direct again.
+
+`mail.queue` (`{serverId}`) lists waiting mail and the latest refusals, without subjects or
+text. `mail.queue.set` (`{serverId, action: "retry" | "delete", message?, sender?}`) takes one
+message, or all of a sender.
+
+`mail.project.connect` (`{projectId, environment, address}`, high risk) makes a mailbox for a
+project and puts its login in `SMTP_*` variables (and `MAIL_*` for Laravel).
+`mail.project.disconnect` (`{projectId}`) removes them and turns the mailbox off.
+
+## DNS providers
+
+Admins only, with scopes `dns:read` and `dns:write`.
+
+`connection.set` (`{provider, token, keyId?, name?, auto?}`, high risk) connects `cloudflare`,
+`route53`, `digitalocean`, `hetzner` or `porkbun`, after trying the login. `keyId` is for Route
+53 and Porkbun. With `connectionId` it changes one. `connection.check` and `connection.remove`
+take a `connectionId`.
+
+`dns.records.check` (`{domain}`) compares what a site, mail domain or mail server name needs
+with what the provider has. `dns.records.add` (`{domain}`) adds what is missing and lists in
+`left` what exists with another value. `dns.records.replace` (`{domain, record}`, high risk)
+changes one of those (`a`, `mx`, `spf`, `dkim`, `dmarc`, `imaps` or `submissions`) and returns
+the old value in `before`. `domain` must be a name RootAdmin uses.
+
+With `auto` on (the default), a new site, mail domain or mail server asks for
+`dns.records.add` by itself. Projects of hosting customers never do.
 
 ## Hosting customers (M17)
 

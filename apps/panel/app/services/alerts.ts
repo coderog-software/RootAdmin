@@ -35,6 +35,11 @@ export const ALERT_EVENTS = {
     stateful: false,
     threshold: false,
   },
+  'mail.paused': {
+    label: 'A mailbox is paused because it sent too much',
+    stateful: false,
+    threshold: false,
+  },
   'panel.update': {
     label: 'A new RootAdmin version is available',
     stateful: false,

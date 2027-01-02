@@ -31,6 +31,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/config"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/jobs"
+	"github.com/coderog-software/rootadmin/agent/internal/mail"
 	"github.com/coderog-software/rootadmin/agent/internal/mtls"
 	"github.com/coderog-software/rootadmin/agent/internal/portguard"
 	"github.com/coderog-software/rootadmin/agent/internal/sysinfo"
@@ -147,6 +148,16 @@ func run(log *slog.Logger, args []string) error {
 	a.Docker = cfg.BuildsEnabled() && dockerErr == nil
 	a.DockerInstall = cfg.DockerManaged() && !a.Docker
 	a.Native = cfg.NativeEnabled()
+	if cfg.MailManaged() {
+		a.Mail = func() (string, string) { return runner.Mail.Installed(), mail.Version }
+		go runner.Mail.Watch(ctx, 10*time.Minute, func(err error) { log.Warn("mail certificate", "err", err) })
+		runner.Mail.Notify = c.MailPaused
+		go func() {
+			if err := runner.Mail.Guard(ctx, log); err != nil {
+				log.Warn("mail watch stopped", "err", err)
+			}
+		}()
+	}
 	if a.Native {
 		if err := runner.Native.CleanPublished(); err != nil {
 			log.Warn("could not check published sites for unsafe links", "err", err)

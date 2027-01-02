@@ -19,11 +19,15 @@ declare module '@adonisjs/inertia/types' {
     'auth/setup': ExtractProps<(typeof import('../../inertia/pages/auth/setup.vue'))['default']>
     'backups/index': ExtractProps<(typeof import('../../inertia/pages/backups/index.vue'))['default']>
     'catalogue/index': ExtractProps<(typeof import('../../inertia/pages/catalogue/index.vue'))['default']>
+    'connections/index': ExtractProps<(typeof import('../../inertia/pages/connections/index.vue'))['default']>
     'customers/index': ExtractProps<(typeof import('../../inertia/pages/customers/index.vue'))['default']>
     'customers/show': ExtractProps<(typeof import('../../inertia/pages/customers/show.vue'))['default']>
     'databases/index': ExtractProps<(typeof import('../../inertia/pages/databases/index.vue'))['default']>
     'databases/show': ExtractProps<(typeof import('../../inertia/pages/databases/show.vue'))['default']>
     'domains/index': ExtractProps<(typeof import('../../inertia/pages/domains/index.vue'))['default']>
+    'email/index': ExtractProps<(typeof import('../../inertia/pages/email/index.vue'))['default']>
+    'email/server': ExtractProps<(typeof import('../../inertia/pages/email/server.vue'))['default']>
+    'email/show': ExtractProps<(typeof import('../../inertia/pages/email/show.vue'))['default']>
     'errors/not_found': ExtractProps<(typeof import('../../inertia/pages/errors/not_found.vue'))['default']>
     'errors/server_error': ExtractProps<(typeof import('../../inertia/pages/errors/server_error.vue'))['default']>
     'imports/index': ExtractProps<(typeof import('../../inertia/pages/imports/index.vue'))['default']>

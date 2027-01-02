@@ -163,6 +163,14 @@ export interface ApiDefinition {
   plugins: {
     index: typeof routes['plugins.index']
   }
+  connections: {
+    index: typeof routes['connections.index']
+  }
+  email: {
+    index: typeof routes['email.index']
+    server: typeof routes['email.server']
+    show: typeof routes['email.show']
+  }
   customers: {
     index: typeof routes['customers.index']
     show: typeof routes['customers.show']
@@ -246,6 +254,7 @@ export interface ApiDefinition {
     }
     traffic: typeof routes['agent.traffic']
     wake: typeof routes['agent.wake']
+    mail: typeof routes['agent.mail']
     imports: {
       archive: typeof routes['agent.imports.archive']
     }

@@ -5,6 +5,11 @@ import CronJob from '#models/cron_job'
 import BackupSchedule from '#models/backup_schedule'
 import engine from '#services/operation_engine'
 import { systemActor } from '#services/actor'
+import Domain from '#models/domain'
+import MailDomain from '#models/mail_domain'
+import { timeToLook } from '#services/dns'
+import { checkDns } from '#services/edge'
+import { expiredMailboxes, lookAgain } from '#services/mail'
 import { cronMatches, parseCron } from '#services/cron'
 import { checkOffline, prune } from '#services/metrics'
 import { runDue } from '#services/uptime'
@@ -88,6 +93,8 @@ class Scheduler {
     }
     started += await this.backups(minute, since)
     started += await this.runbooks(minute)
+    started += await this.mail(minute)
+    started += await this.dns(now)
     await this.monitor(now)
     return started
   }
@@ -102,6 +109,53 @@ class Scheduler {
       logger.error({ err: error }, 'runbook scheduling failed')
       return 0
     }
+  }
+
+  /** Records the panel added at a DNS provider: look until they are seen. */
+  async dns(now: Date) {
+    const at = DateTime.fromJSDate(now)
+    const since = at.minus({ hours: 25 })
+    let started = 0
+    try {
+      const mail = await MailDomain.query().whereNotNull('dns_added_at')
+      for (const d of mail) {
+        if (d.dnsAddedAt! < since || !timeToLook(d.dnsAddedAt!, at)) continue
+        if (!(await lookAgain(d))) continue
+        await engine.request(
+          'mail.domain.check',
+          { domain: d.name },
+          { ...systemActor, name: 'Automatic DNS' }
+        )
+        started++
+      }
+      for (const d of await Domain.query().where('dns', 'like', '%"addedAt"%')) {
+        const seen = JSON.parse(d.dns!) as { addedAt: string; pointsToServer?: boolean | null }
+        if (seen.pointsToServer || !timeToLook(DateTime.fromISO(seen.addedAt), at)) continue
+        await checkDns(d)
+      }
+    } catch (error) {
+      logger.error({ err: error }, 'could not look for new DNS records')
+    }
+    return started
+  }
+
+  /** Once a day: deleted mailboxes whose time is up go for good (M21). */
+  async mail(minute: Date) {
+    if (minute.getUTCHours() !== 3 || minute.getUTCMinutes() !== 41) return 0
+    let started = 0
+    try {
+      for (const box of await expiredMailboxes()) {
+        await engine.request(
+          'mail.mailbox.purge',
+          { mailboxId: box.id },
+          { ...systemActor, name: 'Scheduler' }
+        )
+        started++
+      }
+    } catch (error) {
+      logger.error({ err: error }, 'could not clean up deleted mailboxes')
+    }
+    return started
   }
 
   /** Scheduled backups (M12): one backup.run operation per due schedule. */

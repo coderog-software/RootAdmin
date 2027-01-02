@@ -1,7 +1,7 @@
 // What the checks in this folder share to use a panel installed on this
 // machine as its owner would. Run as root.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import assert from 'node:assert/strict'
@@ -60,9 +60,15 @@ export async function login() {
   return call
 }
 
-/** Read from a copy, so the running panel is never in the way. */
+/**
+ * Read from a copy, so the running panel is never in the way. The copy keeps
+ * the panel's owner, and Ubuntu lets nobody else, not even root, open such a
+ * file for writing in /tmp itself. SQLite must write when the copy was taken
+ * in the middle of a change, so it goes in a directory of its own.
+ */
 export function read(fn) {
-  const copy = '/tmp/upgrade-check.sqlite3'
+  const dir = mkdtempSync('/tmp/panel-check-')
+  const copy = `${dir}/db.sqlite3`
   copyFileSync(DB, copy)
   if (existsSync(`${DB}-journal`)) copyFileSync(`${DB}-journal`, `${copy}-journal`)
   const db = new DatabaseSync(copy)
@@ -70,8 +76,7 @@ export function read(fn) {
     return fn(db)
   } finally {
     db.close()
-    rmSync(copy, { force: true })
-    rmSync(`${copy}-journal`, { force: true })
+    rmSync(dir, { recursive: true, force: true })
   }
 }
 export const operation = (name) =>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
+import { Link } from '@adonisjs/inertia/vue'
 import { CrBadge, CrButton, CrCard, CrEmptyState } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import RunOperation from '~/components/run_operation.vue'
@@ -16,9 +18,12 @@ const props = defineProps<{
     status: string
     lastError: string | null
     dns: Record<string, Json> | null
+    dnsProvider: string | null
     tls: Record<string, Json> | null
     appliedAt: string | null
   }[]
+  /** Null for people who may not use DNS providers. */
+  connected: boolean | null
   servers: { id: string; name: string }[]
   catalog: CatalogEntry[]
 }>()
@@ -28,9 +33,25 @@ const statusTone = { active: 'success', pending: 'attention', error: 'critical' 
 const run = (name: string, hostname: string) =>
   router.post(urlFor('operations.store'), { name, input: { hostname } })
 
+/** Something else is at the name now, so its record is changed, not added. */
+const taken = (d: Record<string, Json> | null) =>
+  [d?.a, d?.cname].some((list) => Array.isArray(list) && list.length > 0)
+const asked = ref('')
+function setRecord(domain: string, exists: boolean) {
+  if (exists && asked.value !== domain) {
+    asked.value = domain
+    return
+  }
+  router.post(urlFor('operations.store'), {
+    name: exists ? 'dns.records.replace' : 'dns.records.add',
+    input: exists ? { domain, record: 'a' } : { domain },
+  })
+}
+
 function dnsLabel(d: Record<string, Json> | null) {
   if (!d) return { text: 'Not checked', tone: undefined }
   if (d.pointsToServer === true) return { text: 'Points here', tone: 'success' as const }
+  if (d.addedAt) return { text: 'Added, not seen yet', tone: 'attention' as const }
   if (d.pointsToServer === false) return { text: 'Points elsewhere', tone: 'warning' as const }
   return { text: 'Unknown', tone: undefined }
 }
@@ -53,6 +74,10 @@ function tlsLabel(t: Record<string, Json> | null) {
         <div class="cr-page-header__meta">
           Custom domains served by Caddy on your servers, with certificates issued and renewed
           automatically.
+          <template v-if="connected === false">
+            <Link route="connections.index">Connect your DNS provider</Link> to have their records
+            added for you.
+          </template>
         </div>
       </div>
     </div>
@@ -86,6 +111,13 @@ function tlsLabel(t: Record<string, Json> | null) {
                 </td>
                 <td>
                   <CrBadge :tone="dnsLabel(d.dns).tone">{{ dnsLabel(d.dns).text }}</CrBadge>
+                  <div v-if="d.dnsProvider && d.dns?.pointsToServer !== true">
+                    <CrButton size="sm" @click="setRecord(d.hostname, taken(d.dns))">{{
+                      asked === d.hostname
+                        ? 'Visitors then come here: click again'
+                        : `${taken(d.dns) ? 'Change' : 'Add'} record at ${d.dnsProvider}`
+                    }}</CrButton>
+                  </div>
                 </td>
                 <td>
                   <CrBadge :tone="tlsLabel(d.tls).tone">{{ tlsLabel(d.tls).text }}</CrBadge>

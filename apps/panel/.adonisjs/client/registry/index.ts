@@ -524,6 +524,30 @@ const routes = {
     tokens: [[0,"security"]],
     types: placeholder as Registry['security.index']['types'],
   },
+  'connections.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/connections',
+    tokens: [[0,"connections"]],
+    types: placeholder as Registry['connections.index']['types'],
+  },
+  'email.index': {
+    methods: ["GET","HEAD"],
+    pattern: '/email',
+    tokens: [[0,"email"]],
+    types: placeholder as Registry['email.index']['types'],
+  },
+  'email.server': {
+    methods: ["GET","HEAD"],
+    pattern: '/email/server/:id',
+    tokens: [[0,"email"],[0,"server"],[1,"id"]],
+    types: placeholder as Registry['email.server']['types'],
+  },
+  'email.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/email/:id',
+    tokens: [[0,"email"],[1,"id"]],
+    types: placeholder as Registry['email.show']['types'],
+  },
   'customers.index': {
     methods: ["GET","HEAD"],
     pattern: '/customers',
@@ -805,6 +829,12 @@ const routes = {
     pattern: '/agent/v1/wake',
     tokens: [[0,"agent"],[0,"v1"],[0,"wake"]],
     types: placeholder as Registry['agent.wake']['types'],
+  },
+  'agent.mail': {
+    methods: ["POST"],
+    pattern: '/agent/v1/mail',
+    tokens: [[0,"agent"],[0,"v1"],[0,"mail"]],
+    types: placeholder as Registry['agent.mail']['types'],
   },
   'agent.imports.archive': {
     methods: ["GET","HEAD"],

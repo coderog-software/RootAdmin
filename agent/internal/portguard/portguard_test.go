@@ -54,7 +54,7 @@ func run(t *testing.T, p []insn, port uint16) bool {
 func TestProgram(t *testing.T) {
 	for own, cases := range map[uint16]map[uint16]bool{
 		20001: {20001: true, 20000: false, 20002: false, 29999: false, 30000: true, 19999: true,
-			3333: false, 3332: true, 3334: true, 2018: true, 2019: false, 2022: false, 2023: true, 0: true, 8080: true},
+			3333: false, 3332: true, 3334: true, 2018: true, 2019: false, 2022: false, 2023: false, 2025: false, 2027: true, 0: true, 8080: true},
 		0: {20001: false, 3333: false, 0: true, 65535: true},
 	} {
 		for port, want := range cases {

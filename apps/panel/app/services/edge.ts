@@ -7,6 +7,9 @@ import Server from '#models/server'
 import Project from '#models/project'
 import Deployment from '#models/deployment'
 import { runOnServer } from '#services/server_jobs'
+import MailServer from '#models/mail_server'
+import { serverAddress } from '#services/mail_dns'
+import { mailSettings } from '#services/mail_settings'
 import { parseProtection, toAgent } from '#services/edge_protection'
 
 /**
@@ -60,7 +63,7 @@ export async function applyEdge(serverId: string, operationId: string) {
   const sleeping = new Set(asleep.map((d) => d.hostname))
   // A suspended customer's hostnames show the suspended page (M17).
   const suspended = await suspendedProjects(projectIds)
-  const routes = domains.map((d) => {
+  const routes: Record<string, unknown>[] = domains.map((d) => {
     const protect = toAgent(parseProtection(d.protection))
     // Several copies (M16): Caddy balances over them and skips unhealthy ones.
     const upstreams = d.upstream.split(' ').filter(Boolean)
@@ -79,6 +82,15 @@ export async function applyEdge(serverId: string, operationId: string) {
           : {}),
     }
   })
+  // The mail server's name (M21): Caddy gets the certificate for it.
+  const mail = await MailServer.findBy('server_id', serverId)
+  if (mail && mail.status !== 'off' && !hosts.includes(mail.hostname)) {
+    routes.push({
+      host: mail.hostname,
+      mail: true,
+      ...(mailSettings(mail).webmail ? { webmail: true } : {}),
+    })
+  }
   try {
     const out = await runOnServer(serverId, 'edge.apply', { routes }, operationId, 60_000)
     await Domain.query()
@@ -107,7 +119,9 @@ export async function checkDns(domain: Domain) {
     settle(dns.resolve6(domain.hostname)),
     settle(dns.resolveCname(domain.hostname)),
   ])
-  const ip = server?.remoteIp?.replace(/^::ffff:/, '') ?? null
+  const ip =
+    (server && (await serverAddress(server))) ?? server?.remoteIp?.replace(/^::ffff:/, '') ?? null
+  const before = domain.dns ? (JSON.parse(domain.dns) as { addedAt?: string }) : {}
   const result = {
     a,
     aaaa,
@@ -115,6 +129,8 @@ export async function checkDns(domain: Domain) {
     expected: ip,
     pointsToServer: ip ? [...a, ...aaaa].includes(ip) : null,
     checkedAt: DateTime.now().toISO(),
+    // When the panel added the record at the DNS provider.
+    ...(before.addedAt ? { addedAt: before.addedAt } : {}),
   }
   domain.dns = JSON.stringify(result)
   await domain.save()

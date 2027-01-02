@@ -44,6 +44,9 @@ type Config struct {
 	// Native lets the panel build and run projects without Docker (M19):
 	// static sites through Caddy, Node apps as systemd services. Off when absent.
 	Native *Native `json:"native,omitempty"`
+	// Mail lets the panel run a mail server here (module M21). Off when
+	// absent; the installer allows it, and nothing is installed until asked.
+	Mail *Mail `json:"mail,omitempty"`
 	// Updates controls updates from the panel. On when absent: the panel can
 	// only name a newer official release, which the agent fetches itself.
 	Updates *Updates `json:"updates,omitempty"`
@@ -108,6 +111,31 @@ type Docker struct {
 
 // DockerManaged reports whether the panel may install Docker here.
 func (c *Config) DockerManaged() bool { return c.Docker != nil && c.Docker.Manage }
+
+// Mail configures the mail server (module M21).
+type Mail struct {
+	// Manage allows the mail.* jobs.
+	Manage bool `json:"manage"`
+	// DownloadBase is a mirror laid out as <base>/v<version>/<file>.
+	DownloadBase string `json:"download_base,omitempty"`
+	// WebmailBase is a mirror for the webmail, laid out as <base>/<version>/<file>.
+	WebmailBase string `json:"webmail_base,omitempty"`
+	// CaddyDir is Caddy's data folder, whose certificate for the mail
+	// server's name is used. Default /var/lib/rootadmin/caddy/caddy.
+	CaddyDir string `json:"caddy_dir,omitempty"`
+}
+
+// MailManaged reports whether the panel may run a mail server here. It needs
+// the edge: Caddy gets the certificate.
+func (c *Config) MailManaged() bool { return c.Mail != nil && c.Mail.Manage && c.Edge != nil }
+
+// CaddyDir is where Caddy keeps its data.
+func (c *Config) CaddyDir() string {
+	if c.Mail != nil && c.Mail.CaddyDir != "" {
+		return c.Mail.CaddyDir
+	}
+	return "/var/lib/rootadmin/caddy/caddy"
+}
 
 // Fleet configures multi-server projects.
 type Fleet struct {
@@ -265,10 +293,18 @@ func (c *Config) Validate() error {
 	if c.Builds != nil && c.Builds.WorkDir != "" && !filepath.IsAbs(c.Builds.WorkDir) {
 		return errors.New("builds.work_dir must be an absolute path")
 	}
-	if base := c.UpdateBase(); base != "" {
-		u, err := url.Parse(base)
-		if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && isLoopback(u.Hostname()))) {
-			return fmt.Errorf("updates.download_base %q must be an https URL", base)
+	if base := c.UpdateBase(); base != "" && !validMirror(base) {
+		return fmt.Errorf("updates.download_base %q must be an https URL", base)
+	}
+	if c.Mail != nil {
+		if base := c.Mail.DownloadBase; base != "" && !validMirror(base) {
+			return fmt.Errorf("mail.download_base %q must be an https URL", base)
+		}
+		if base := c.Mail.WebmailBase; base != "" && !validMirror(base) {
+			return fmt.Errorf("mail.webmail_base %q must be an https URL", base)
+		}
+		if c.Mail.CaddyDir != "" && !filepath.IsAbs(c.Mail.CaddyDir) {
+			return errors.New("mail.caddy_dir must be an absolute path")
 		}
 	}
 	for _, k := range c.UpdateKeys() {
@@ -282,6 +318,12 @@ func (c *Config) Validate() error {
 		}
 	}
 	return nil
+}
+
+func validMirror(base string) bool {
+	u, err := url.Parse(base)
+	return err == nil && u.Host != "" && u.User == nil &&
+		(u.Scheme == "https" || (u.Scheme == "http" && isLoopback(u.Hostname())))
 }
 
 func (e *Edge) validate() error {

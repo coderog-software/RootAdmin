@@ -274,6 +274,18 @@ router
         router.get('/mcp-tools', [controllers.McpServers, 'index']).as('mcp_servers.index')
         router.get('/plugins', [controllers.Plugins, 'index']).as('plugins.index')
         router.get('/security', [controllers.Security, 'index']).as('security.index')
+        // DNS providers; changes run as connection.* operations.
+        router.get('/connections', [controllers.Connections, 'index']).as('connections.index')
+        // Email (M21); changes run as mail.* operations.
+        router.get('/email', [controllers.Mail, 'index']).as('email.index')
+        router
+          .get('/email/server/:id', [controllers.Mail, 'server'])
+          .as('email.server')
+          .where('id', router.matchers.uuid())
+        router
+          .get('/email/:id', [controllers.Mail, 'show'])
+          .as('email.show')
+          .where('id', router.matchers.uuid())
         // Hosting customers and packages (M17); changes run as operations.
         router.get('/customers', [controllers.Customers, 'index']).as('customers.index')
         router
@@ -443,6 +455,7 @@ router
     router.get('/jobs', [controllers.Agent, 'jobs']).as('agent.jobs')
     router.post('/traffic', [controllers.Agent, 'traffic']).as('agent.traffic')
     router.post('/wake', [controllers.Agent, 'wake']).as('agent.wake')
+    router.post('/mail', [controllers.Agent, 'mail']).as('agent.mail')
     router
       .get('/imports/:id/archive', [controllers.Imports, 'archive'])
       .as('agent.imports.archive')

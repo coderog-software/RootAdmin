@@ -370,6 +370,33 @@ export class BuildSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class ConnectionSchema extends BaseModel {
+  static $columns = ['auth', 'auto', 'checkedAt', 'createdAt', 'credential', 'id', 'lastError', 'name', 'provider', 'updatedAt', 'zones'] as const
+  $columns = ConnectionSchema.$columns
+  @column()
+  declare auth: string
+  @column()
+  declare auto: boolean
+  @column.dateTime()
+  declare checkedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare credential: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare name: string
+  @column()
+  declare provider: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare zones: string
+}
+
 export class CopilotConversationSchema extends BaseModel {
   static $columns = ['createdAt', 'id', 'title', 'updatedAt', 'userId'] as const
   $columns = CopilotConversationSchema.$columns
@@ -694,6 +721,116 @@ export class LoginLinkSchema extends BaseModel {
   declare usedAt: DateTime | null
   @column()
   declare userId: number
+}
+
+export class MailAliasSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'mailDomainId', 'mailboxId', 'name', 'updatedAt'] as const
+  $columns = MailAliasSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare mailDomainId: string
+  @column()
+  declare mailboxId: string
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailDomainSchema extends BaseModel {
+  static $columns = ['catchAllId', 'checks', 'createdAt', 'dkim', 'dnsAddedAt', 'id', 'lastError', 'mailServerId', 'name', 'status', 'updatedAt'] as const
+  $columns = MailDomainSchema.$columns
+  @column()
+  declare catchAllId: string | null
+  @column()
+  declare checks: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare dkim: string | null
+  @column.dateTime()
+  declare dnsAddedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare mailServerId: string
+  @column()
+  declare name: string
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailServerSchema extends BaseModel {
+  static $columns = ['address', 'checks', 'createdAt', 'hostname', 'id', 'lastError', 'queue', 'relaySecret', 'serverId', 'settings', 'status', 'updatedAt'] as const
+  $columns = MailServerSchema.$columns
+  @column()
+  declare address: string | null
+  @column()
+  declare checks: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare hostname: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare queue: string | null
+  @column()
+  declare relaySecret: string | null
+  @column()
+  declare serverId: string
+  @column()
+  declare settings: string | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class MailboxSchema extends BaseModel {
+  static $columns = ['createdAt', 'deletedAt', 'displayName', 'engineName', 'forwardKeep', 'forwardTo', 'id', 'mailDomainId', 'name', 'onServer', 'paused', 'projectId', 'quotaMb', 'status', 'updatedAt', 'usedBytes'] as const
+  $columns = MailboxSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+  @column()
+  declare displayName: string | null
+  @column()
+  declare engineName: string
+  @column()
+  declare forwardKeep: boolean
+  @column()
+  declare forwardTo: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare mailDomainId: string
+  @column()
+  declare name: string
+  @column()
+  declare onServer: boolean
+  @column()
+  declare paused: string | null
+  @column()
+  declare projectId: string | null
+  @column()
+  declare quotaMb: number | null
+  @column()
+  declare status: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare usedBytes: bigint | number | null
 }
 
 export class McpServerSchema extends BaseModel {

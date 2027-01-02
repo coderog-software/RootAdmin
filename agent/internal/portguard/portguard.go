@@ -27,7 +27,7 @@ const Agent = "/usr/local/bin/rootadmin-agent"
 
 // Reserved are the port ranges a project may not listen on, its own aside.
 var Reserved = [][2]uint16{
-	{2019, 2022},                           // Caddy's old admin port, and the agent
+	{2019, 2026},                           // Caddy's old admin port, the agent, the mail server
 	{3333, 3333},                           // the panel
 	{container.MinPort, container.MaxPort}, // copies of projects
 }

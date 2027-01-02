@@ -224,6 +224,38 @@ Docker is on), Native or Docker.
 "native": {"enabled": true, "sites_dir": "/var/lib/rootadmin/sites"}
 ```
 
+### Mail server
+
+With `mail.manage` (and `edge`), the panel may run a mail server here: Stalwart, an
+unmodified release checked against a sha256 in the agent, as the service `rootadmin-mail`.
+
+```json
+"mail": {"manage": true, "download_base": "https://mirror.example.com/stalwart"}
+```
+
+- `mail.install` sets it up or updates it, and goes back to the old version when the new one
+  does not start. The first start uses the engine's setup mode with a one-time login, and
+  systemd drops all traffic to it that is not from this machine.
+- `mail.apply` brings one domain in line: its mailboxes, aliases and DKIM key. A mailbox that
+  is missing from the job stays; only ids listed in `remove` are deleted. Passwords are only
+  taken as scrypt hashes.
+- The management API listens on 127.0.0.1:2025 with a random login in
+  `<data_dir>/mail.json` (0600). Public ports are 25, 465, 587, 993 and 995.
+- The certificate comes from Caddy's storage (`caddy_dir`, default
+  `/var/lib/rootadmin/caddy/caddy`) and is checked every 10 minutes.
+
+- Webmail is Bulwark Lite, an unmodified release of static files checked against a sha256 and
+  served by Caddy on the mail server's name. `webmail_base` names another place to download
+  it from. Caddy only passes on what webmail needs, and the engine's admin login works from
+  this machine only.
+- The engine reports each sign-in and delivery to 127.0.0.1:2023 in signed messages. The
+  agent counts them per mailbox, turns a mailbox off when it sends too much or is refused too
+  often, signs it out, and tells the panel. It works while the panel is away.
+- `mail.queue` and `mail.queue.set` show and change waiting mail: senders and receivers only.
+
+Two tests drive the real engine. They need root and free mail ports:
+`ROOTADMIN_TEST_STALWART=/path/to/stalwart-x86_64-unknown-linux-gnu.tar.gz ROOTADMIN_TEST_WEBMAIL=/path/to/bulwark-lite-1.26.1.zip go test ./internal/mail`
+
 ### Compose projects (Docker)
 
 A `build.run` job with engine `compose` runs the repository's own compose file

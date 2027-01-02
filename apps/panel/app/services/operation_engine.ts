@@ -115,7 +115,7 @@ export class OperationEngine {
       }
     }
 
-    const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
+    let input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
     // Customers' and resellers' people (M17): allow-listed fields and ids first.
     const unauthorized =
       (await denyCustomerInput(name, input, actor)) ??
@@ -131,6 +131,7 @@ export class OperationEngine {
       })
       throw new OperationError('forbidden', unauthorized)
     }
+    if (def.prepare) input = await def.prepare(input)
     const inputHash = sha256(canonicalJson({ name, version: def.version, input }))
     const key = opts.idempotencyKey?.trim() || null
 

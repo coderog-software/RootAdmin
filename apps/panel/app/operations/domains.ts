@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import Domain from '#models/domain'
 import Server from '#models/server'
 import { defineOperation } from '#app/operations/registry'
+import { wantRecords } from '#services/dns'
 import { runOnServer } from '#services/server_jobs'
 import { HOSTNAME, applyEdge, checkDns, normalizeHostname, normalizeUpstream } from '#services/edge'
 
@@ -28,7 +29,7 @@ const hostField = {
   name: 'hostname',
   label: 'Domain',
   type: 'text',
-  help: 'e.g. app.example.com. Point its DNS A/AAAA record at the server first.',
+  help: 'e.g. app.example.com. Its DNS A record must point at the server; a connected DNS provider does that for you.',
 } as const
 
 defineOperation({
@@ -79,7 +80,8 @@ defineOperation({
 
     const applied = await applyEdge(server.id, ctx.operationId)
     const dns = await checkDns(domain)
-    return { hostname, upstream, server: server.name, applied, dns }
+    const records = dns.pointsToServer ? null : await wantRecords(hostname)
+    return { hostname, upstream, server: server.name, applied, dns, records }
   },
 })
 

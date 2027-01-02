@@ -15,6 +15,7 @@ import (
 	"io"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -27,6 +28,7 @@ import (
 	"github.com/coderog-software/rootadmin/agent/internal/cpanel"
 	"github.com/coderog-software/rootadmin/agent/internal/edge"
 	"github.com/coderog-software/rootadmin/agent/internal/fleet"
+	"github.com/coderog-software/rootadmin/agent/internal/mail"
 	"github.com/coderog-software/rootadmin/agent/internal/native"
 	"github.com/coderog-software/rootadmin/agent/internal/security"
 	"github.com/coderog-software/rootadmin/agent/internal/update"
@@ -75,6 +77,8 @@ type Runner struct {
 	Native *native.Manager
 	// Compose builds and runs projects' own Docker Compose stacks (M19).
 	Compose *compose.Manager
+	// Mail runs the mail server (M21).
+	Mail *mail.Manager
 	// ConfigPath is where Config was loaded from (docker.install saves it).
 	ConfigPath string
 	// Restart asks the agent to restart itself (systemd brings it back),
@@ -178,6 +182,19 @@ func NewRunner(cfg *config.Config) *Runner {
 		WorkDir: filepath.Join(cfg.DataDir, "compose-builds"),
 		Dial:    container.TCPDial,
 	}
+	r.Mail = &mail.Manager{
+		Exec:     mail.Exec(systemExec),
+		BinDir:   "/opt/rootadmin/mail",
+		WebDir:   "/opt/rootadmin/webmail",
+		DataDir:  "/var/lib/rootadmin/mail",
+		StateDir: cfg.DataDir,
+		UnitDir:  "/etc/systemd/system",
+		CaddyDir: cfg.CaddyDir(),
+		Arch:     runtime.GOARCH,
+	}
+	if cfg.Mail != nil {
+		r.Mail.Base, r.Mail.WebBase = cfg.Mail.DownloadBase, cfg.Mail.WebmailBase
+	}
 	r.CPanel = &cpanel.Manager{
 		Pipe:       backup.SystemPipe,
 		Exec:       container.Exec(systemExec),
@@ -243,7 +260,7 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 		if r.Waker != nil {
 			caddy.WakeAddr = r.Config.Edge.Wake()
 		}
-		out, err := r.Shield.Apply(ctx, caddy, withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.Sites()))
+		out, err := r.Shield.Apply(ctx, caddy, r.withWebmail(withStatic(withLocalRoutes(a.Routes, r.Config.Edge.LocalRoutes), r.Native.Sites())))
 		if err == nil && r.Waker != nil {
 			var sleeping []string
 			for _, rt := range a.Routes {
@@ -254,6 +271,9 @@ func (r *Runner) Run(ctx context.Context, j Job) (any, error) {
 			r.Waker.SetSleeping(sleeping)
 		}
 		return out, err
+
+	case "mail.install", "mail.status", "mail.apply", "mail.remove", "mail.stop", "mail.queue", "mail.queue.set":
+		return r.runMail(ctx, j)
 
 	case "edge.bans":
 		if r.Config.Edge == nil {

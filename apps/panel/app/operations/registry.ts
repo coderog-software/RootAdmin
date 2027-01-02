@@ -48,6 +48,11 @@ export interface OperationDefinition<Input = any, Result = any> {
    * role and token scopes are only known then). Returns why it is refused.
    */
   authorize?(input: Input, actor: Actor): string | null
+  /**
+   * Changes the input before it is hashed and stored, for values that must
+   * not be kept even encrypted, such as a password that becomes a hash.
+   */
+  prepare?(input: Input): Promise<Input>
   run(input: Input, ctx: RunContext): Promise<Result>
 }
 

@@ -17,6 +17,8 @@ const facts = vine
     docker: vine.boolean().optional(),
     dockerInstall: vine.boolean().optional(),
     native: vine.boolean().optional(),
+    mail: str(40),
+    mailLatest: str(40),
     agentUpdate: vine.boolean().optional(),
     panelHost: vine.boolean().optional(),
   })
@@ -111,4 +113,12 @@ export const trafficValidator = vine.create({
 
 export const wakeValidator = vine.create({
   host: vine.string().trim().toLowerCase().maxLength(253),
+})
+
+export const mailPausedValidator = vine.create({
+  mailbox: vine.string().uuid(),
+  reason: vine.enum(['limit', 'bounces']),
+  sent: count(),
+  failed: count(),
+  at: vine.string().maxLength(40),
 })
