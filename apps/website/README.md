@@ -34,7 +34,7 @@ Screenshots are WebP files in `assets/screens/` (at most 1600 px wide).
 
 `.github/workflows/website.yml` builds and deploys to GitHub Pages:
 
-- after every successful **Release** run for a tag, so a new release updates the version,
+- when a release is signed and published, so it updates the version,
   install command, downloads, changelog and docs on its own;
 - on pushes to `main` that change the site;
 - by hand (*Actions → Website → Run workflow*).

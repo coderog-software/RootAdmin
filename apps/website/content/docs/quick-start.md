@@ -7,7 +7,7 @@ order: 2
 
 ## What you need
 
-- A fresh server running **Debian 12 or 13**, or **Ubuntu 22.04 or 24.04**, on amd64 or arm64, with systemd.
+- A fresh server running **Debian 12 or 13**, or **Ubuntu 22.04, 24.04 or 26.04**, on amd64 or arm64, with systemd.
 - A domain name for the panel, for example `panel.example.com`, with an `A` (and `AAAA`, if you use IPv6) record pointing at the server.
 - Ports **80** and **443** open to the internet, so Caddy can get a certificate.
 - Root access over SSH.
@@ -23,7 +23,7 @@ While RootAdmin is in beta, keep `--channel beta`. Add `--with-docker` if you al
 
 The installer:
 
-1. downloads the panel bundle and the agent for your release and checks them against `SHA256SUMS`,
+1. downloads the panel bundle and the agent for your release and checks the release's signature and `SHA256SUMS`,
 2. installs Caddy (checked against its published checksum),
 3. creates the `rootadmin`, `rootadmin-caddy` and agent services, each with its own system user and systemd sandboxing,
 4. enrolls the agent with the panel over loopback, so this server is ready to deploy to,

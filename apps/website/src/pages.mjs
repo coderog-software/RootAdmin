@@ -41,7 +41,7 @@ ${r ? `<a class="announce" href="${site.posts[0] ? `/blog/${site.posts[0].slug}/
 <a class="btn btn-ghost btn-lg" href="/docs/">Read the docs</a>
 </div>
 <div class="terminal hero-terminal">
-<div class="terminal-bar"><i></i><i></i><i></i><span>Debian 12/13 · Ubuntu 22.04/24.04</span></div>
+<div class="terminal-bar"><i></i><i></i><i></i><span>Debian 12/13 · Ubuntu 22.04/24.04/26.04</span></div>
 ${codeBlock(installCommand(site), 'sh', 'term')}
 </div>
 <p class="hero-note">Free and open source (Apache-2.0). Native install with systemd, Docker optional.</p>
@@ -127,7 +127,7 @@ ${[
   ['search', 'Vulnerability scans', 'App and OS packages checked against OSV after every build, if you turn it on.'],
   ['users', 'SSO and 2FA', 'OpenID Connect sign-in and authenticator-app 2FA with single-use recovery codes.'],
   ['flag', 'Audit trail', 'Append-only and hash-chained. Verify the chain at any time.'],
-  ['check', 'Verifiable releases', 'Every release file has GitHub build provenance and SHA256 checksums.'],
+  ['check', 'Verifiable releases', 'Releases are signed with a key kept outside GitHub. The installer and updates refuse files without that signature.'],
 ]
   .map(([ic, t, d]) => `<div class="mini">${icon(ic)}<h3>${e(t)}</h3><p>${e(d)}</p></div>`)
   .join('')}
@@ -323,7 +323,7 @@ export function installPage(site) {
 <section class="page-hero">
 <div class="wrap narrow">
 <p class="eyebrow">Install</p><h1>Install RootAdmin</h1>
-<p class="lead">On a fresh Debian 12/13 or Ubuntu 22.04/24.04 server (amd64 or arm64) whose domain already points at it. Open ports 80 and 443, then run:</p>
+<p class="lead">On a fresh Debian 12/13 or Ubuntu 22.04/24.04/26.04 server (amd64 or arm64) whose domain already points at it. Open ports 80 and 443, then run:</p>
 <div class="terminal">${codeBlock(installCommand(site), 'sh', 'term')}</div>
 ${r?.prerelease && !stable ? `<div class="note">${icon('flag')}<p>RootAdmin is in <strong>beta</strong>: the newest release is <a href="/changelog/#v${e(r.version)}">${e(r.version)}</a>, so the command uses <code>--channel beta</code>. Try it on a server you can rebuild.</p></div>` : ''}
 <p>The installer sets up the panel, Caddy and the agent as systemd services and prints a one-time link to create the owner account. Lost it? <code>sudo cat /etc/rootadmin/setup-link</code>.</p>
@@ -342,9 +342,9 @@ ${r?.prerelease && !stable ? `<div class="note">${icon('flag')}<p>RootAdmin is i
 ${codeBlock(`curl -fsSL ${site.repoUrl}/releases/download/v${r?.version || 'VERSION'}/install.sh \\\n  | sudo sh -s -- ${r?.prerelease ? '--channel beta ' : ''}--domain panel.example.com --email you@example.com`)}
 <h2 id="update">Updating</h2>
 ${codeBlock(`sudo rootadmin-update                  # newest release of your channel\nsudo rootadmin-update --check          # only tell me\nsudo rootadmin-update --channel beta   # switch to beta and update\nsudo rootadmin-update --version 0.2.0  # a specific release, also to go back`)}
-<p>An update checks every file against <code>SHA256SUMS</code>, backs up the panel database, switches to the new release, and puts everything back if the panel does not answer within three minutes.</p>
+<p>An update checks the release's signature and every file against <code>SHA256SUMS</code>, backs up the panel database, switches to the new release, and puts everything back if the panel does not answer within three minutes.</p>
 <h2 id="verify">Verify a release</h2>
-<p>Every release file has build provenance from GitHub Actions:</p>
+<p>Since 0.1.0-beta.6, releases are signed with a key that is not on GitHub, and the installer and <code>rootadmin-update</code> check that signature themselves. Every release file also has build provenance from GitHub Actions:</p>
 ${codeBlock(`gh attestation verify rootadmin-panel_${r?.version || 'VERSION'}_linux_amd64.tar.gz --repo coderog-software/RootAdmin`)}
 <p>Full details, paths and the mirror setup are in the <a href="/docs/reference/install/">install reference</a>.</p>
 </div></section>

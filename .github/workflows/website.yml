@@ -1,8 +1,9 @@
 name: Website
 
 # Builds rootadmin.io (apps/website) and deploys it to GitHub Pages.
-# - After every successful Release run for a tag, so the version, install command,
-#   downloads, changelog and docs follow each release without anyone touching the site.
+# - When a release is published (signed by a maintainer, ADR 0050), so the version, install
+#   command, downloads, changelog and docs follow each release without anyone touching the
+#   site. That run belongs to the tag, which may not deploy to Pages, so it starts one on main.
 # - On pushes to main that change the site itself, and by hand.
 # - On pull requests that touch the site or the docs: build and check links only.
 #
@@ -10,9 +11,8 @@ name: Website
 # newest release tag (stable if there is one, else beta), so the site documents what
 # people actually install. The site's own pages and guides come from main.
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  release:
+    types: [published]
   push:
     branches: [main]
     paths:
@@ -36,15 +36,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: website-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  group: website-${{ contains(fromJSON('["pull_request", "release"]'), github.event_name) && github.ref || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  released:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref "${{ github.event.repository.default_branch }}"
+
   build:
-    # A Release run triggers us only when it succeeded for a tag push (not its PR dry runs).
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name != 'release'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -97,7 +104,7 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event_name != 'release'
     runs-on: ubuntu-24.04
     permissions:
       pages: write

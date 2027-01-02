@@ -5,62 +5,31 @@ group: Getting started
 order: 3
 ---
 
-The server you installed RootAdmin on is already enrolled. To deploy to more machines, run the **agent** on each of them. The agent is a single static Go binary that connects out to your panel over HTTPS. It never opens a port, so servers behind NAT work too.
+The server you installed RootAdmin on is already enrolled. To deploy to more machines, add each of them: that installs the RootAdmin **agent** there. The agent is a single static Go binary that connects out to your panel over HTTPS. It never opens a port, so servers behind NAT work too.
 
-## 1. Create an enroll code
+## 1. Add it in the panel
 
-In the panel, open **Servers** and add a server. RootAdmin shows a command with a one-time **enroll code**. The code works once and expires after 24 hours.
+Open **Servers** and add a server. The panel shows one command with a **one-time code**. The code works once and expires after 24 hours.
 
-## 2. Install the agent binary
+## 2. Run the command on the new server
 
-Download the agent for your release and architecture from the [install page](/install/#downloads) (or the GitHub release), check it, and put it in place:
+Run it as root on a server with Debian 12 or 13, or Ubuntu 22.04, 24.04 or 26.04. It installs the agent and Caddy, connects the server to your panel, and sets it up to host sites. The server appears as **online** within seconds.
 
-```sh
-VERSION=0.1.0-beta.1   # the version your panel runs
-ARCH=amd64             # or arm64
-curl -fsSLO https://github.com/coderog-software/RootAdmin/releases/download/v$VERSION/rootadmin-agent_${VERSION}_linux_${ARCH}
-curl -fsSLO https://github.com/coderog-software/RootAdmin/releases/download/v$VERSION/SHA256SUMS
-grep " rootadmin-agent_${VERSION}_linux_${ARCH}\$" SHA256SUMS | sha256sum -c -
-sudo install -m 0755 rootadmin-agent_${VERSION}_linux_${ARCH} /usr/local/bin/rootadmin-agent
-```
+| Add | To |
+| --- | --- |
+| `--with-docker` | Also install Docker, for container apps, databases and projects on several servers |
+| `--agent-only` | Only watch the server: metrics, logs and security scans, without hosting sites |
 
-## 3. Enroll and run
+Point the domains of sites on this server at it, and open ports **80** and **443**. The agent itself needs no open port.
 
-```sh
-sudo rootadmin-agent enroll --url https://panel.example.com --code rae_...
-```
-
-`enroll` writes `/etc/rootadmin/agent.json` and the server's credential (both mode 0600). Then run the agent as a systemd service, the same way the installer does on the panel's server:
-
-```sh
-sudo tee /etc/systemd/system/rootadmin-agent.service >/dev/null <<'UNIT'
-[Unit]
-Description=RootAdmin agent
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-ExecStart=/usr/local/bin/rootadmin-agent run --config /etc/rootadmin/agent.json
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-sudo systemctl daemon-reload
-sudo systemctl enable --now rootadmin-agent
-```
-
-The server appears as **online** in the panel within seconds.
-
-## 4. Choose what the agent may do
+## 3. Choose what the agent may do
 
 The agent's own `agent.json` is the final word: whatever the panel asks, the agent only does what this file allows. Useful switches:
 
 | Setting | What it allows |
 | --- | --- |
 | `allowed_services` | Services the panel may restart, for example `["nginx"]` |
-| `edge.caddy_admin_url` | Domains with automatic HTTPS through a local Caddy (`http://127.0.0.1:2019`) |
+| `edge.caddy_admin_url` | Domains with automatic HTTPS through a local Caddy (`unix:///run/rootadmin-caddy/admin.sock`, which the command sets) |
 | `builds.enabled` | Building and deploying projects on this server |
 | `docker.manage` | Installing Docker from the panel |
 | `firewall.enabled` | Managing ufw rules from the Security centre |

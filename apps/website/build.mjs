@@ -364,7 +364,7 @@ function llmsTxt(site, guides, reference) {
 
 > RootAdmin is a self-hosted, AI-native deployment and server control plane (Apache-2.0). People and AI agents deploy, manage, monitor, secure and operate servers through a web UI, a REST API, a CLI and a built-in MCP server, all running the same typed operations with roles, scopes, approvals and a hash-chained audit trail.
 
-Latest release: ${r ? `${r.version}${r.prerelease ? ' (beta channel)' : ''}` : 'none yet'}. Install on Debian 12/13 or Ubuntu 22.04/24.04:
+Latest release: ${r ? `${r.version}${r.prerelease ? ' (beta channel)' : ''}` : 'none yet'}. Install on Debian 12/13 or Ubuntu 22.04/24.04/26.04:
 
 \`\`\`sh
 ${P.installCommand(site)}

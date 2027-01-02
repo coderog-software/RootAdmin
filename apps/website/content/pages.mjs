@@ -154,13 +154,15 @@ export const roadmap = {
     ['Fleet', 'Replicas, WireGuard mesh and registry, scale to zero, HA control plane on Postgres.'],
     ['Hosting', 'Customers, packages, portal, resellers, white label, WHMCS, per-customer isolation.'],
     ['Ecosystem', 'Catalogue, Vercel/Netlify/cPanel imports, plugin SDK, Terraform provider.'],
-    ['Distribution', 'One-line native installer, update channels with rollback, signed release provenance.'],
+    ['Distribution', 'One-line native installer, update channels with rollback, signed releases.'],
   ],
   next: [
-    ['First stable release', 'Hardening and fixes from the beta, then 0.1.0 on the stable channel.'],
+    ['First stable release', 'Testing on real servers and fixes from the beta, then 1.0.0 on the stable channel.'],
     ['More docs and guides', 'Step-by-step guides with screenshots for every feature.'],
   ],
   later: [
+    'An AI gateway with budgets',
+    'One-click updates for panels on Postgres',
     'SAML sign-in',
     'Streaming copilot answers and a runtime-logs tool for the copilot',
     'OAuth and local (stdio) servers for the MCP client',
