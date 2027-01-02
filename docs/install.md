@@ -8,7 +8,7 @@ install time or later from the panel.
 ## One-line install
 
 ```sh
-curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.3/install.sh \
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.6/install.sh \
   | sudo sh -s -- --channel beta --domain panel.example.com --email you@example.com
 ```
 
