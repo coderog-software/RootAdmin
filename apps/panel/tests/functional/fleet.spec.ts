@@ -274,6 +274,17 @@ test.group('Fleet: mesh, registry and projects on several servers (M16)', (group
     )
     assert.equal(set.operation.status, 'succeeded', set.operation.error ?? '')
     const actor = actorFromUser(user, 'ui')
+
+    // Other servers pull its image, so it cannot be built without Docker.
+    const native = { projectId: project.id, runtime: 'native' }
+    const refused = await run('project.configure', native, user, [])
+    assert.equal(refused.operation.status, 'failed')
+    assert.include(refused.operation.error!, 'needs Docker')
+    const built = await run('project.build', { projectId: project.id }, user, [
+      { token: a.token, kind: 'build.run', error: 'stop here' },
+    ])
+    assert.equal(built.jobs[0].args.engine, 'docker')
+
     await engine.request(
       'project.configure',
       { projectId: project.id, productionDomain: 'shop.example.com' },
@@ -284,7 +295,7 @@ test.group('Fleet: mesh, registry and projects on several servers (M16)', (group
 
     const build = await Build.create({
       projectId: project.id,
-      number: 1,
+      number: 2,
       status: 'succeeded',
       trigger: 'manual',
       branch: 'main',

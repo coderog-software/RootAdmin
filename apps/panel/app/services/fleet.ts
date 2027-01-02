@@ -76,7 +76,8 @@ export function validEndpoint(s: string) {
 /** The address peers reach a server's WireGuard on, unless one is given. */
 function defaultEndpoint(server: Server, port: number) {
   const ip = server.remoteIp?.replace(/^::ffff:/, '') ?? ''
-  if (!isIPv4(ip)) return null
+  // The panel's own server connects from 127.0.0.1.
+  if (!isIPv4(ip) || ip.startsWith('127.')) return null
   return `${ip}:${port}`
 }
 
@@ -103,7 +104,7 @@ export async function joinMesh(server: Server, endpoint: string | undefined, ope
   const ep = endpoint ?? server.meshEndpoint ?? defaultEndpoint(server, port)
   if (!ep) {
     throw new Error(
-      'Give the endpoint (public IPv4:port) other servers reach this server on; its own address is not IPv4'
+      'Give the endpoint (public IPv4:port) other servers reach this server on; the address its agent connects from is not one they can use'
     )
   }
   if (!validEndpoint(ep)) throw new Error(`Invalid endpoint "${ep}": use a public IPv4:port`)
@@ -305,6 +306,11 @@ export async function setProjectServers(project: Project, serverIds: string[]) {
   if (ids.length && oneCopy(project)) {
     throw new Error(
       `${project.name} runs ${oneCopyKind(project)}, which keeps its data on its own server`
+    )
+  }
+  if (ids.length && project.runtime === 'native') {
+    throw new Error(
+      `${project.name} is set to run without Docker; set its runtime to auto or docker to run it on several servers`
     )
   }
   if (ids.length) {

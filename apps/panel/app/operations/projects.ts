@@ -429,6 +429,9 @@ defineOperation({
           throw new Error('A compose project has no previews: remove the preview domain first')
         }
       }
+      if (input.runtime === 'native' && nodesOf(project).length) {
+        throw new Error('A project on several servers needs Docker: take it off the others first')
+      }
       project.runtime = input.runtime
     }
     if (input.previewDomain && oneCopy(project)) {

@@ -622,9 +622,16 @@ export async function scaleProduction(project: Project, replicas: number, operat
       targets.push(id)
     }
     const others = [...new Set(targets.filter((id) => id !== project.serverId))]
-    const remoteImage = others.length
-      ? await shipImage(build, project.serverId, others, operationId)
-      : undefined
+    let remoteImage: string | undefined
+    try {
+      if (others.length) {
+        remoteImage = await shipImage(build, project.serverId, others, operationId)
+      }
+    } catch (error) {
+      project.replicas = before
+      await project.save()
+      throw new Error(`Sending the image to other servers: ${(error as Error).message}`)
+    }
     const portsBy = new Map<string, number[]>()
     for (const id of new Set(targets)) {
       portsBy.set(id, await allocatePorts(id, targets.filter((t) => t === id).length))

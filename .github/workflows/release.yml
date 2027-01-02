@@ -22,6 +22,8 @@ on:
       - apps/panel/app/services/updates.ts
       - apps/panel/app/operations/updates.ts
       - agent/internal/update/**
+      - agent/internal/fleet/**
+      - apps/panel/app/services/fleet.ts
       - agent/cmd/**
       - scripts/**
       - package-lock.json
@@ -351,6 +353,33 @@ jobs:
         if: failure()
         run: sudo journalctl -u rootadmin-caddy -u rootadmin-agent --no-pager | tail -100
 
+  # Two servers on a WireGuard mesh run one project, and do so again after a
+  # restart. WireGuard is in the runner's kernel.
+  mesh-check:
+    needs: [meta, binaries]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: www/v${{ needs.meta.outputs.version }}
+      - name: Two servers
+        run: sudo sh scripts/ci/mesh-check.sh "$VERSION" www
+      - name: Logs
+        if: failure()
+        run: |
+          for s in one two; do
+            echo "=== $s"
+            docker exec "$s" sh -c 'wg show; ip -brief address; docker ps --all; ss -ltn'
+            docker exec "$s" journalctl -u rootadmin-panel -u rootadmin-caddy -u rootadmin-agent -u docker -u git-server --no-pager | tail -150
+          done
+
   # Install a published release, make data in it, and take it to the files just
   # built: with its own updater, from the panel, and into a release that cannot
   # start and must roll back (scripts/ci/upgrade-check.mjs).
@@ -398,7 +427,7 @@ jobs:
           sudo journalctl -u rootadmin-update -u rootadmin-panel -u rootadmin-agent -u ra-remote --no-pager | tail -200
 
   publish:
-    needs: [meta, panel-image, binaries, install-check, system-check, join-check, upgrade-check]
+    needs: [meta, panel-image, binaries, install-check, system-check, join-check, mesh-check, upgrade-check]
     if: github.ref_type == 'tag' && !failure() && !cancelled()
     runs-on: ubuntu-24.04
     permissions:
