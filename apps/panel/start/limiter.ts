@@ -4,6 +4,7 @@
 |--------------------------------------------------------------------------
 */
 import limiter from '@adonisjs/limiter/services/main'
+import { PENDING_KEY } from '#services/sign_in'
 
 /**
  * Brute-force protection for sign-in and first-run setup:
@@ -16,6 +17,29 @@ export const authThrottle = limiter.define('auth', (ctx) => {
     .every('1 minute')
     .blockFor('15 mins')
     .usingKey(`auth:${ctx.request.ip()}:${email}`)
+})
+
+/**
+ * Second-factor codes per account, on top of authThrottle: someone who has the
+ * password must not get more guesses by coming from many addresses.
+ */
+export const mfaThrottle = limiter.define('mfa', (ctx) => {
+  return limiter
+    .allowRequests(10)
+    .every('15 mins')
+    .usingKey(`mfa:${ctx.session.get(PENDING_KEY)?.id ?? `ip:${ctx.request.ip()}`}`)
+})
+
+/**
+ * Single sign-on round trips (start + callback) per IP. No password is
+ * checked here, so the ceiling is looser than authThrottle.
+ */
+export const ssoThrottle = limiter.define('sso', (ctx) => {
+  return limiter
+    .allowRequests(30)
+    .every('1 minute')
+    .blockFor('15 mins')
+    .usingKey(`sso:${ctx.request.ip()}`)
 })
 
 /** General ceiling for authenticated app traffic. */
@@ -49,4 +73,12 @@ export const enrollThrottle = limiter.define('enroll', (ctx) => {
     .every('1 minute')
     .blockFor('15 mins')
     .usingKey(`enroll:${ctx.request.ip()}`)
+})
+
+/** Git webhooks: 60 per minute per project and IP. */
+export const hookThrottle = limiter.define('hooks', (ctx) => {
+  return limiter
+    .allowRequests(60)
+    .every('1 minute')
+    .usingKey(`hooks:${ctx.params.id}:${ctx.request.ip()}`)
 })

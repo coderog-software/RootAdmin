@@ -6,11 +6,20 @@ import User from '#models/user'
 import Operation from '#models/operation'
 import { operations } from '#app/operations/index'
 import type { OperationDefinition } from '#app/operations/registry'
-import { denyDecision, denyRequest, needsApproval } from '#app/operations/policy'
+import {
+  type AgentPolicy,
+  denyByPolicy,
+  denyDecision,
+  denyRequest,
+  needsApproval,
+} from '#app/operations/policy'
+import AgentPolicyModel from '#models/agent_policy'
 import { AuditLog } from '#services/audit_log'
 import { canonicalJson, sha256 } from '#services/canonical'
 import type { Actor } from '#services/actor'
 import { OperationError } from '#app/operations/errors'
+import { denyCustomerInput } from '#app/operations/customer_access'
+import { denyResellerInput } from '#app/operations/reseller_access'
 
 export { OperationError }
 
@@ -68,6 +77,7 @@ export class OperationEngine {
   #timer: NodeJS.Timeout | null = null
   #active = new Map<string, Promise<void>>()
   #ticking = false
+  #stopping = new AbortController()
   // Server jobs wait on an agent, so allow a few at once.
   concurrency = 4
 
@@ -81,7 +91,46 @@ export class OperationEngine {
       throw new OperationError('forbidden', denied)
     }
 
+    // AI agents: their policy narrows what they may do and when a person must approve.
+    let policy: AgentPolicy | undefined
+    if (actor.kind === 'agent' && actor.id !== null) {
+      policy = await AgentPolicyModel.for(actor.id)
+      const used =
+        policy.dailyLimit === null
+          ? 0
+          : await Operation.query()
+              .where('actor_id', actor.id)
+              .where(
+                'created_at',
+                '>=',
+                DateTime.now().minus({ hours: 24 }).toUTC().toSQL({ includeOffset: false })!
+              )
+              .count('* as total')
+              .first()
+              .then((r) => Number(r?.$extras.total ?? 0))
+      const refused = denyByPolicy(def, policy, used)
+      if (refused) {
+        await AuditLog.record({ actor, action: name, outcome: 'denied', meta: { reason: refused } })
+        throw new OperationError('forbidden', refused)
+      }
+    }
+
     const input = (await def.input.validate(rawInput ?? {})) as Record<string, unknown>
+    // Customers' and resellers' people (M17): allow-listed fields and ids first.
+    const unauthorized =
+      (await denyCustomerInput(name, input, actor)) ??
+      (await denyResellerInput(name, input, actor)) ??
+      def.authorize?.(input, actor) ??
+      null
+    if (unauthorized) {
+      await AuditLog.record({
+        actor,
+        action: name,
+        outcome: 'denied',
+        meta: { reason: unauthorized },
+      })
+      throw new OperationError('forbidden', unauthorized)
+    }
     const inputHash = sha256(canonicalJson({ name, version: def.version, input }))
     const key = opts.idempotencyKey?.trim() || null
 
@@ -101,7 +150,7 @@ export class OperationEngine {
       }
     }
 
-    const approval = needsApproval(def, actor)
+    const approval = needsApproval(def, actor, policy)
     const op = await Operation.create({
       name,
       version: def.version,
@@ -172,6 +221,7 @@ export class OperationEngine {
     })
     if (approve) this.notify()
     await op.refresh()
+    if (!approve) await this.#emitSettled(op)
     return op
   }
 
@@ -200,7 +250,23 @@ export class OperationEngine {
       target: target(op),
     })
     await op.refresh()
+    await this.#emitSettled(op)
     return op
+  }
+
+  /**
+   * Wait up to `ms` for an operation to stop moving (finished, or waiting
+   * for a person). For callers that want an answer in one round trip (MCP, CLI).
+   */
+  async settle(id: string, ms: number) {
+    const deadline = Date.now() + ms
+    for (;;) {
+      const op = await Operation.findOrFail(id)
+      if (!['queued', 'running'].includes(op.status) || Date.now() >= deadline) return op
+      // Without a worker loop (tests, CLI), run due work ourselves.
+      if (!this.#timer) await this.tick()
+      await new Promise((r) => setTimeout(r, 250))
+    }
   }
 
   /* ---------------------------------------------------------------- worker */
@@ -232,6 +298,7 @@ export class OperationEngine {
 
   start(intervalMs = 1000) {
     if (this.#timer) return
+    this.#stopping = new AbortController()
     this.#timer = setInterval(() => void this.tick(), intervalMs)
     this.#timer.unref()
     void this.tick()
@@ -240,7 +307,22 @@ export class OperationEngine {
   async stop() {
     if (this.#timer) clearInterval(this.#timer)
     this.#timer = null
+    this.#stopping.abort()
     await Promise.allSettled(this.#active.values())
+  }
+
+  /**
+   * An operation stopped moving (finished, rejected or cancelled): let a
+   * runbook waiting on it (M14) move on. Loaded lazily, as runbooks start
+   * operations themselves.
+   */
+  async #emitSettled(op: Operation) {
+    try {
+      const { onOperationSettled } = await import('#services/runbooks')
+      await onOperationSettled(op)
+    } catch (error) {
+      logger.error({ err: error, operation: op.id }, 'runbook could not move on')
+    }
   }
 
   notify() {
@@ -303,7 +385,12 @@ export class OperationEngine {
       if (!def) throw new Error(`Operation "${op.name}" is no longer registered`)
       const input = unseal(JSON.parse(op.input))
       const result = await withTimeout(
-        def.run(input, { operationId: op.id, attempt: op.attempts, actor }),
+        def.run(input, {
+          operationId: op.id,
+          attempt: op.attempts,
+          actor,
+          signal: this.#stopping.signal,
+        }),
         def.timeoutMs ?? 60_000
       )
       let json = JSON.stringify(result ?? null)
@@ -339,6 +426,7 @@ export class OperationEngine {
         meta: { name: op.name, attempt: op.attempts, error: message },
       })
     }
+    if (op.status !== 'queued') await this.#emitSettled(op)
   }
 }
 

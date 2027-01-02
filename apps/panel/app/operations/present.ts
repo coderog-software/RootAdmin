@@ -16,7 +16,7 @@ export function presentOperation(op: Operation) {
     error: op.error,
     actor: { id: op.actorId, kind: op.actorKind, name: op.actorName },
     via: op.via,
-    requiresApproval: op.requiresApproval,
+    requiresApproval: Boolean(op.requiresApproval),
     decidedById: op.decidedById,
     decidedAt: op.decidedAt?.toISO() ?? null,
     decisionNote: op.decisionNote,

@@ -6,6 +6,7 @@ import { CrBanner, CrBadge, CrButton, CrCard } from '@rootadmin/ui'
 import AppLayout from '~/layouts/app_layout.vue'
 import OpStatus from '~/components/op_status.vue'
 import RiskBadge from '~/components/risk_badge.vue'
+import ExplainButton from '~/components/explain_button.vue'
 import { type CatalogEntry, type OperationView, viaLabel, when } from '~/operations'
 
 const props = defineProps<{
@@ -117,6 +118,11 @@ onBeforeUnmount(() => clearInterval(timer.value))
       </CrBanner>
       <CrBanner v-else-if="op.status === 'failed'" tone="critical" title="Failed">
         {{ op.error }}
+        <template #actions>
+          <ExplainButton
+            :prompt="`Why did operation ${op.id} (${op.name}) fail, and how do I fix it?`"
+          />
+        </template>
       </CrBanner>
       <CrBanner v-else-if="op.error && live" tone="warning" title="Last attempt failed">
         {{ op.error }} Retrying{{ op.runAfter ? ` after ${when(op.runAfter)}` : '' }}.

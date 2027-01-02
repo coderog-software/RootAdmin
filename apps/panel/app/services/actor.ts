@@ -16,6 +16,10 @@ export interface Actor {
   role: string
   via: Via
   ip: string | null
+  /** Set for a hosting customer's person (M17): what they may touch is limited to it. */
+  customerId?: string | null
+  /** Set for a reseller's person (M17): only that reseller's customers and packages. */
+  resellerId?: string | null
   /** Present for token requests: the scopes the token carries. */
   scopes?: string[]
 }
@@ -30,6 +34,8 @@ export function actorFromUser(user: User, via: Via, ip: string | null = null): A
     role: user.role,
     via,
     ip,
+    ...(user.customerId ? { customerId: user.customerId } : {}),
+    ...(user.resellerId ? { resellerId: user.resellerId } : {}),
     ...(via === 'ui' || !scopes ? {} : { scopes }),
   }
 }

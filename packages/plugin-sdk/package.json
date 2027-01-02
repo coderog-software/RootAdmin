@@ -1,0 +1,23 @@
+{
+  "name": "@rootadmin/plugin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Write CodeROG RootAdmin plugins: operations, event hooks and the API client. Zero dependencies.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

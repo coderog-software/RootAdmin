@@ -9,12 +9,19 @@ export default class Invite extends InviteSchema {
   }
 
   /** Creates an invite valid for 7 days and returns it with its one-time token. */
-  static async issue(email: string, role: string, invitedById: number) {
+  static async issue(
+    email: string,
+    role: string,
+    invitedById: number,
+    owner: { customerId?: string | null; resellerId?: string | null } = {}
+  ) {
     const token = randomBytes(32).toString('base64url')
     const invite = await Invite.create({
       email,
       role,
       invitedById,
+      customerId: owner.customerId ?? null,
+      resellerId: owner.resellerId ?? null,
       tokenHash: Invite.hashToken(token),
       expiresAt: DateTime.now().plus({ days: 7 }),
     })

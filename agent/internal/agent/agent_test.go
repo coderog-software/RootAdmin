@@ -24,6 +24,7 @@ func TestHeartbeatJobAndReport(t *testing.T) {
 	var report map[string]any
 	served := false
 	reported := make(chan struct{})
+	beat := make(chan struct{}, 10)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer ras_test" {
@@ -35,6 +36,7 @@ func TestHeartbeatJobAndReport(t *testing.T) {
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/agent/v1/heartbeat":
 			heartbeats++
+			beat <- struct{}{}
 			io.WriteString(w, `{"heartbeatSeconds":30}`)
 		case r.Method == http.MethodGet && r.URL.Path == "/agent/v1/jobs":
 			if served {
@@ -64,10 +66,13 @@ func TestHeartbeatJobAndReport(t *testing.T) {
 	done := make(chan error)
 	go func() { done <- a.Run(ctx) }()
 
-	select {
-	case <-reported:
-	case <-ctx.Done():
-		t.Fatal("job was not reported")
+	// The heartbeat and job loops run side by side; wait for both.
+	for _, ch := range []chan struct{}{reported, beat} {
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			t.Fatal("agent did not heartbeat and report the job")
+		}
 	}
 	cancel()
 	if err := <-done; err != nil {

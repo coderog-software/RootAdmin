@@ -13,6 +13,8 @@ export default class UserTransformer extends BaseTransformer<User> {
       'role',
       'kind',
       'mfaEnabled',
+      'customerId',
+      'resellerId',
     ])
   }
 }

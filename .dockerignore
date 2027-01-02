@@ -1,0 +1,14 @@
+**/node_modules
+**/.git
+.github
+apps/panel/build
+apps/panel/tmp
+apps/panel/.env
+apps/panel/.env.*
+!apps/panel/.env.example
+**/*.log
+agent
+terraform-provider
+docs
+plugins
+templates

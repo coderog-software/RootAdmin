@@ -2,6 +2,22 @@ import type { HttpContext } from '@adonisjs/core/http'
 import type { NextFn } from '@adonisjs/core/types/http'
 import UserTransformer from '#transformers/user_transformer'
 import { maintenanceMode } from '#services/settings'
+import Operation from '#models/operation'
+import { brandFor } from '#services/brand'
+import { availableUpdate } from '#services/updates'
+
+async function awaitingApproval() {
+  const row = await Operation.query()
+    .where('status', 'awaiting_approval')
+    .count('* as total')
+    .first()
+  return Number(row?.$extras.total ?? 0)
+}
+
+async function newVersion() {
+  const update = await availableUpdate()
+  return update?.version ?? null
+}
 import BaseInertiaMiddleware from '@adonisjs/inertia/inertia_middleware'
 
 export default class InertiaMiddleware extends BaseInertiaMiddleware {
@@ -27,8 +43,25 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
       errors: ctx.inertia.always(this.getValidationErrors(ctx)),
       user: ctx.inertia.always(auth?.user ? UserTransformer.transform(auth.user) : undefined),
       preferences: ctx.inertia.always({ theme }),
+      // White-label (M17 part 3): the provider's brand, or the person's reseller's.
+      brand: ctx.inertia.always(
+        await brandFor(
+          ctx.brandOwner ?? {
+            customerId: auth?.user?.customerId,
+            resellerId: auth?.user?.resellerId,
+          }
+        )
+      ),
       // Cached in memory; set by the system.maintenance.set operation.
       maintenance: ctx.inertia.always(auth?.user ? { ...(await maintenanceMode()) } : null),
+      // Requests waiting for an admin, for the sidebar's Approvals count.
+      approvals: ctx.inertia.always(
+        auth?.user && ['owner', 'admin'].includes(auth.user.role) ? await awaitingApproval() : null
+      ),
+      // The newer RootAdmin version to install, for admins' notice.
+      update: ctx.inertia.always(
+        auth?.user && ['owner', 'admin'].includes(auth.user.role) ? await newVersion() : null
+      ),
     }
   }
 
@@ -48,8 +81,21 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
     const recoveryCodes: string[] | undefined = session?.flashMessages.get('recoveryCodes')
     const inviteLink: string | undefined = session?.flashMessages.get('inviteLink')
     const enrollCode: string | undefined = session?.flashMessages.get('enrollCode')
+    // Add-on connection variables, shown to an admin who asked for them (M10).
+    const connection: Record<string, string> | undefined = session?.flashMessages.get('connection')
 
-    return { success, error, newToken, recoveryCodes, inviteLink, enrollCode }
+    // A backup target's encryption key, shown to an admin who asked for it (M12).
+    const backupKey: string | undefined = session?.flashMessages.get('backupKey')
+    return {
+      success,
+      error,
+      newToken,
+      recoveryCodes,
+      inviteLink,
+      enrollCode,
+      connection,
+      backupKey,
+    }
   }
 
   async handle(ctx: HttpContext, next: NextFn) {
@@ -65,4 +111,11 @@ export default class InertiaMiddleware extends BaseInertiaMiddleware {
 declare module '@adonisjs/inertia/types' {
   type MiddlewareSharedProps = InferSharedProps<InertiaMiddleware>
   export interface SharedProps extends MiddlewareSharedProps {}
+}
+
+declare module '@adonisjs/core/http' {
+  interface HttpContext {
+    /** Whose brand a signed-out page shows, e.g. the reseller that sent an invite (M17). */
+    brandOwner?: { customerId?: string | null; resellerId?: string | null }
+  }
 }

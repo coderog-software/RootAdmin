@@ -7,6 +7,8 @@ import { presentOperation } from '#app/operations/present'
 import { idempotencyKey, operationRequestValidator } from '#validators/operation'
 import type { HttpContext } from '@adonisjs/core/http'
 
+const MAX_WAIT_SECONDS = 30
+
 /**
  * REST API for operations. The MCP server (M5) exposes the same catalog
  * as tools and calls the same engine.
@@ -33,7 +35,11 @@ export default class ApiOperationsController {
     return { data: rows.map(presentOperation) }
   }
 
-  /** POST /api/v1/operations  { name, input }  with optional Idempotency-Key header. */
+  /**
+   * POST /api/v1/operations  { name, input }  with optional Idempotency-Key header.
+   * `?wait=N` (seconds, up to 30) holds the answer until the operation finishes
+   * or needs a person, for clients such as billing systems that want one round trip.
+   */
   async store(ctx: HttpContext) {
     const { request, response } = ctx
     const header = request.header('idempotency-key')
@@ -47,7 +53,9 @@ export default class ApiOperationsController {
     const { operation, replayed } = await engine.request(name, input ?? {}, actorFrom(ctx), {
       idempotencyKey: key,
     })
-    return response.status(replayed ? 200 : 202).send({ data: presentOperation(operation) })
+    const wait = Math.min(MAX_WAIT_SECONDS, Math.max(0, Number(request.qs().wait) || 0))
+    const op = wait > 0 ? await engine.settle(operation.id, wait * 1000) : operation
+    return response.status(replayed ? 200 : 202).send({ data: presentOperation(op) })
   }
 
   /** GET /api/v1/operations/:id: own operations, or any with operations:read. */

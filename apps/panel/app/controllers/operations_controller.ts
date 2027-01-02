@@ -91,7 +91,13 @@ export default class OperationsController {
         ? 'Requested. It runs once another admin approves it.'
         : 'Operation queued'
     )
-    return response.redirect().toRoute('operations.show', { id: operation.id })
+    const user = ctx.auth.user
+    const route = user?.isCustomer
+      ? 'portal.operations.show'
+      : user?.isReseller
+        ? 'reseller.operations.show'
+        : 'operations.show'
+    return response.redirect().toRoute(route, { id: operation.id })
   }
 
   async approve(ctx: HttpContext) {
