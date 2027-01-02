@@ -35,7 +35,7 @@ operate it all through MCP under the same permissions and audit trail as people.
 On a fresh Debian 12/13 or Ubuntu 22.04/24.04/26.04 server whose domain already points at it:
 
 ```sh
-curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.3/install.sh \
+curl -fsSL https://github.com/coderog-software/RootAdmin/releases/download/v0.1.0-beta.6/install.sh \
   | sudo sh -s -- --channel beta --domain panel.example.com --email you@example.com
 ```
 
